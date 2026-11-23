@@ -1,10 +1,12 @@
-# Roadmap : lots livrables
+# Roadmap : journal des lots
 
-Ce fichier découpe la conception (`docs/superpowers/specs/2026-11-12-family-meals-helper-design.md`) en lots. Chaque lot se livre via `/nico-build-plan`, un lot à la fois, dans l'ordre. La conception reste la source de vérité ; un lot y renvoie par numéro de section plutôt que de la recopier.
+Tous les lots sont livrés (le dernier, le lot 7, le 2026-11-21, démontré le 2026-11-23). Ce fichier est désormais un journal : il dit ce que chaque lot a livré, ce qui a été décidé en route et pourquoi, et ce qui reste volontairement non fait. Il ne décrit pas l'état actuel du code : pour ça, lire la conception (`docs/superpowers/specs/2026-11-12-family-meals-helper-design.md`), qui reste la source de vérité, et le code.
 
-Chaque lot se termine sur un **livrable vérifiable** : une commande dont le résultat montre que le lot marche. Quand un lot est livré, son statut passe à `livré` avec la date et le commit.
+Comment le lire :
 
-Le premier objectif d'usage est le **tracer** (un menu réel produit de bout en bout) : à la fin du lot 4, l'utilisateur peut déjà préparer un batch cook en ligne de commande. Les lots 5 à 7 y ajoutent l'app desktop puis les prix. Le lot 5 bis (signature de l'app) s'insère entre le 5 et le 6, sur décision de l'utilisateur du 2026-11-15.
+- Les dettes encore ouvertes sont regroupées dans « Dettes ouvertes », juste sous le tableau. Chaque lot garde ses propres « Reliquats », avec le détail et la mention de ce qui a été traité ensuite.
+- Une phrase datée décrit l'état du jour où elle a été écrite. Une mention en italique ou en gras ajoutée plus tard (« Traité au lot 5 », « Réglé au lot 6.1 ») la corrige.
+- Chaque lot s'est livré via `/nico-build-plan`, dans l'ordre du tableau, et s'est terminé sur un **livrable vérifiable** : une commande dont le résultat montre que le lot marche. Le lot 5 bis (signature de l'app) a été inséré entre le 5 et le 6 sur décision de l'utilisateur du 2026-11-15.
 
 | Lot | Titre | Dépend de | Statut |
 |---|---|---|---|
@@ -17,6 +19,17 @@ Le premier objectif d'usage est le **tracer** (un menu réel produit de bout en 
 | 5 bis | Signature stable de l'app | 5 | `livré` (2026-11-16, `8bcf097`) |
 | 6 | App desktop : session, ingrédients, historique | 5 bis | `livré` (2026-11-17, `2319dc9`) ; démonstration payée faite le 2026-11-20, correctifs `e1c7e9e` et `6ac1331` |
 | 7 | Prix | 4 (affichage dans l'app : 6) | `livré` (2026-11-21, `823029b`, `03d37d2`, `f3e68db`, `0e2ee43` et `4a210d4`) ; démonstration faite le 2026-11-23, les deux preuves du vrai `.app` faites (voir « Démonstration (faite le 2026-11-23) », lot 7) |
+
+## Dettes ouvertes
+
+Relevé du 2026-11-23, après le lot 7. Chaque ligne renvoie aux « Reliquats » du lot qui la détaille. Aucune n'est planifiée : ce sont soit des choix prudents assumés, soit des défauts mineurs à reprendre si un usage réel les montre.
+
+- **Composition et contrôles** (lots 1 et 2) : pas de repli automatique sur un autre modèle ; contrôle de saison partiel (`champignon de Paris`, `patate douce` absents de la table) ; phrase de congélation des pâtes écrite en dur dans `conservation-table.ts` et `check-conservation.ts` au lieu d'être tirée de `PASTA_DISH_WORDS` ; pâtes classées `other` ou légume non reconnues ; fragilité décidée par catégorie, tomate toujours fragile ; une négation couvre toute la phrase (« invariant N ») ; « pâtés » donne la clé de `pâtes`, « mais » celle de `maïs`.
+- **Clé et SDK** (lot 1) : le SDK Anthropic lit toujours `ANTHROPIC_CUSTOM_HEADERS` ; `redact` ne masque pas un jeton partiel sous une forme rare (`Bearer: …`, `Bearer%20…`) ; `pnpm --filter core compose` rend 1 au lieu de 2.
+- **Détail et fiche** (lot 4) : homoglyphes non détectés par les exclusions ; préparation réservée sans dépendance déclarée ; `--out` qui remplace un fichier ne garde pas ses ACL ; « après N appels » compte aussi l'appel en échec ; cas limite à 3 pages.
+- **App** (lots 5 et 6) : un échec de `app_config_dir()` (sans `HOME`) empêche le démarrage ; paquet JS d'environ 517 kB (avertissement de Vite) ; en dev, `StrictMode` lit deux fois le trousseau ; détail technique des erreurs en anglais ; quand l'app rejette une réponse et relance, l'utilisateur ne voit pas pourquoi ; la durée de la fiche, recalculée d'après les étapes, peut différer de celle du menu sans explication.
+- **Prix** (lot 7) : `season-import.ts` calcule son chemin avec `URL.pathname` (casse sur un chemin avec une espace) ; nom accessible long des cases de l'écran Ingrédients ; le texte « Prix personnel indisponible… » n'a pas de largeur maximale ; `open-prices-real.test.ts` n'est pas lancé par la CI (voir `docs/cli-core.md`).
+- **Assumé, jugé en relecture** (lot 0) : contournements délibérés de la garde ESLint (`as`, `Reflect.get`) et lectures implicites résiduelles (`Math.random()`, fuseau par défaut d'`Intl`).
 
 ---
 
@@ -313,13 +326,13 @@ Contenu prévu à l'origine : recettes, conversion en unités d'achat, rayons, P
 - (V) peut se tromper pour un ingrédient animal mal classé ou absent du référentiel. La conservation vient des tables par catégorie du lot 2, avec leurs limites.
 - Exclusions :
   - contrôlées par des mots entiers et par les groupes du référentiel ; elles peuvent refuser à tort un texte qui contient le mot ailleurs (« noix de muscade » avec `--exclude noix`), ce qui est voulu, par prudence ;
-  - **pas de groupes d'allergènes** (sujet **abandonné le 2026-11-14** : personne n'est allergique dans le foyer, voir « Questions ouvertes ») : `--exclude lait` n'exclut ni le beurre ni la crème, `--exclude arachide` n'exclut pas les cacahuètes, `--exclude soja` n'exclut pas la sauce soja ; il faut exclure chaque ingrédient par son nom ;
+  - **pas de groupes d'allergènes** (sujet **abandonné le 2026-11-14** : personne n'est allergique dans le foyer, voir « Questions tranchées ») : `--exclude lait` n'exclut ni le beurre ni la crème, `--exclude arachide` n'exclut pas les cacahuètes, `--exclude soja` n'exclut pas la sauce soja ; il faut exclure chaque ingrédient par son nom ;
   - un nom écrit avec une lettre d'un autre alphabet qui ressemble à une lettre latine (homoglyphe) n'est pas détecté.
 - Un émoji s'affiche comme un carré vide. La note de sécurité peut être coupée entre deux pages.
 
 **Reliquats du lot 4** (dettes connues, chacune reprise dans le lot qui doit la traiter)
 - **Démonstration réelle** de `batch` avec la clé Mammouth, à lancer par l'utilisateur. Elle couvre aussi les lots 2 et 3. Vérifier que Mammouth accepte le schéma du détail ; sinon `FMH_DISABLE=format`. Noter les jetons affichés, pour le budget de 2 $/mois. Mise à jour du 2026-11-20 : couverte par la démonstration payée de l'app au lot 6 (2026-11-20, voir « Démonstration payée (F.10) » au lot 6) : Mammouth accepte les schémas, 1 essai pour la composition et le détail. La commande CLI `batch` elle-même n'a pas été lancée. L'utilisateur n'a pas vu les fiches finales : regarder les deux fiches de fixture (`pdf:fixture` et `pdf:fixture --fallback`) avant la démonstration.
-- **Groupes d'allergènes** absents du référentiel (voir « Questions ouvertes »). **Abandonné le 2026-11-14** : décision de l'utilisateur, personne n'est allergique ; on exclut chaque ingrédient par son nom.
+- **Groupes d'allergènes** absents du référentiel (voir « Questions tranchées »). **Abandonné le 2026-11-14** : décision de l'utilisateur, personne n'est allergique ; on exclut chaque ingrédient par son nom.
 - **Homoglyphes** non détectés par les exclusions (il faudrait la table des confusables d'Unicode, UTS #39).
 - **Préparation réservée sans dépendance déclarée** par l'IA : pas de consigne de conservation propre (le code ne sait pas quelle étape utilise vraiment une préparation ; la note générale s'applique).
 - **ACL** : le remplacement d'un `--out` existant garde les droits POSIX, pas les ACL ni les attributs étendus.
@@ -340,7 +353,7 @@ Contenu prévu à l'origine : recettes, conversion en unités d'achat, rayons, P
 - Stockage des réglages : exclusions avec raison, équipement disponible, modèle Claude.
 - Validation de l'équipement modifiable (reportée du lot 3) : capacités entières ≥ 1, `id` uniques.
 - Écran Réglages et navigation entre les quatre écrans (vides pour Nouvelle session, Ingrédients, Historique).
-- Une interface sobre et soignée ; le choix du système de composants est à trancher avant ce lot (voir « Questions ouvertes »). *Tranché : Mantine.*
+- Une interface sobre et soignée ; le choix du système de composants est à trancher avant ce lot (voir « Questions tranchées »). *Tranché : Mantine.*
 - Reliquats du lot 0 à traiter ici : CSP (`"csp": null`) et permissions `core:default` remplacées par des permissions minimales ; décider d'une vérification Rust en CI (lot 0, « Reliquats »). *Fait.*
 - Si le plan relance `tauri dev` : vérifier après l'arrêt que le port 1420 est libre et que l'app ne tourne plus (pnpm 12, un groupe de processus par script).
 
@@ -385,7 +398,7 @@ Contenu prévu à l'origine : recettes, conversion en unités d'achat, rayons, P
 - La clé tapée passe une fois par la vue web ; ensuite, seul le Rust la voit.
 - WebRTC et la préconnexion ne sont pas bloqués : ils n'ont aucun secret à emporter.
 - Le verrou des réglages n'arrête pas `sqlite3` ni un autre programme.
-- Pas de bouton « Tester la clé », pas d'adresse d'API réglable (la clé Mammouth demande `https://api.mammouth.ai`) : le fournisseur sera choisi avant le lot 6, voir « Questions ouvertes ». *Note du 2026-11-17 (lot 6.3) : fournisseur tranché, seul Mammouth est appelé ; toujours ni bouton ni adresse réglable.*
+- Pas de bouton « Tester la clé », pas d'adresse d'API réglable (la clé Mammouth demande `https://api.mammouth.ai`) : le fournisseur sera choisi avant le lot 6, voir « Questions tranchées ». *Note du 2026-11-17 (lot 6.3) : fournisseur tranché, seul Mammouth est appelé ; toujours ni bouton ni adresse réglable.*
 - Pas d'ajout ni de suppression d'appareil, pas d'ustensiles. Pas de modification d'une exclusion (on la retire puis on l'ajoute de nouveau). Pas d'annulation, d'import ni d'export. Pas de table de prix (lot 7). *Livré au lot 7.2 (2026-11-21) : la table se modifie depuis l'écran Ingrédients (« Mon prix »), pas depuis Réglages.*
 - Un document de réglages abîmé à la main, une migration ratée ou un document d'une version future laissent l'écran en erreur, sans bouton pour repartir des valeurs par défaut.
 - Le mode clair ou sombre suit macOS, sans réglage. La fenêtre ne garde ni sa taille ni sa position. L'app n'est pas signée.
@@ -419,7 +432,7 @@ Contenu prévu à l'origine : recettes, conversion en unités d'achat, rayons, P
 
 **Ce qui a changé en cours de lot** (2026-11-16)
 - **Apple Development direct**, sans essai auto-signé (décision de l'utilisateur). Xcode et un identifiant Apple servent à créer le certificat, pas ensuite à construire.
-- **L'utilisateur crée l'identité lui-même**, avec la marche à suivre de `CLAUDE.md`. Aucun agent n'écrit dans le trousseau.
+- **L'utilisateur crée l'identité lui-même**, avec la marche à suivre de `docs/signature-macos.md`. Aucun agent n'écrit dans le trousseau.
 - **Les compilations signées passent par `env -u ...`** : les variables `APPLE_CERTIFICATE`, `APPLE_ID` et leurs voisines sont retirées, pour que la CLI Tauri n'importe pas de certificat et ne tente pas de notarisation.
 - **Deux textes d'erreur, pas un seul** (le plan en prévoyait un). À l'enregistrement, le message nomme le refus d'accès, le cas d'une clé d'une autre version, et dit « Réessayez et cliquez « Autoriser » ». À la suppression, il ne parle que d'une autre version de l'app. Les codes -25244 et -25299 (en enregistrement) donnent le même texte.
 - **Identité invalide après sa création** : `security find-identity -v -p codesigning` rendait `0 valid identities found`, alors que la même commande sans `-v` listait l'identité. Cause : le certificat intermédiaire « Apple Worldwide Developer Relations Certification Authority » **G3** manquait (seul l'ancien, expiré, était dans `System.keychain`). L'utilisateur l'a ajouté à son trousseau de session depuis https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer. La marche à suivre de `CLAUDE.md` le dit.
@@ -458,12 +471,12 @@ Contenu prévu à l'origine : recettes, conversion en unités d'achat, rayons, P
 - Modification du menu courant (§5.3) : demandes ciblées, résumé de conversation, action « éviter cet ingrédient ».
 - **Épingler un plat demandé** : un plat que la demande nomme, ou que l'utilisateur épingle, ne peut pas être retiré par l'IA (conception §5.1). *Livré au lot 6.2 : le retrait d'un plat effectivement épinglé est refusé. Claude peut épingler un nouveau plat via `requested` ; un plat déjà présent doit être épinglé manuellement.* Au lot 2, la protection tient au prompt seul et rien ne signale un plat retiré ; c'est ce lot qui en fait une vraie garantie.
 - Validation, détail, export du PDF.
-- ~~Écran Ingrédients : liste avec cases à cocher (l'état coché est conservé). *Au lot 4, les rayons ont été retirés (courses en drive) : la liste est alphabétique, sans rayon. Reste à trancher avant ce lot si l'écran reste par rayon (voir « Questions ouvertes »).*~~ Tranché : la liste est alphabétique, sans rayon (lot 6.6).
+- ~~Écran Ingrédients : liste avec cases à cocher (l'état coché est conservé). *Au lot 4, les rayons ont été retirés (courses en drive) : la liste est alphabétique, sans rayon. Reste à trancher avant ce lot si l'écran reste par rayon (voir « Questions tranchées »).*~~ Tranché : la liste est alphabétique, sans rayon (lot 6.6).
 - Historique des 5 derniers menus, transmis à l'IA, avec réouverture du PDF.
 - Si le plan relance `tauri dev` : vérifier après l'arrêt que le port 1420 est libre et que l'app ne tourne plus (pnpm 12, un groupe de processus par script).
 
 **Obligations reportées du lot 5** (2026-11-15)
-- **Transport vers Claude par une commande Rust qui ajoute elle-même la clé** (`Authorization: Bearer`, que Mammouth attend aussi), vers des hôtes fixes (Anthropic ou Mammouth, selon le choix du fournisseur : voir « Questions ouvertes »). La clé ne passe jamais par la vue web. Décidé : le transport, c'est-à-dire que la clé reste côté Rust. Reste à décider (point suivant) : où vit le SDK, dans la vue web avec un `fetch` adapté, ou plus du tout. Le reliquat du lot 1 « `ai/` n'est pas réexporté » se règle avec ce choix : si la vue web garde le SDK, `ai/` devra être réexporté.
+- **Transport vers Claude par une commande Rust qui ajoute elle-même la clé** (`Authorization: Bearer`, que Mammouth attend aussi), vers des hôtes fixes (Anthropic ou Mammouth, selon le choix du fournisseur : voir « Questions tranchées »). La clé ne passe jamais par la vue web. Décidé : le transport, c'est-à-dire que la clé reste côté Rust. Reste à décider (point suivant) : où vit le SDK, dans la vue web avec un `fetch` adapté, ou plus du tout. Le reliquat du lot 1 « `ai/` n'est pas réexporté » se règle avec ce choix : si la vue web garde le SDK, `ai/` devra être réexporté.
 - Aucune commande ne rend la clé (`secret_status` ne rend qu'un booléen) et la vue web ne fournit pas de proxy. Les redirections sont refusées hors des hôtes permis, ou il n'y en a pas du tout.
 - **Le SDK Anthropic dans une vue web** : il détecte `window`, donc il faudrait `dangerouslyAllowBrowser: true`. Son `fetch` serait adapté vers la commande Rust, avec une `apiKey` factice que le Rust remplace. L'autre voie : la commande Rust fait l'appel sans SDK. ~~À trancher dans le plan du lot 6.~~ Tranché au lot 6.3 : la commande Rust `ai_send` fait l'appel ; la vue web charge le SDK (`platform/ai-model.ts`) avec un `fetch` adapté vers cette commande. Si l'appel garde une `Origin`, vérifier l'en-tête `anthropic-dangerous-direct-browser-access`.
 - **Masquage de la clé** dans les erreurs et les journaux : le Rust refait ce que fait `redact` dans `core`, et aucune erreur renvoyée à la vue web ne contient la clé.
@@ -550,7 +563,7 @@ Contenu prévu à l'origine : recettes, conversion en unités d'achat, rayons, P
 - App : le téléchargement part au lancement s'il est dû (aucun résumé lisible, ou résumé de 7 jours ou plus, et pas d'essai aujourd'hui) ; il n'a pas lieu dans la version d'essai. L'écran Ingrédients dit quel résumé est en service (« Prix Open Prices du … »), ou que le téléchargement est en cours, ou pourquoi le dernier essai a échoué. L'app reste utilisable sans ces données : table manuelle et INSEE servent alors seuls.
 - Banc de mesure `pnpm --filter core open-prices:report --dir <dossier>` : 1,5 s sous Node, 144 Mio, résumé de 3 284 octets, 14 clés de catégorie et 14 clés de produit utilisables (détail dans `docs/research/sources-prix.md`, section C). **Mesure dans WebKit non faite** : écran verrouillé pendant l'essai `tauri dev`.
 
-**Livrable vérifiable** : tests de l'estimation sur des extraits de fichiers Open Prices et INSEE ; tests du constat de budget (un menu qui dépasse, un qui respecte) ; l'app reste utilisable sans données Open Prices (tests du propriétaire des prix et de `App.test.tsx`). Dans l'app : un menu affiche un coût total et la source de chaque prix. *La preuve dans le vrai `.app` signé reste à faire.*
+**Livrable vérifiable** : tests de l'estimation sur des extraits de fichiers Open Prices et INSEE ; tests du constat de budget (un menu qui dépasse, un qui respecte) ; l'app reste utilisable sans données Open Prices (tests du propriétaire des prix et de `App.test.tsx`). Dans l'app : un menu affiche un coût total et la source de chaque prix. *Preuve dans le vrai `.app` signé faite le 2026-11-23 (voir « Démonstration »).*
 
 **Ce que ça ne fera PAS (visible)**
 - **Pas de prix d'un magasin précis, pas de comparaison d'enseignes** : Open Prices donne une médiane sur toute la France métropolitaine, sur 6 mois.
@@ -568,7 +581,7 @@ Contenu prévu à l'origine : recettes, conversion en unités d'achat, rayons, P
 - `packages/core/src/node/season-import.ts` calcule son chemin avec `URL.pathname` : un chemin qui contient une espace casse (vu en relecture de 7.1, hors périmètre ; `insee-import.ts` ne l'a pas).
 - Écran Ingrédients : le nom accessible des cases à cocher est long (nom, quantité, répartition, coût et source dans le même libellé).
 - Le texte « Prix personnel indisponible pour ce produit (nom trop long ou illisible). » n'a pas de largeur maximale ; non vu à la démonstration du 2026-11-23 (aucune erreur de lecture de la table) : reste ouvert.
-- `open-prices-real.test.ts` n'est pas lancé par la CI (il lit les vrais fichiers, que l'on télécharge à la main). Il est sauté sans `FMH_OPEN_PRICES_DIR`. **À relancer avant tout commit qui touche la carte (`open-prices-map.ts`) ou `open-prices.ts`** : `FMH_OPEN_PRICES_DIR=<dossier des trois .jsonl.gz> pnpm --filter core exec vitest run src/pricing/open-prices-real.test.ts`. Il écrit `/tmp/fmh-open-prices-audit.md`, la liste des produits retenus à relire.
+- `open-prices-real.test.ts` n'est pas lancé par la CI (il lit les vrais fichiers, que l'on télécharge à la main). À relancer avant tout commit qui touche `open-prices-map.ts` ou `open-prices.ts` : commande dans `docs/cli-core.md`.
 
 **Démonstration (faite le 2026-11-23)**, par l'orchestrateur, écran déverrouillé, `.app` signé piloté par `orca computer`. Captures dans `/tmp/fmh-demo-captures/` (hors dépôt).
 - **Avant la démo** : `.app` signé reconstruit depuis `425556a` (Apple Development, `TeamIdentifier` 8Y4UG35YZV). L'exigence désignée de l'ancien `.app` est remplie (`codesign -R` rend 0) ; le `CDHash` passe de 05f77e3e… à 75d32ab5…. Sauvegarde de la base : `/tmp/fmh-db-avant-demo-20261123-111128.db`.
@@ -579,18 +592,13 @@ Contenu prévu à l'origine : recettes, conversion en unités d'achat, rayons, P
 5. **Branche suivie : composition en 1 appel, donc validation payée.** 39 s, menu enregistré (historique : 3 entrées), fiche de 2 pages ouverte dans Aperçu. Elle porte « Coût estimé : au moins 21,19 € (6 prix inconnus, placard non compris) » et « Prix du 23/11/2026. Sources : votre table de prix · Open Prices (Open Food Facts), licence ODbL. ». L'écran Ingrédients du nouveau menu montre le coût par ligne (Open Prices, votre prix) et 6 prix inconnus (boulgour, butternut, chou-fleur en €/pièce seulement, haricot rouge en conserve, tomate concassée en conserve, vin rouge).
 6. **Limite : appels et jetons non relevés exactement.** La console de la vue web du `.app` n'a pas été ouverte. D'après les durées (57 s et 39 s), l'absence de nouvel essai visible et l'absence de constat, c'est probablement 1 appel pour la composition et 1 pour le détail, soit probablement 2 appels. Les jetons ne sont pas relevés.
 - **Reste ouvert** : le texte « Prix personnel indisponible… » n'a pas été vu (voir les reliquats du lot 7).
-- **Forcer un nouvel essai de téléchargement** (étape 1, ou pour tout essai). Un nouvel essai ne part que si le résumé est absent ou vieux d'au moins 7 jours, **et** si aucun essai n'a eu lieu le jour même : attendre le lendemain ne suffit donc pas après un téléchargement réussi. L'app lit toujours sa base à un chemin fixe, sans option pour une autre ; la procédure se fait sur la vraie base, avec une sauvegarde (les commandes sont dans `CLAUDE.md`, « Forcer un essai de téléchargement Open Prices ») :
-  1. Fermer l'app.
-  2. Sauvegarder la base avec `cp -p` dans un fichier horodaté de `/tmp`, et supprimer la ligne `open_prices` (`DELETE FROM open_prices;`) seulement si la copie a réussi.
-  3. Lancer l'app : sans résumé ni essai du jour, elle télécharge.
-  4. Pour revenir en arrière, app fermée, ne restaurer que la table `open_prices` depuis la sauvegarde (`ATTACH` dans `sqlite3`, en une transaction, après avoir vérifié que la sauvegarde existe), jamais toute la base : les prix, cases, réglages et menus enregistrés depuis la sauvegarde, notamment pendant la démonstration, seraient perdus.
-  Ne jamais toucher à la base pendant que l'app tourne.
+- **Forcer un nouvel essai de téléchargement** (étape 1, ou pour tout essai) : procédure dans `docs/donnees-app.md`, « Forcer un essai ».
 
 **Depuis le lot 4 (2026-11-14)** : les pièces n'ont pas de poids moyen (abandonné au lot 4) et la liste de courses garde l'unité de la recette. L'estimation de prix emploie donc l'unité de la recette (g, ml, pièce), sauf l'œuf (une pièce vaut 50 g, règle du code existant).
 
 ---
 
-## Questions ouvertes (à trancher avant le lot concerné)
+## Questions tranchées (posées avant le lot concerné)
 
 - ~~**Avant le lot 0** : le remote git et la branche de travail ; le profil Codex du projet.~~ Tranché : remote GitHub public https://github.com/bfigliuzzi/family-meals-helper, une branche par lot (`lot-0-socle`) ; profil Codex `~/.codex/family-meals-helper.config.toml` en gpt-6.1-sol, effort high.
 - ~~**Avant le lot 5** : nico-build-plan suppose un Storybook (`packages/design-system`) et une procédure Claude Design pour tout composant d'interface. Ce projet n'en a pas : décider s'il en crée un, ou si les lots UI utilisent une bibliothèque de composants existante.~~ Tranché le 2026-11-14 : Mantine 9.8.0, sans Storybook ni procédure Claude Design.

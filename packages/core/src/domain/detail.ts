@@ -22,7 +22,6 @@ export const DetailStepSchema = z.object({
 export type DetailStep = z.infer<typeof DetailStepSchema>;
 
 export const EveningSchema = z.object({ dish: z.string(), text: z.string() });
-export type Evening = z.infer<typeof EveningSchema>;
 
 export const DetailSchema = z.object({
   steps: z.array(DetailStepSchema),
