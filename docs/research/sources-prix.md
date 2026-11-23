@@ -310,7 +310,7 @@ Ingrédients du référentiel sans aucune série INSEE : tous les produits laiti
 
 **Banc d'essai sous Node** : 1,5 s (seuil 30 s), mémoire maximale 144 Mio (seuil 1 Go), résumé de 3 284 octets (seuil 512 Kio). Lignes lues : 7 959 lieux, 346 610 relevés, 150 725 produits, avec 0 ligne illisible et 0 champ mal typé. 1 862 relevés retenus. **Clés utilisables (au moins 3 relevés) : 14 de catégorie, 14 produits à code-barres.** Minimums de la garde de format : la moitié arrondie au-dessous, soit `MIN_CATEGORY_KEYS = 7` et `MIN_PRODUCT_KEYS = 7`.
 
-**Mesure dans WebKit** : non faite au lot 7.4 (écran verrouillé pendant l'essai `tauri dev`) ; à faire à la démonstration, dans le `.app` signé (seuils : moins de 2 minutes, moins de 1,5 Go, interface utilisable).
+**Mesure dans WebKit** : non faite au lot 7.4 (écran verrouillé pendant l'essai `tauri dev`) ; faite à la démonstration du 2026-11-23, dans le `.app` signé : résumé enregistré 34 s après le lancement, pic de 427 Mo pour le processus WebContent, interface utilisable (seuils tenus : moins de 2 minutes, moins de 1,5 Go, interface utilisable).
 
 **Couverture retenue** (relevés, produits distincts, médiane) :
 
