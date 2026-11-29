@@ -10,7 +10,7 @@ Le `.app` signé garde la même exigence désignée (DR : la règle qu'une autre
 
 Donc : enregistrer la clé depuis le `.app` signé. Une entrée créée par une version ad hoc se supprime une fois à la main (Trousseaux d'accès, chercher « com.familymealshelper.desktop », supprimer l'entrée), puis la clé s'enregistre depuis le `.app` signé.
 
-Ne pas ouvrir l'app de dev et le `.app` ensemble : ils partagent la base, et la seconde instance voit ses réglages refusés.
+Fermer l'app de dev avant d'ouvrir le `.app`, et inversement : ils partagent la base, et la seconde instance voit ses réglages refusés.
 
 ## Créer l'identité de signature (une fois, par l'utilisateur)
 

@@ -1,9 +1,14 @@
 # Sources de prix alimentaires en magasin (France) pour un outil local personnel
 
-> **Rôle** : origine des choix de prix (§8 de la conception), qui fixe l'ordre des sources. Ce fichier donne les URL, les formats et les limites constatées de chaque source.
-> **Règle de lecture** : les marqueurs [TESTÉ], [LU] et [NON VÉRIFIÉ] indiquent le niveau de confiance ; revérifier un point [NON VÉRIFIÉ] avant de s'appuyer dessus.
+> **Rôle** : origine des choix de prix. L'ordre des sources est fixé par la conception (§8) : mon prix, puis Open Prices, puis l'INSEE. Ce fichier donne les URL, les formats et les limites constatées de chaque source, et la section « Recommandation » dit ce que l'app a retenu.
+> **Règle de lecture** : les marqueurs [TESTÉ], [LU] et [NON VÉRIFIÉ] indiquent le niveau de confiance ; revérifier un point [NON VÉRIFIÉ] avant de s'appuyer dessus. La section « Formats réels des fichiers » (20 novembre) l'emporte sur les sections plus anciennes là où elles se contredisent.
 
-Date de la recherche : 12 novembre 2026. Mise à jour du 20 novembre 2026 (lot 7.0) : lecture complète du dump Open Prices et du CSV INSEE, section « Formats réels des fichiers » ; là où elle contredit le reste du fichier, elle l'emporte. Mise à jour du 21 novembre 2026 (lot 7 livré) : import INSEE du 21 novembre, mesures du banc Open Prices (section C) et note sur ce que l'app a retenu (section « Recommandation »). Usage visé : un seul utilisateur, quelques requêtes par semaine, estimer le coût d'une liste de courses (fruits, légumes, viande, crèmerie, épicerie).
+Trois passes :
+- 12 novembre 2026 : recherche des sources (sections « Tableau comparatif » et « Détail par source »).
+- 20 novembre 2026 (lot 7.0) : lecture complète des fichiers Open Prices et du CSV INSEE (section « Formats réels des fichiers »).
+- 21 novembre 2026 (lot 7 livré) : import INSEE, mesures du banc Open Prices (section C) et choix de l'app (section « Recommandation »).
+
+Usage visé : un seul utilisateur, quelques requêtes par semaine, estimer le coût d'une liste de courses (fruits, légumes, viande, crèmerie, épicerie).
 
 ## Légende de vérification
 
@@ -13,7 +18,7 @@ Date de la recherche : 12 novembre 2026. Mise à jour du 20 novembre 2026 (lot 7
 
 ## Résumé en une phrase
 
-Pour un MVP, prendre **Open Prices** (prix réels par produit et par magasin, gratuit, sans clé) comme source principale, **l'INSEE « prix moyens de vente de détail »** comme filet de sécurité pour fruits, légumes et viande, et un **prix de référence saisi à la main** quand rien ne répond. Ne pas scraper les sites des enseignes.
+Trois sources, dans cet ordre : un **prix saisi à la main** par l'utilisateur (« Mon prix »), puis **Open Prices** (prix réels par produit et par magasin, gratuit, sans clé), puis **l'INSEE « prix moyens de vente de détail »** pour fruits, légumes et viande. Ne pas scraper les sites des enseignes.
 
 ## Tableau comparatif
 
@@ -190,7 +195,7 @@ Pour un MVP, prendre **Open Prices** (prix réels par produit et par magasin, gr
 
 Sur les 35 631 relevés `PRODUCT` de la fenêtre (en `EUR`, lieux `FR`, doublons compris ; 21 853 codes-barres différents) : **31 814 ont un poids exploitable** (`product_quantity` > 0 avec l'unité `g` ou `ml`), soit 18 507 codes-barres. Les autres : 3 436 sans `product_quantity`, 264 avec la valeur 0 (surtout les œufs), 90 avec une valeur mais sans unité, 21 sans fiche produit. Le prix par kg d'un produit se calcule donc par `price / (product_quantity / 1000)`, à condition de télécharger aussi `products.jsonl.gz` (20,6 Mo).
 
-**Correspondance avec le référentiel (fenêtre, `FR`, `EUR`, hors doublons).** Les règles ont été écrites à la main pour ce test ; elles ne sont pas encore du code. « Étiquette » : pour un fruit ou légume, les `category_tag` de relevés `CATEGORY` ; pour le reste, les `categories_tags` du produit, en excluant les plats cuisinés, panés, en poudre, végétaux, etc. (exemple : `en:prepared-lentils`, `en:rice-dishes`, `en:cooked-chicken`).
+**Correspondance avec le référentiel (fenêtre, `FR`, `EUR`, hors doublons).** Les règles ont été écrites à la main pour ce test, le 20 novembre ; la carte du code est venue ensuite (section C). « Étiquette » : pour un fruit ou légume, les `category_tag` de relevés `CATEGORY` ; pour le reste, les `categories_tags` du produit, en excluant les plats cuisinés, panés, en poudre, végétaux, etc. (exemple : `en:prepared-lentils`, `en:rice-dishes`, `en:cooked-chicken`).
 
 | Ingrédient | Étiquettes retenues | Relevés | Prix médian | Poids du paquet |
 |---|---|---|---|---|
@@ -335,34 +340,24 @@ Ingrédients du référentiel sans aucune série INSEE : tous les produits laiti
 | `fresh\|pomme` | €/kg | 86 | (catégorie) | 2,99 |
 | `fresh\|oignon`, `pomme de terre`, `courgette`, `poireau`, `citron`, `ail` | €/kg | 47, 30, 32, 20, 29, 14 | (catégorie) | 2,95, 2,30, 2,61, 2,99, 3,99, 15,09 |
 
-Peu de relevés (moins de 3, donc sans prix) : artichaut, chou-fleur et cuisse de poulet (kg), laitue au kilo. À la pièce : concombre 24 relevés (1,89), laitue 30 (1,29), citron 8 (0,79), chou-fleur 4 (4,14), artichaut 3 (1,79), œuf 4 (0,51). La liste complète des produits retenus (identifiant, nom, poids, nombre de relevés), relue le 2026-11-21, vient de `open-prices-real.test.ts` (fichier `/tmp/fmh-open-prices-audit.md`). Après la relecture du cycle 1, la carte écarte : les laits de chèvre, de brebis et de bufflonne ; les pâtes au quinoa, protéinées, aux épinards, tricolores ou aux chanterelles ; les riz basmati demi-complets (« demi », « 1/2 » ou « complet » dans le nom) et le riz noir ; le poulet « façon haché ». La crème fluide va en crème liquide. Les paquets de moins de 50 g ou 50 ml sont écartés, comme les relevés `PRODUCT` qui portent un `price_per`.
+Peu de relevés (moins de 3, donc sans prix) : artichaut, chou-fleur et cuisse de poulet (kg), laitue au kilo. À la pièce : concombre 24 relevés (1,89), laitue 30 (1,29), citron 8 (0,79), chou-fleur 4 (4,14), artichaut 3 (1,79), œuf 4 (0,51). La liste complète des produits retenus (identifiant, nom, poids, nombre de relevés), relue le 2026-11-21, vient de `open-prices-real.test.ts` (rapport temporaire, non gardé dans le dépôt). Après la relecture du cycle 1, la carte écarte : les laits de chèvre, de brebis et de bufflonne ; les pâtes au quinoa, protéinées, aux épinards, tricolores ou aux chanterelles ; les riz basmati demi-complets (« demi », « 1/2 » ou « complet » dans le nom) et le riz noir ; le poulet « façon haché ». La crème fluide va en crème liquide. Les paquets de moins de 50 g ou 50 ml sont écartés, comme les relevés `PRODUCT` qui portent un `price_per`.
 
 ## Recommandation
 
-### MVP : trois niveaux, dans cet ordre
+### Ce que l'app a retenu (lot 7, 21/11/2026)
 
-> **Note du 21/11/2026 (lot 7 livré) : ce que l'app a retenu.** Les trois niveaux sont livrés, avec ces écarts par rapport au texte ci-dessous.
-> - **Niveau 1** : la table locale n'est pas un fichier YAML ou CSV mais la table `price_table` de la base de l'app, une ligne par clé `forme|nom canonique`, modifiée depuis l'écran Ingrédients (« Mon prix »). Elle ne contient que ce que l'utilisateur saisit : pas de prix de départ.
-> - **Niveau 2** : pas de requête par ingrédient. L'app télécharge chaque semaine les trois fichiers exportés (`locations`, `prices`, `products`, environ 45 Mo) et en tire un résumé local. Fruits et légumes passent par l'étiquette de catégorie ; les autres produits par le code-barres, joint à `products.jsonl.gz` pour le poids du paquet. La carte retenue est écrite dans `packages/core/src/pricing/open-prices-map.ts` (16 entrées par catégorie : 13 fruits et légumes, l'œuf, le blanc et la cuisse de poulet ; 14 par code-barres. Les « 14 clés utilisables » de la section C sont un résultat du banc de mesure, pas la taille de la carte) ; ce fichier fait foi, pas la liste de la section C, qui date du banc de mesure.
-> - **Niveau 3** : l'INSEE est une table générée dans le code (`packages/core/src/pricing/insee-table.ts`, par `pnpm --filter core insee:import`), reliée à 19 ingrédients du référentiel par `insee-map.ts`. **Import du 21/11/2026, données jusqu'à 2026-10** (fichier INSEE du 9 novembre). Elle se régénère à la main : l'app ne télécharge pas l'INSEE. Les séries approximatives (veau, filet mignon de porc, jambon blanc, crevette) ne sont pas reliées.
-> - Le pays se lit dans `locations.jsonl.gz` (la ligne de prix n'a pas de champ pays) ; un prix demande au moins 3 relevés.
+1. **Mon prix** : la table `price_table` de la base de l'app, une ligne par clé `forme|nom canonique`, modifiée depuis l'écran Ingrédients. Elle ne contient que ce que l'utilisateur saisit : pas de prix de départ. Elle passe avant les deux autres sources.
+2. **Open Prices** : pas de requête par ingrédient. L'app télécharge chaque semaine les trois fichiers exportés (`locations`, `prices`, `products`, environ 45 Mo) et en tire un résumé local. Le pays se lit dans `locations.jsonl.gz`, car la ligne de prix n'a pas de champ pays. Fruits et légumes passent par l'étiquette de catégorie ; les autres produits par le code-barres, joint à `products.jsonl.gz` pour le poids du paquet. Un prix demande au moins 3 relevés ; c'est la médiane, sur les 6 derniers mois (décision de l'utilisateur du 2026-11-20, à la place des 90 jours de la première recherche). La carte qui fait foi est `packages/core/src/pricing/open-prices-map.ts` : 16 entrées par catégorie (13 fruits et légumes, l'œuf, le blanc et la cuisse de poulet) et 14 par code-barres. Les « 14 clés utilisables » de la section C sont un résultat du banc de mesure, pas la taille de la carte.
+3. **INSEE** : une table générée dans le code (`packages/core/src/pricing/insee-table.ts`, par `pnpm --filter core insee:import`), reliée à 19 ingrédients du référentiel par `insee-map.ts`. Import du 21/11/2026, données jusqu'à 2026-10 (fichier INSEE du 9 novembre). Elle se régénère à la main : l'app ne télécharge pas l'INSEE. Les séries approximatives (veau, filet mignon de porc, jambon blanc, crevette) ne sont pas reliées.
 
-1. **Prix de référence local** (fichier YAML ou CSV, quelques dizaines de lignes). Fait la liste de courses même si le réseau est coupé, et couvre l'épicerie, les œufs, le lait, les pâtes, le riz, où ni l'INSEE ni les catégories d'Open Prices ne suffisent.
-2. **Open Prices** pour la mise à jour. Une requête par ingrédient, filtrée sur les lieux français et les 6 derniers mois (décision de l'utilisateur du 2026-11-20, à la place des 90 jours de la première recherche), en prenant la **médiane** des prix pour éviter qu'un relevé isolé fausse l'estimation. Pour fruits et légumes frais : `category_tag` (`en:carrots`...). Pour viande, crèmerie, épicerie : `product__categories_tags__contains` ou le code-barres. Garder le dernier prix et sa date, et afficher le nombre de relevés.
-3. **INSEE prix moyens** en repli pour fruits, légumes et viande (44 produits alimentaires, voir « Formats réels »), avec le mois du relevé affiché.
+La source de chaque prix est affichée à côté du prix.
 
 **Pourquoi cette combinaison**
 
 - Open Prices est la seule source testée qui donne des prix en rayon, par enseigne, récents (novembre 2026), gratuits, sans clé et avec une licence claire. Il est aussi maintenu activement.
-- Mais sa couverture est irrégulière : poulet frais et œufs quasi absents en catégorie. D'où le niveau 1 et le niveau 3, qui évitent qu'une ligne de liste reste sans prix.
+- Mais sa couverture est irrégulière : poulet frais et œufs quasi absents en catégorie. Mon prix et l'INSEE réduisent le nombre de lignes de la liste de courses sans prix.
 - L'INSEE est fiable, officiel et simple à lire (un CSV), mais ne couvre ni crèmerie ni épicerie, et a un à deux mois de retard.
 - Le scraping des drives coûte cher en maintenance (anti-bot, 403) et viole les CGU d'au moins Carrefour. Pour quelques requêtes par semaine, le bénéfice ne justifie pas ce risque.
-
-**Réglage pratique**
-
-- Télécharger le dump `prices.jsonl.gz` (22 Mo) une fois par semaine et interroger en local plutôt que d'appeler l'API ingrédient par ingrédient. Cela contourne l'absence de filtre pays sur l'API.
-- Mettre en cache le CSV INSEE (il change une fois par mois).
-- Toujours afficher la source, la date et le nombre de relevés à côté de chaque prix, pour que l'estimation reste lisible comme une estimation.
 
 ### À garder pour plus tard
 

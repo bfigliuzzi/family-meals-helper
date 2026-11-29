@@ -1,7 +1,7 @@
 # Règles du batch cooking selon cuisine-addict.com (Sandra Thomann)
 
-> **Rôle** : source des règles de méthode du batch cook (§6.1 de la conception). On en tire le texte de règles du prompt et les tables de conservation de `core`.
-> **Règle de lecture** : quand deux pages donnent des durées différentes (section 3.9), retenir la plus courte. Les recettes restent hors du projet : seules les règles sont reprises.
+> **Rôle** : source des règles de méthode du batch cook (§6.1 de la conception). On en tire le texte de règles du prompt (`packages/core/src/ai/prompt.ts`) et les tables de conservation (`packages/core/src/rules/conservation-table.ts`).
+> **Règle de lecture** : quand deux pages donnent des durées différentes (section 3.9), retenir la plus courte. Seules les règles sont reprises, jamais les recettes.
 
 Extraction faite le 2026-11-12 à partir du HTML des pages (curl + extraction de texte). Toutes les pages ci-dessous ont été récupérées avec un code HTTP 200 et lues jusqu'à la fin du texte de l'article.
 
@@ -310,7 +310,7 @@ Source : (guide-conservation, combien-de-temps).
 
 ### 3.9 Incohérences à connaître entre les pages
 
-Si un générateur doit choisir une valeur, la plus prudente est indiquée en gras ; ce choix est une proposition, pas une règle de l'autrice.
+La valeur la plus prudente est en gras : c'est celle que retient le projet. Ce choix est le nôtre, pas une règle de l'autrice.
 
 - Quiche au frigo : 3 à 4 jours (`guide-conservation`) / 3/4 j (`combien-de-temps`, tableau légumes) / 2 à 3 jours (`combien-de-temps`, liste « plats préparés »). Prudent : **2 à 3 jours**.
 - Soupe avec crème : 3 jours (`guide-conservation`) / 2 jours (`combien-de-temps`, « crème / viande »). Prudent : **2 jours**.

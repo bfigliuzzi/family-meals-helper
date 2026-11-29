@@ -1,11 +1,14 @@
 # Recommandations nutritionnelles mangerbouger.fr (Santé publique France, PNNS)
 
-> **Rôle** : source des règles d'équilibre (§6.3 de la conception). Les contrôles retenus pour le menu sont fixés dans la conception, ce fichier en donne l'origine et le détail. Le projet ne reprend pas tout : la recommandation sur le poisson (2 fois par semaine, dont un gras) n'est pas contrôlée, par décision de l'utilisateur du 2026-11-13 (voir conception §6.3).
-> **Règle de lecture** : les seuils chiffrés de la section « Citations vérifiées (2026-11-13) » ci-dessous sont recopiés du texte brut des pages (HTML téléchargé avec `curl`), avec l'URL exacte. Ce sont ceux à coder. Un chiffre qui n'y figure pas se revérifie sur mangerbouger.fr avant d'être écrit dans le code.
+> **Rôle** : origine des règles d'équilibre. Les contrôles retenus sont fixés dans la conception (§6.3) et codés dans `packages/core/src/rules/balance-table.ts`. Ce fichier donne d'où viennent leurs seuils. Le projet ne reprend pas tout : la recommandation sur le poisson (2 fois par semaine, dont un gras) n'est pas contrôlée, par décision de l'utilisateur du 2026-11-13.
+> **Règle de lecture** : seuls les seuils de la section « Citations vérifiées (2026-11-13) » peuvent aller dans le code ; ils sont recopiés du texte brut des pages, avec l'URL exacte. Un chiffre absent de cette section se revérifie sur mangerbouger.fr avant d'être codé. La section « Traduction pour un menu de 4-5 dîners » est une exploration du 2026-11-12, antérieure aux décisions : elle ne décrit pas les contrôles du code.
 
 Recherche faite le 2026-11-12, pour la composition automatique de menus de dîners (famille : 2 adultes, 2 enfants de 5 et 8 ans, batch cooking 4-5 dîners).
 
-Limite de méthode : la recherche du 2026-11-12 a lu les pages avec l'outil WebFetch, qui renvoie un résumé produit par un petit modèle et non le texte brut. **Mise à jour du 2026-11-13** : les 12 pages qui portent des seuils chiffrés ont été retéléchargées en HTML brut avec `curl`, et chaque seuil de la section « Citations vérifiées » a été relu contre ce texte. Tous les chiffres de ce fichier qui viennent de ces 12 pages sont confirmés ; aucune valeur n'a été corrigée. Les seuils non vérifiés sur le texte brut sont listés à la fin de la section « Citations vérifiées ». Le même jour, le guide parents 4-11 ans (PDF) a été lu avec Quartz PDFKit et la page « Manger équilibré » avec Chrome sans fenêtre. Le site signalait aussi un bandeau « plusieurs pages hors ligne suite à une faille de sécurité » : certaines pages étaient indisponibles.
+Méthode :
+- Le 2026-11-12, les pages ont été lues avec l'outil WebFetch, qui rend un résumé fait par un petit modèle, pas le texte brut.
+- Le 2026-11-13, les 12 pages qui portent des seuils chiffrés ont été retéléchargées en HTML brut avec `curl`, et chaque seuil a été relu contre ce texte. Tous sont confirmés, aucun n'a été corrigé. Les seuils non vérifiés sont listés à la fin de la section « Citations vérifiées ».
+- Le même jour, le guide parents 4-11 ans (PDF) a été lu avec Quartz PDFKit, et la page « Manger équilibré » avec Chrome sans fenêtre. Un bandeau du site annonçait « plusieurs pages hors ligne suite à une faille de sécurité » : certaines pages étaient indisponibles.
 
 ## Pages lues
 
@@ -286,6 +289,8 @@ Seuils et pages **non** vérifiés sur le texte brut :
 - Les repères de sel par aliment (1 g de sel par rondelle de saucisson, etc.), le jus limité à 1 verre dans la page fruits et légumes et les repères poing / paume de la main enfant sont relus sur le texte brut mais ne sont pas cités ci-dessus : ils ne sont pas des seuils de contrôle.
 
 ## Traduction pour un menu de 4-5 dîners
+
+Exploration du 2026-11-12, gardée pour mémoire. Les contrôles retenus diffèrent : par exemple, le plafond de viande se compare à la quantité du menu divisée par 4 portions adultes (2 000 g sur le menu, et non 500 g), et le poisson n'est pas contrôlé. Les contrôles actuels sont dans la conception §6.3.
 
 ### A. Vient explicitement du site, mais les valeurs sont hebdomadaires ou quotidiennes (le dîner n'en porte qu'une part)
 Ces plafonds et minima valent pour toute la semaine ou toute la journée, pas pour les seuls dîners. Un vérificateur sur les dîners ne peut en contrôler qu'une partie.
