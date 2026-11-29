@@ -328,11 +328,11 @@ La CLI (`compose`, `batch`) n'emploie que l'INSEE ; elle ne lit ni mon prix ni O
 **La fiche**, sur le modèle des fiches cuisine-addict : A4 portrait, 1 à 2 feuilles. Contenu :
 
 - titre et durée de session calculée (une fois, sans horaires) ;
-- avertissement, s'il y a lieu ;
+- avertissement de la fiche, s'il y a lieu (plus de 3 h, ou fiche de repli) ;
 - « Coût estimé : 41,20 € (placard non compris) » (ou « au moins … », ou « inconnu »), suivi de « Prix du 20/11/2026. Sources : … » avec les licences des sources employées ;
 - menu : plats repérés (a), (b), (c)…, plats végétariens marqués (V), jour, appareils, frigo, congélation ;
 - ingrédients regroupés, placard, appareils ;
-- déroulé par phases : étapes numérotées avec case à cocher, quantités au moment de l'usage, indications d'enchaînement, conservation calculée, étape finale de rangement ;
+- déroulé par sections : étapes numérotées avec case à cocher, quantités au moment de l'usage, indications d'enchaînement, conservation calculée, étape finale de rangement ;
 - note de sécurité (§6.2) ;
 - « Dans la semaine » : ce qu'il reste à faire chaque soir.
 

@@ -52,6 +52,10 @@ _Éviter_ : places, slots
 Ce que l'utilisateur écrit pour lancer ou modifier un menu : un plat, une envie, un ingrédient, des contraintes.
 _Éviter_ : prompt, requête, envie (pour la phrase entière)
 
+**Conversation** :
+L'échange entre l'utilisateur et l'IA qui part d'une demande et modifie le menu courant, message après message, jusqu'à la validation.
+_Éviter_ : session, chat, discussion
+
 **Menu** :
 Un ensemble de plats, chacun prévu pour un dîner de la semaine.
 _Éviter_ : planning (qui désigne autre chose), programme
@@ -136,6 +140,10 @@ _Éviter_ : recommandation, conseil
 Un constat de règle souple, affiché à l'utilisateur.
 _Éviter_ : warning (dans les textes affichés)
 
+**Avertissement de la fiche** :
+Une mention en tête de la fiche qui dit qu'elle est imparfaite : planning de plus de 3 h, ou fiche de repli. Ce n'est pas un constat.
+_Éviter_ : constat, avertissement (seul, quand il s'agit de la fiche)
+
 **Conservation** :
 Le nombre de jours qu'un plat tient au frigo, fixé par son ingrédient le plus fragile.
 _Éviter_ : DLC, durée de vie
@@ -174,6 +182,10 @@ _Éviter_ : durée estimée, temps de cuisine
 Le document PDF d'un menu validé, à imprimer et suivre en cuisine.
 _Éviter_ : PDF (pour le concept), récap, fil rouge
 
+**Section** :
+Un groupe d'étapes de la fiche sous un même titre (« Lancer les cuissons longues », « Découpes »).
+_Éviter_ : phase (réservé aux grandes phases), bloc
+
 **Fiche de repli** :
 Une fiche bâtie sur les grandes phases, quand le détail est inutilisable.
 _Éviter_ : fiche dégradée
@@ -187,6 +199,10 @@ _Éviter_ : instructions du soir
 **Liste de courses** :
 La somme, par ingrédient et par forme, des quantités du menu validé, avec la répartition entre plats.
 _Éviter_ : panier, liste d'achats
+
+**Ingrédients** (l'écran) :
+L'écran qui montre la liste de courses du dernier menu validé, avec une case à cocher et un coût estimé par ligne.
+_Éviter_ : écran Courses, écran Liste de courses
 
 **Coût estimé** :
 Le prix d'une liste de courses, placard non compris, compté seulement sur les prix connus : un ordre de grandeur pour comparer deux menus.
