@@ -1,0 +1,209 @@
+# Family Meals Helper
+
+Composer chaque semaine un menu de batch cook pour un foyer, avec l'aide de l'IA, puis en tirer la liste de courses et la fiche à suivre en cuisine.
+
+## Le foyer et la semaine
+
+**Foyer** :
+Les personnes pour qui l'on cuisine, avec leurs aliments à éviter et leur équipement.
+_Éviter_ : famille, utilisateurs, compte
+
+**Batch cook** :
+La méthode du foyer : cuisiner en une fois, à l'avance, les dîners de la semaine.
+_Éviter_ : meal prep, cuisine du dimanche
+
+**Session de cuisine** :
+Le moment, un seul jour, où le foyer fait son batch cook ; elle dure 3 h au plus.
+_Éviter_ : session (seul, ambigu avec la conversation), séance
+
+**Jour de session** :
+Le jour où a lieu la session de cuisine (dimanche par défaut, sinon vendredi, samedi ou lundi), d'où l'on compte la conservation.
+_Éviter_ : jour de cuisine
+
+**Dîner** :
+Un soir de semaine (lundi à vendredi) couvert par le menu ; ses restes font le déjeuner du lendemain.
+_Éviter_ : repas, soir
+
+**Portion adulte** :
+L'unité de quantité des recettes ; un menu est toujours compté pour 4 portions adultes.
+_Éviter_ : part, couvert
+
+**Aliment à éviter** :
+Un ingrédient que le foyer ne veut jamais voir dans un menu, nommé un par un, avec une raison facultative.
+_Éviter_ : allergène, interdit, blacklist
+
+## Équipement
+
+**Appareil** :
+Un équipement de cuisson ou de préparation du foyer, avec une disponibilité et un nombre de cuissons simultanées.
+_Éviter_ : ustensile, robot
+
+**Appareil d'appoint** :
+Un appareil qui n'est pas toujours sorti en cuisine ; une session de cuisine en utilise un au plus.
+_Éviter_ : appareil secondaire, appareil optionnel
+
+**Capacité** :
+Le nombre de cuissons qu'un appareil mène en même temps (feux, plats au four).
+_Éviter_ : places, slots
+
+## Le menu
+
+**Demande** :
+Ce que l'utilisateur écrit pour lancer ou modifier un menu : un plat, une envie, un ingrédient, des contraintes.
+_Éviter_ : prompt, requête, envie (pour la phrase entière)
+
+**Menu** :
+Un ensemble de plats, chacun prévu pour un dîner de la semaine.
+_Éviter_ : planning (qui désigne autre chose), programme
+
+**Menu courant** :
+Le menu affiché pendant la conversation, que chaque message de l'utilisateur modifie.
+_Éviter_ : brouillon, proposition
+
+**Menu validé** :
+Un menu que l'utilisateur a accepté, avec son détail, sa liste de courses et sa fiche.
+_Éviter_ : menu final, menu enregistré
+
+**Plat** :
+Une recette du menu, prévue pour un dîner, repérée par une lettre (a), (b), (c)…
+_Éviter_ : recette (pour l'élément du menu), dish
+
+**Plat épinglé** :
+Un plat que l'IA ne peut pas retirer du menu courant ; elle peut le modifier.
+_Éviter_ : plat imposé, plat verrouillé
+
+**Plat végétarien** :
+Un plat sans viande, volaille, charcuterie, poisson ni fruits de mer, marqué (V) sur la fiche.
+_Éviter_ : plat veggie
+
+**Protéine principale** :
+La source de protéines qui pèse le plus dans un plat.
+_Éviter_ : protéine (seul), base du plat
+
+**Préparé le soir même** :
+Se dit d'un ingrédient ajouté ou cuit le jour du dîner, et non pendant la session de cuisine.
+_Éviter_ : à la minute, frais
+
+**Historique** :
+Les 5 derniers menus validés, que l'IA reçoit pour ne pas reprendre les mêmes plats.
+_Éviter_ : archives, menus passés
+
+## Ingrédients
+
+**Référentiel** :
+Le catalogue d'ingrédients connus de l'outil, avec leurs synonymes, leur catégorie et leur forme par défaut.
+_Éviter_ : base d'ingrédients, catalogue, dictionnaire
+
+**Ingrédient à confirmer** :
+Un ingrédient absent du référentiel, accepté avec la catégorie que l'IA lui a donnée.
+_Éviter_ : ingrédient inconnu
+
+**Catégorie** :
+La famille nutritionnelle d'un ingrédient (viande rouge, volaille, légume sec, féculent complet…), qui décide de la conservation et de l'équilibre.
+_Éviter_ : type, rayon
+
+**Forme** :
+L'état sous lequel on achète un ingrédient : frais, conserve, surgelé ou sec.
+_Éviter_ : conditionnement, format
+
+**Placard** :
+Les ingrédients qu'on a d'habitude chez soi (sel, huile, farine, épices…), à vérifier plutôt qu'à acheter.
+_Éviter_ : épicerie, basiques, fonds de placard
+
+**De saison** :
+Se dit d'un fruit ou légume frais disponible en France ce mois-ci.
+_Éviter_ : local, du moment
+
+## Règles et vérifications
+
+**Règle** :
+Une contrainte que le menu doit respecter ; l'IA la reçoit en texte et le code la vérifie.
+_Éviter_ : contrôle (pour la contrainte elle-même), check
+
+**Constat** :
+Le résultat d'une vérification : un niveau, une règle, le plat concerné et un message lisible.
+_Éviter_ : erreur, alerte, finding
+
+**Règle bloquante** :
+Une règle dont le constat (niveau `error`) empêche de remettre le menu tel quel.
+_Éviter_ : règle stricte, règle dure
+
+**Règle souple** :
+Une règle dont le constat (niveau `warning`) est signalé, sans bloquer le menu.
+_Éviter_ : recommandation, conseil
+
+**Avertissement** :
+Un constat de règle souple, affiché à l'utilisateur.
+_Éviter_ : warning (dans les textes affichés)
+
+**Conservation** :
+Le nombre de jours qu'un plat tient au frigo, fixé par son ingrédient le plus fragile.
+_Éviter_ : DLC, durée de vie
+
+**À congeler** :
+Se dit d'un plat dont le dîner tombe après la fin de sa conservation au frigo : il part au congélateur dès la fin de la session de cuisine.
+_Éviter_ : surgelé (qui est une forme)
+
+**Équilibre** :
+Les règles souples tirées des recommandations de mangerbouger.fr, ramenées aux seuls dîners.
+_Éviter_ : nutrition, diététique
+
+## Planning et fiche
+
+**Grande phase** :
+Une étape grossière d'un plat (préparation, cuisson) donnée avant la validation, avec sa durée et son appareil.
+_Éviter_ : phase (seul, ambigu avec les titres de la fiche), tâche
+
+**Détail** :
+Ce que l'IA rédige après la validation : les étapes de la session de cuisine et ce qu'il reste à faire chaque soir.
+_Éviter_ : recette détaillée, instructions
+
+**Étape** :
+Une action du détail, avec sa durée, son appareil et les étapes dont elle dépend.
+_Éviter_ : instruction, step
+
+**Planning** :
+L'ordre et l'horaire des étapes (ou grandes phases) dans la session de cuisine, calculés par le code.
+_Éviter_ : menu, timing, programme
+
+**Durée de session** :
+La durée du planning calculé, la seule affichée.
+_Éviter_ : durée estimée, temps de cuisine
+
+**Fiche** :
+Le document PDF d'un menu validé, à imprimer et suivre en cuisine.
+_Éviter_ : PDF (pour le concept), récap, fil rouge
+
+**Fiche de repli** :
+Une fiche bâtie sur les grandes phases, quand le détail est inutilisable.
+_Éviter_ : fiche dégradée
+
+**Dans la semaine** :
+Ce qu'il reste à faire chaque soir : la préparation à sortir, ce qu'on ajoute, la façon de réchauffer.
+_Éviter_ : instructions du soir
+
+## Courses et prix
+
+**Liste de courses** :
+La somme, par ingrédient et par forme, des quantités du menu validé, avec la répartition entre plats.
+_Éviter_ : panier, liste d'achats
+
+**Coût estimé** :
+Le prix d'une liste de courses, placard non compris, compté seulement sur les prix connus : un ordre de grandeur pour comparer deux menus.
+_Éviter_ : prix, budget (qui est le plafond)
+
+**Budget** :
+Le plafond de coût que l'utilisateur fixe pour un menu.
+_Éviter_ : coût, enveloppe
+
+**Prix inconnu** :
+Une ligne de la liste de courses qu'aucune source de prix ne couvre dans son unité.
+_Éviter_ : prix manquant, prix nul
+
+**Mon prix** :
+Un prix que l'utilisateur saisit lui-même pour un ingrédient sous une forme ; il passe avant toute autre source.
+_Éviter_ : prix manuel, prix perso
+
+**Source de prix** :
+D'où vient un prix : mon prix, Open Prices ou l'INSEE, dans cet ordre.
+_Éviter_ : fournisseur de prix

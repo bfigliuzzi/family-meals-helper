@@ -1,6 +1,6 @@
 # Transport vers Claude et protection de la clé
 
-À lire avant de toucher à `apps/desktop/src-tauri/src/ai_transport.rs`, `secrets.rs`, à l'adaptateur du SDK dans la vue web, ou à tout ce qui manipule la clé d'API. Chaque règle ci-dessous est une garantie que les tests vérifient : un changement qui en affaiblit une doit être une décision de l'utilisateur.
+À lire avant de toucher à `apps/desktop/src-tauri/src/ai_transport.rs`, `secrets.rs`, à l'adaptateur du SDK dans la vue web, ou à tout ce qui manipule la clé d'API. Chaque règle ci-dessous est une garantie que les tests vérifient : un changement qui en affaiblit une doit être une décision de l'utilisateur. La raison de ce choix est dans `docs/adr/0001-cle-api-reste-dans-le-rust.md`.
 
 ## Où va la clé
 

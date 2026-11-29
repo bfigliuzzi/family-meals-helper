@@ -38,3 +38,17 @@ Versions figées : Node 24.22.3 (`.node-version`, à activer avec `fnm use`), pn
 ## Projet
 
 GitHub : https://github.com/bfigliuzzi/family-meals-helper. Profil Codex du projet : `~/.codex/family-meals-helper.config.toml`.
+
+## Agent skills
+
+### Suivi des tickets
+
+Les tickets vivent dans les GitHub Issues du dépôt (CLI `gh`). Voir `docs/agents/issue-tracker.md`.
+
+### Labels de triage
+
+Les cinq labels par défaut : `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. Voir `docs/agents/triage-labels.md`.
+
+### Docs du domaine
+
+Pour nommer un concept du domaine, lire `GLOSSARY.md`. Pour une décision d'architecture difficile à défaire, lire `docs/adr/`. Mode d'emploi : `docs/agents/domain.md`.
