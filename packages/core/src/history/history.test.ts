@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import { MAX_INSTRUCTIONS_LENGTH } from "../ai/composition-rules.ts";
 import { balancedMenu } from "../rules/fixtures/menus.ts";
 import { MAX_CHECKED_BYTES, MAX_PDF_BYTES } from "../ports/history-store.ts";
 import type { HistoryRow } from "../ports/history-store.ts";
@@ -97,6 +98,14 @@ describe("serializeHistoryEntry et readHistory", () => {
 });
 
 describe("HistoryEntrySchema", () => {
+  it("les consignes d'une entrée de version 2 tiennent en MAX_INSTRUCTIONS_LENGTH caractères", () => {
+    const withLength = (length: number) =>
+      HistoryEntrySchema.safeParse({ ...entryOf(), version: 2, instructions: "a".repeat(length) })
+        .success;
+    expect(withLength(MAX_INSTRUCTIONS_LENGTH)).toBe(true);
+    expect(withLength(MAX_INSTRUCTIONS_LENGTH + 1)).toBe(false);
+  });
+
   it("vraies dates seulement, années bissextiles comprises", () => {
     const dateOk = (date: string) => HistoryEntrySchema.safeParse({ ...entryOf(), date }).success;
     expect(dateOk("2024-02-29")).toBe(true);
@@ -111,6 +120,11 @@ describe("HistoryEntrySchema", () => {
       version: { ...entryOf(), version: 3 },
       "consignes absentes": { ...entryOf(), version: 2 },
       "consignes vides": { ...entryOf(), version: 2, instructions: "" },
+      "consignes trop longues": {
+        ...entryOf(),
+        version: 2,
+        instructions: "a".repeat(MAX_INSTRUCTIONS_LENGTH + 1),
+      },
       date: { ...entryOf(), date: "2026-02-30" },
       "date absente": { ...entryOf(), date: undefined },
       request: { ...entryOf(), request: 3 },

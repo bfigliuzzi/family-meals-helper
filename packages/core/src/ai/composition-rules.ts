@@ -22,3 +22,10 @@ export const COMPOSITION_RULES_FR = [
 
 // Au plus 4 000 caractères (UTF-16, comme `String.length` et le compteur de l'écran Réglages).
 export const MAX_INSTRUCTIONS_LENGTH = 4000;
+
+// Le seul contrôle d'un texte de consignes : vide (ou que des blancs) ou plus long que `MAX_INSTRUCTIONS_LENGTH`.
+// `null` : le texte est utilisable. Partagé par la session, l'historique, les réglages et les écrans.
+export function instructionsProblem(text: string): "empty" | "too-long" | null {
+  if (text.length > MAX_INSTRUCTIONS_LENGTH) return "too-long";
+  return text.trim() === "" ? "empty" : null;
+}

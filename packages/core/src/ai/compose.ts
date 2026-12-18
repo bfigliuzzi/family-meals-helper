@@ -145,7 +145,7 @@ interface ComposeDeps {
   seasonTable: Readonly<Record<string, SeasonRow>>;
   equipment: Equipment;
   // Les consignes à l'IA ; absent : le texte d'origine (CLI `compose`).
-  rules?: string;
+  instructions?: string;
   onAttempt?: (attempt: Attempt) => void;
 }
 
@@ -220,7 +220,7 @@ function checkBudgetInput(budget: number | undefined): void {
 // Ne rejette jamais : une erreur du modèle devient stop "technical-error", les essais déjà payés restent.
 async function runCycle(cycle: Cycle, deps: ComposeDeps): Promise<ComposeResult> {
   const { ctx, inputPinned, baseline } = cycle;
-  const system = buildSystemPrompt(deps.refs, deps.equipment, deps.rules);
+  const system = buildSystemPrompt(deps.refs, deps.equipment, deps.instructions);
   const attempts: Attempt[] = [];
   let stop: StopCause = "max-attempts";
   let technicalError: string | null = null;

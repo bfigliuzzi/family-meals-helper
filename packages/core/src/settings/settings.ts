@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { COMPOSITION_RULES_FR, MAX_INSTRUCTIONS_LENGTH } from "../ai/composition-rules.ts";
+import { originalFingerprint } from "../ai/composition-fingerprint.ts";
+import { COMPOSITION_RULES_FR, instructionsProblem } from "../ai/composition-rules.ts";
 import { DEFAULT_MODEL } from "../ai/model.ts";
 import { APPLIANCES } from "../domain/menu.ts";
 import { APPLIANCE_LABELS, HOUSEHOLD_EQUIPMENT } from "../equipment/household.ts";
@@ -104,8 +105,11 @@ const EquipmentSchema = z
 // l'app, qui peut changer d'une version à l'autre), sinon son texte, gardé tel quel.
 const InstructionsSchema = z
   .string({ error: "Les consignes à l'IA sont illisibles." })
-  .max(MAX_INSTRUCTIONS_LENGTH, { error: "4 000 caractères au plus.", abort: true })
-  .refine((text) => text.trim() !== "", {
+  .refine((text) => instructionsProblem(text) !== "too-long", {
+    error: "4 000 caractères au plus.",
+    abort: true,
+  })
+  .refine((text) => instructionsProblem(text) !== "empty", {
     error: "Les consignes ne peuvent pas être vides. Utilisez « Rétablir le texte d'origine ».",
   })
   .nullable();
@@ -288,19 +292,6 @@ export function instructionsText(settings: Settings): string {
   return settings.instructions ?? COMPOSITION_RULES_FR;
 }
 
-// Empreinte FNV-1a 32 bits et longueur du texte d'origine : de quoi voir qu'il a changé, sans le stocker.
-function fingerprint(text: string): string {
-  let hash = 0x811c9dc5;
-  for (let index = 0; index < text.length; index += 1) {
-    hash = Math.imul(hash ^ text.charCodeAt(index), 0x01000193) >>> 0;
-  }
-  return `${text.length}-${hash.toString(16)}`;
-}
-
-function originalFingerprint(): string {
-  return fingerprint(COMPOSITION_RULES_FR);
-}
-
 // Enregistre un texte de consignes permanentes. Un texte égal à l'original n'est pas gardé (`null`) : tant que
 // l'utilisateur ne l'a pas changé, il suit le texte de l'app. Un texte modifié garde l'empreinte sous laquelle il
 // a été écrit pour la première fois : retoucher son texte ne fait pas disparaître le signalement, seul le
@@ -315,27 +306,15 @@ export function withInstructions(settings: Settings, text: string): Settings {
   return { ...settings, instructions: text, instructionsBase: base };
 }
 
-// Vrai quand les consignes sont celles de l'utilisateur et que le texte d'origine de l'app n'est plus celui sous
-// lequel il les a écrites (§5.5). Des consignes jamais modifiées suivent l'app : jamais de signalement.
-export function originalTextChanged(settings: Settings): boolean {
-  return (
-    settings.instructions !== null &&
-    settings.instructionsBase !== null &&
-    settings.instructionsBase !== originalFingerprint()
-  );
-}
-
 // Ce que la composition lit des réglages : l'équipement réglé, les termes à éviter (dans l'ordre du document) et
-// les consignes à l'IA.
+// (les consignes à l'IA viennent de `instructionsText`).
 export function compositionSettings(settings: Settings): {
   equipment: Equipment;
   exclusions: string[];
-  rules: string;
 } {
   return {
     equipment: applyEquipmentSettings(HOUSEHOLD_EQUIPMENT, settings.equipment),
     exclusions: settings.exclusions.map((exclusion) => exclusion.term),
-    rules: instructionsText(settings),
   };
 }
 

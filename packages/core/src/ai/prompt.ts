@@ -24,17 +24,15 @@ import { budgetPromptLine } from "../pricing/cost-text.ts";
 import { COMPOSITION_RULES_FR } from "./composition-rules.ts";
 import { printable } from "./printable.ts";
 
-export { COMPOSITION_RULES_FR };
-
-// `rules` : les consignes à l'IA (le texte d'origine tant que l'utilisateur n'en a pas donné d'autres). Tout le
+// `instructions` : les consignes à l'IA (le texte d'origine tant que l'utilisateur n'en a pas donné d'autres). Tout le
 // reste est fixe : le code le relit ou le vérifie.
 export function buildSystemPrompt(
   refs: readonly IngredientRef[],
   equipment: Equipment,
-  rules: string = COMPOSITION_RULES_FR,
+  instructions: string = COMPOSITION_RULES_FR,
 ): string {
   const names = refs.map((ref) => ref.name).sort();
-  const instructions = [
+  const format = [
     'Réponds uniquement par un objet JSON {"note","dishes":[{"name","day","requested","ingredients":[{"name","qty","unit","form","category","sameDay"}],"phases":[{"id","description","minutes","appliance","attended","after"}]}]}, sans texte autour.',
     "`requested` : true seulement pour un plat que la demande ou le nouveau message nomme (« un bœuf bourguignon »), false sinon.",
     "`note` : une ou deux phrases pour l'utilisateur, en français : ce que tu proposes ou ce que tu as changé. Si tu as dû changer un autre plat que celui visé, nomme-le et dis pourquoi.",
@@ -56,7 +54,7 @@ export function buildSystemPrompt(
     "Aucun ingrédient exclu dans le menu, y compris dans les accompagnements. Ni le nom d'un plat ni la description d'une phase ne cite un ingrédient exclu, même précédé de « sans ».",
   ].join("\n");
   return [
-    rules,
+    instructions,
     "",
     conservationPromptLines(refs).join("\n"),
     "",
@@ -64,7 +62,7 @@ export function buildSystemPrompt(
     "",
     equipmentPromptLines(equipment).join("\n"),
     "",
-    instructions,
+    format,
     "",
     `Ingrédients connus : ${names.join(", ")}.`,
   ].join("\n");

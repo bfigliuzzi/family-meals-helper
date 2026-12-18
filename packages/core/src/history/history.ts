@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { PastMenu } from "../ai/compose.ts";
+import { instructionsProblem } from "../ai/composition-rules.ts";
 import { MenuSchema, SESSION_DAYS } from "../domain/menu.ts";
 import type { HistoryRow } from "../ports/history-store.ts";
 
@@ -42,7 +43,13 @@ export const HistoryEntrySchema = z.discriminatedUnion(
         ...entryFields,
         instructions: z
           .string({ error: "Les consignes de l'entrée sont illisibles." })
-          .refine((text) => text.trim() !== "", { error: "Les consignes de l'entrée sont vides." }),
+          .refine((text) => instructionsProblem(text) !== "too-long", {
+            error: "Les consignes de l'entrée sont trop longues.",
+            abort: true,
+          })
+          .refine((text) => instructionsProblem(text) !== "empty", {
+            error: "Les consignes de l'entrée sont vides.",
+          }),
       },
       { error: ENTRY_ERROR },
     ),

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { HOUSEHOLD_EQUIPMENT } from "../equipment/household.ts";
 import type { ApplianceSpec } from "../equipment/household.ts";
+import { originalTextChanged } from "../ai/composition-fingerprint.ts";
 import { COMPOSITION_RULES_FR, MAX_INSTRUCTIONS_LENGTH } from "../ai/composition-rules.ts";
 import type { SettingsStore } from "../ports/settings-store.ts";
 import { balancedMenu, phase } from "../rules/fixtures/menus.ts";
@@ -10,7 +11,6 @@ import {
   checkApiKey,
   compositionSettings,
   instructionsText,
-  originalTextChanged,
   withInstructions,
   defaultSettings,
   loadSettings,
@@ -511,13 +511,11 @@ describe("consignes permanentes", () => {
   it("sont le texte d'origine tant qu'aucun texte n'est enregistré", () => {
     expect(defaultSettings().instructions).toBeNull();
     expect(instructionsText(defaultSettings())).toBe(COMPOSITION_RULES_FR);
-    expect(compositionSettings(defaultSettings()).rules).toBe(COMPOSITION_RULES_FR);
   });
   it("donnent le texte enregistré à la composition", () => {
     const settings = withInstructions(defaultSettings(), custom);
     expect(settings.instructions).toBe(custom);
     expect(instructionsText(settings)).toBe(custom);
-    expect(compositionSettings(settings).rules).toBe(custom);
   });
   it("un texte égal à l'original n'est pas enregistré : le texte de l'app suit les versions", () => {
     const settings = withInstructions(defaultSettings(), COMPOSITION_RULES_FR);

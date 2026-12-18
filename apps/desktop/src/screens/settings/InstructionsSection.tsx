@@ -1,20 +1,15 @@
 import { Alert, Button, Group, Paper, Text, Textarea, Title } from "@mantine/core";
 import {
   COMPOSITION_RULES_FR,
-  MAX_INSTRUCTIONS_LENGTH,
   instructionsText,
   originalTextChanged,
   withInstructions,
 } from "core";
 import type { Settings, SettingsKeeper, SettingsSnapshot } from "core";
 import { useState } from "react";
+import { InstructionsCounter } from "../../ui/InstructionsCounter.tsx";
 import { messageAt, refusalMessage } from "./refusal.ts";
 import { SettingsLoading } from "./SettingsLoading.tsx";
-
-// « 4 000 » : espace comme séparateur, sans dépendre de la locale du moteur JavaScript.
-function grouped(count: number): string {
-  return String(count).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
-}
 
 // Les consignes permanentes (conception §5.5) : le texte des règles de composition que l'IA reçoit avant la
 // demande. Le brouillon reste dans l'écran jusqu'à « Enregistrer » ; « Rétablir » enregistre aussitôt.
@@ -48,7 +43,6 @@ function InstructionsForm({
     setError(refusalMessage(result.issues));
   }
 
-  const tooLong = draft.length > MAX_INSTRUCTIONS_LENGTH;
   const changed = originalTextChanged(settings);
   return (
     <>
@@ -94,9 +88,7 @@ function InstructionsForm({
           setDraft(event.currentTarget.value);
         }}
       />
-      <Text size="xs" c={tooLong ? "red" : "dimmed"} ta="right" mt={4}>
-        {grouped(draft.length)} / {grouped(MAX_INSTRUCTIONS_LENGTH)} caractères
-      </Text>
+      <InstructionsCounter text={draft} />
       <Text size="sm" c="dimmed" mt="xs">
         Les règles vérifiées par l'app (conservation, aliments à éviter, poisson, 3 h…) s'appliquent
         toujours, quel que soit ce texte.

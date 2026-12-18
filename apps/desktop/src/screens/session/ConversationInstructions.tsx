@@ -1,13 +1,9 @@
 import { Button, Group, Text, Textarea } from "@mantine/core";
-import { MAX_INSTRUCTIONS_LENGTH, instructionsText, isSessionBusy } from "core";
+import { instructionsProblem, instructionsText, isSessionBusy } from "core";
 import type { Session, SessionSnapshot, SettingsSnapshot } from "core";
 import { useState } from "react";
+import { InstructionsCounter } from "../../ui/InstructionsCounter.tsx";
 import { TEXTS } from "./texts.ts";
-
-// « 4 000 » : espace comme séparateur, sans dépendre de la locale du moteur JavaScript.
-function grouped(count: number): string {
-  return String(count).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
-}
 
 // Les consignes de la conversation (conception §5.5) : avant le premier message, le bloc montre les consignes
 // permanentes ; dès la première modification ou le premier envoi, la session en garde une copie pour cette
@@ -25,7 +21,6 @@ export function ConversationInstructions({
   if (settings.status !== "ready") return null;
   const text = snapshot.instructions ?? instructionsText(settings.settings);
   const busy = isSessionBusy(snapshot);
-  const invalid = text.trim() === "" || text.length > MAX_INSTRUCTIONS_LENGTH;
 
   function keep() {
     const outcome = session.keepInstructions();
@@ -49,15 +44,17 @@ export function ConversationInstructions({
         autosize
         minRows={6}
         maxRows={16}
-        error={text.trim() === "" ? "Les consignes ne peuvent pas être vides." : undefined}
+        error={
+          instructionsProblem(text) === "empty"
+            ? "Les consignes ne peuvent pas être vides."
+            : undefined
+        }
         onChange={(event) => {
           setNotice(null);
           session.setInstructions(event.currentTarget.value);
         }}
       />
-      <Text size="xs" c={invalid ? "red" : "dimmed"} ta="right" mt={4}>
-        {grouped(text.length)} / {grouped(MAX_INSTRUCTIONS_LENGTH)} caractères
-      </Text>
+      <InstructionsCounter text={text} />
       <Text size="sm" c="dimmed" mt="xs">
         {TEXTS.instructionsReminder}
       </Text>
@@ -73,7 +70,7 @@ export function ConversationInstructions({
         >
           {TEXTS.instructionsRestore}
         </Button>
-        <Button variant="default" size="sm" onClick={keep}>
+        <Button variant="default" size="sm" disabled={busy} onClick={keep}>
           {TEXTS.instructionsKeep}
         </Button>
       </Group>

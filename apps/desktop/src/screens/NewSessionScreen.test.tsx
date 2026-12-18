@@ -962,6 +962,23 @@ describe("consignes de la conversation", () => {
     expect(model.calls).toHaveLength(0);
   });
 
+  it("« Garder pour les prochaines fois » est désactivé pendant un appel, actif ensuite", async () => {
+    const { user, model } = setup([MENU]);
+    await ready();
+    model.state.hold = true;
+    await type(user, "un menu");
+    await user.click(sendButton());
+    await waitFor(() => {
+      expect(model.calls).toHaveLength(1);
+    });
+    const keep = () =>
+      screen.getByRole<HTMLButtonElement>("button", { name: "Garder pour les prochaines fois" });
+    expect(keep().disabled).toBe(true);
+    model.release(0);
+    await screen.findByRole("heading", { name: FIRST_DISH });
+    expect(keep().disabled).toBe(false);
+  });
+
   it("« Rétablir le texte d'origine » remet le texte de l'app dans le bloc", async () => {
     const { user } = setup([MENU]);
     await ready();

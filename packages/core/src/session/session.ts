@@ -40,7 +40,7 @@ import { lastDish } from "../scheduling/check-session.ts";
 import { monthOf } from "../season/months.ts";
 import type { Month } from "../season/months.ts";
 import { SEASON_TABLE } from "../season/season-table.ts";
-import { COMPOSITION_RULES_FR, MAX_INSTRUCTIONS_LENGTH } from "../ai/composition-rules.ts";
+import { COMPOSITION_RULES_FR, instructionsProblem } from "../ai/composition-rules.ts";
 import { compositionSettings, instructionsText, withInstructions } from "../settings/settings.ts";
 import type { Settings } from "../settings/settings.ts";
 import { deepFreeze } from "../settings/settings-keeper.ts";
@@ -248,7 +248,7 @@ interface Prepared {
   readonly message: string;
   readonly settings: Settings;
   readonly equipment: ReturnType<typeof compositionSettings>["equipment"];
-  readonly rules: string;
+  readonly instructions: string;
   readonly month: Month;
   readonly sessionDay: SessionDay;
   readonly dinners: number;
@@ -405,8 +405,8 @@ export function createSession(deps: SessionDeps): Session {
     if (snapshot.status !== "ready") return { ok: false, reason: "settings" };
     const { equipment, exclusions } = compositionSettings(snapshot.settings);
     // La copie de la conversation est prise ici, au premier message, si l'utilisateur n'y a pas touché avant.
-    const rules = current.instructions ?? instructionsText(snapshot.settings);
-    if (rules.trim() === "" || rules.length > MAX_INSTRUCTIONS_LENGTH) {
+    const instructions = current.instructions ?? instructionsText(snapshot.settings);
+    if (instructionsProblem(instructions) !== null) {
       return { ok: false, reason: "instructions" };
     }
     const month = monthOf(deps.clock.now());
@@ -434,7 +434,7 @@ export function createSession(deps: SessionDeps): Session {
           };
     publish({
       month,
-      instructions: rules,
+      instructions,
       pending: { message, attempt: 1 },
       failure: null,
       blocked: null,
@@ -443,7 +443,7 @@ export function createSession(deps: SessionDeps): Session {
       message,
       settings: snapshot.settings,
       equipment,
-      rules,
+      instructions,
       month,
       sessionDay,
       dinners,
@@ -480,7 +480,7 @@ export function createSession(deps: SessionDeps): Session {
       refs: REFERENTIAL,
       seasonTable: SEASON_TABLE,
       equipment: prepared.equipment,
-      rules: prepared.rules,
+      instructions: prepared.instructions,
     };
     const result: ComposeResult =
       "initialRequest" in input
