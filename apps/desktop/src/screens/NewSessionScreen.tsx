@@ -13,6 +13,7 @@ import type { HistoryStore, PriceKeeper, Session, SettingsKeeper } from "core";
 import { useEffect, useId, useRef, useState } from "react";
 import { useSessionSnapshot } from "../useSessionSnapshot.ts";
 import { useSettingsSnapshot } from "../useSettingsSnapshot.ts";
+import { ConversationInstructions } from "./session/ConversationInstructions.tsx";
 import { ExchangeList } from "./session/ExchangeList.tsx";
 import { MenuPanel } from "./session/MenuPanel.tsx";
 import { RequestPanel } from "./session/RequestPanel.tsx";
@@ -306,6 +307,11 @@ export function NewSessionScreen({
               </Text>
             </div>
           </details>
+          <ConversationInstructions
+            session={session}
+            snapshot={snapshot}
+            settings={settingsSnapshot}
+          />
           {current !== null && current.sessionDay !== snapshot.sessionDay && (
             <Text size="sm" fw={700}>
               {TEXTS.dayChanged}

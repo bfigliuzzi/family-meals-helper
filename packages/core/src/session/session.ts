@@ -40,7 +40,8 @@ import { lastDish } from "../scheduling/check-session.ts";
 import { monthOf } from "../season/months.ts";
 import type { Month } from "../season/months.ts";
 import { SEASON_TABLE } from "../season/season-table.ts";
-import { compositionSettings } from "../settings/settings.ts";
+import { COMPOSITION_RULES_FR, MAX_INSTRUCTIONS_LENGTH } from "../ai/composition-rules.ts";
+import { compositionSettings, instructionsText, withInstructions } from "../settings/settings.ts";
 import type { Settings } from "../settings/settings.ts";
 import { deepFreeze } from "../settings/settings-keeper.ts";
 import type { SettingsKeeper } from "../settings/settings-keeper.ts";
@@ -151,6 +152,10 @@ export interface SessionSnapshot {
   // Le brouillon n'est pas lisible (`0`, `20000`) : `budget` garde sa dernière valeur lisible, et `send` refuse.
   readonly budgetInvalid: boolean;
   readonly draft: string;
+  // Les consignes de la conversation (§5.5) : la copie des consignes permanentes, prise au premier message (ou à la
+  // première modification), puis modifiable pour cette conversation seule. `null` tant que la conversation n'a pas
+  // commencé : l'écran montre alors les consignes permanentes. Gardée jusqu'à `reset`.
+  readonly instructions: string | null;
   // Messages appliqués, du plus ancien au plus récent.
   readonly exchanges: readonly Exchange[];
   readonly current: CurrentMenu | null;
@@ -178,7 +183,13 @@ export function isSessionBusy(snapshot: SessionSnapshot): boolean {
 
 export type SendOutcome =
   | { ok: true }
-  | { ok: false; reason: "busy" | "empty" | "too-long" | "settings" | "budget" | "failed" };
+  | {
+      ok: false;
+      reason: "busy" | "empty" | "too-long" | "settings" | "budget" | "instructions" | "failed";
+    };
+
+export type KeepInstructionsOutcome =
+  { ok: true } | { ok: false; reason: "settings" | "refused"; message: string };
 
 export type ValidateOutcome =
   | { ok: true }
@@ -193,6 +204,15 @@ export interface Session {
   subscribe(listener: () => void): () => void;
   // Ignoré pendant un appel.
   setDraft(text: string): void;
+  // Ignoré pendant un appel ou une validation. Change les consignes de la conversation sans appeler l'IA : le message
+  // suivant les envoie. Le texte est gardé tel quel ; `send` refuse (`reason: "instructions"`) un texte vide ou de plus
+  // de `MAX_INSTRUCTIONS_LENGTH` caractères.
+  setInstructions(text: string): void;
+  // Comme `setInstructions` avec le texte d'origine de l'app.
+  restoreInstructions(): void;
+  // « Garder pour les prochaines fois » : copie les consignes de la conversation dans les consignes permanentes (sans
+  // appel, sans toucher à la conversation). Rend le refus des réglages (texte trop long ou vide).
+  keepInstructions(): KeepInstructionsOutcome;
   // Ignoré pendant un appel.
   setSessionDay(day: SessionDay): void;
   // Ignoré pendant un appel, ou hors des entiers 1 à 5.
@@ -305,6 +325,7 @@ export function createSession(deps: SessionDeps): Session {
     budgetDraft: "",
     budgetInvalid: false,
     draft: "",
+    instructions: null,
     exchanges: [],
     current: null,
     pinned: [],
@@ -374,7 +395,12 @@ export function createSession(deps: SessionDeps): Session {
     if (message.length > MAX_MESSAGE_LENGTH) return { ok: false, reason: "too-long" };
     const snapshot = deps.settings.snapshot();
     if (snapshot.status !== "ready") return { ok: false, reason: "settings" };
-    const { equipment, exclusions, rules } = compositionSettings(snapshot.settings);
+    const { equipment, exclusions } = compositionSettings(snapshot.settings);
+    // La copie de la conversation est prise ici, au premier message, si l'utilisateur n'y a pas touché avant.
+    const rules = current.instructions ?? instructionsText(snapshot.settings);
+    if (rules.trim() === "" || rules.length > MAX_INSTRUCTIONS_LENGTH) {
+      return { ok: false, reason: "instructions" };
+    }
     const month = monthOf(deps.clock.now());
     const { sessionDay, dinners, budget, exchanges, pinned } = current;
     const common = {
@@ -398,7 +424,13 @@ export function createSession(deps: SessionDeps): Session {
             conversation: exchanges.slice(1).map((exchange) => exchange.message),
             pinned: [...pinned],
           };
-    publish({ month, pending: { message, attempt: 1 }, failure: null, blocked: null });
+    publish({
+      month,
+      instructions: rules,
+      pending: { message, attempt: 1 },
+      failure: null,
+      blocked: null,
+    });
     return {
       message,
       settings: snapshot.settings,
@@ -758,6 +790,28 @@ export function createSession(deps: SessionDeps): Session {
     publish({ validation: null, validated: null, draft });
   }
 
+  function setInstructions(text: string): void {
+    if (isSessionBusy(current) || current.validation !== null || text === current.instructions) {
+      return;
+    }
+    publish({ instructions: text });
+  }
+
+  function keepInstructions(): KeepInstructionsOutcome {
+    const snapshot = deps.settings.snapshot();
+    if (snapshot.status !== "ready") {
+      return { ok: false, reason: "settings", message: "Les réglages ne sont pas chargés." };
+    }
+    const text = current.instructions ?? instructionsText(snapshot.settings);
+    const result = deps.settings.apply((settings) => withInstructions(settings, text));
+    if (result.ok) return { ok: true };
+    return {
+      ok: false,
+      reason: "refused",
+      message: result.issues.map((issue) => issue.message).join(" "),
+    };
+  }
+
   return {
     snapshot: () => current,
     subscribe(listener) {
@@ -770,6 +824,11 @@ export function createSession(deps: SessionDeps): Session {
       if (isSessionBusy(current) || current.validation !== null || text === current.draft) return;
       publish({ draft: text });
     },
+    setInstructions,
+    restoreInstructions() {
+      setInstructions(COMPOSITION_RULES_FR);
+    },
+    keepInstructions,
     setSessionDay(day) {
       if (
         isSessionBusy(current) ||
@@ -827,6 +886,7 @@ export function createSession(deps: SessionDeps): Session {
         current: null,
         pinned: [],
         draft: "",
+        instructions: null,
         failure: null,
         validation: null,
         validated: null,

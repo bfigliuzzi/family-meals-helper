@@ -1,7 +1,7 @@
 // La fixture `menu-reply.json` est la réponse de l'IA `asReply(balancedMenu(), { note, requested: [premier plat] })`
 // de `packages/core/src/rules/fixtures/menus.ts` (menu de 5 plats, novembre, session le dimanche), écrite une fois
 // par un script jetable.
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   INSEE_TABLE,
@@ -919,5 +919,64 @@ describe("table de prix de l'utilisateur dans le menu courant", () => {
       expect(validate().disabled).toBe(false);
     });
     expect(screen.queryByText("Lecture de votre table de prix…")).toBeNull();
+  });
+});
+
+describe("consignes de la conversation", () => {
+  const instructionsField = () =>
+    screen.getByRole("textbox", { name: "Consignes de la conversation" });
+  const replace = async (user: User, text: string) => {
+    fireEvent.change(instructionsField(), { target: { value: text } });
+    await user.click(document.body);
+  };
+
+  it("le bloc montre les consignes permanentes, le compteur et le rappel", async () => {
+    setup([MENU]);
+    await ready();
+    expect((instructionsField() as HTMLTextAreaElement).value).toMatch(/^Tu composes des menus/);
+    expect(screen.getByText(/\/ 4 000 caractères/)).toBeTruthy();
+    expect(
+      screen.getByText(/Les règles vérifiées par l'app \(conservation/, { selector: "p" }),
+    ).toBeTruthy();
+  });
+
+  it("modifier le texte n'appelle pas l'IA ; le message suivant l'envoie", async () => {
+    const { user, model } = setup([MENU, MENU]);
+    await ready();
+    await say(user, "un menu");
+    await replace(user, "Cuisine italienne.");
+    expect(model.calls).toHaveLength(1);
+    await say(user, "plus léger");
+    expect(model.calls[1]?.system.startsWith("Cuisine italienne.")).toBe(true);
+  });
+
+  it("« Garder pour les prochaines fois » enregistre les consignes permanentes, sans appel", async () => {
+    const { user, model, settings } = setup([MENU]);
+    await ready();
+    await replace(user, "Cuisine italienne.");
+    await user.click(screen.getByRole("button", { name: "Garder pour les prochaines fois" }));
+    await waitFor(() => {
+      expect(lastWritten(settings.written).instructions).toBe("Cuisine italienne.");
+    });
+    expect(screen.getByText("Consignes permanentes mises à jour.")).toBeTruthy();
+    expect(model.calls).toHaveLength(0);
+  });
+
+  it("« Rétablir le texte d'origine » remet le texte de l'app dans le bloc", async () => {
+    const { user } = setup([MENU]);
+    await ready();
+    await replace(user, "Cuisine italienne.");
+    await user.click(screen.getByRole("button", { name: "Rétablir le texte d'origine" }));
+    expect((instructionsField() as HTMLTextAreaElement).value).toMatch(/^Tu composes des menus/);
+  });
+
+  it("un texte vide empêche l'envoi, avec un message", async () => {
+    const { user, model } = setup([MENU]);
+    await ready();
+    await replace(user, "");
+    await type(user, "un menu");
+    await user.click(sendButton());
+    expect(await screen.findByText(/consignes de la conversation sont vides/)).toBeTruthy();
+    expect(model.calls).toHaveLength(0);
   });
 });

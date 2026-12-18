@@ -97,6 +97,17 @@ export const TEXTS = {
   requestEmpty: "Écrivez votre demande.",
   reviseEmpty: "Écrivez votre modification.",
   tooLong: "Le message est trop long : 2 000 caractères au plus.",
+  instructionsInvalid:
+    "Les consignes de la conversation sont vides ou dépassent 4 000 caractères : corrigez-les dans le bloc « Consignes de la conversation ».",
+  instructionsSummary: "Consignes de la conversation",
+  instructionsHelp:
+    "Une copie des consignes permanentes, modifiable pour cette conversation seule. Un changement compte à partir du message suivant, jusqu'à la validation ou l'abandon.",
+  instructionsLabel: "Consignes de la conversation",
+  instructionsRestore: "Rétablir le texte d'origine",
+  instructionsKeep: "Garder pour les prochaines fois",
+  instructionsKept: "Consignes permanentes mises à jour.",
+  instructionsReminder:
+    "Les règles vérifiées par l'app (conservation, aliments à éviter, poisson, 3 h…) s'appliquent toujours, quel que soit ce texte.",
   compose: "Composer le menu",
   send: "Envoyer la modification",
   duration:

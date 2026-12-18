@@ -665,6 +665,102 @@ describe("consignes permanentes", () => {
   });
 });
 
+describe("consignes de la conversation (§5.5)", () => {
+  it("une nouvelle conversation part d'une copie des consignes permanentes, gelée au premier message", async () => {
+    const h = await harness([valid()]);
+    h.keeper.apply((settings) => ({ ...settings, instructions: "Cuisine végétarien." }));
+    expect(snapshotOf(h).instructions).toBeNull();
+    await h.say(FIRST);
+    expect(snapshotOf(h).instructions).toBe("Cuisine végétarien.");
+    expect(h.calls[0]!.system.startsWith("Cuisine végétarien.\n\n")).toBe(true);
+  });
+
+  it("modifier les consignes n'appelle pas l'IA ; le message suivant les envoie", async () => {
+    const h = await harness([valid(), valid()]);
+    await h.say(FIRST);
+    h.session.setInstructions("Cuisine italien.");
+    expect(h.calls).toHaveLength(1);
+    expect(h.created()).toBe(1);
+    await h.say(SECOND);
+    expect(h.calls[1]!.system.startsWith("Cuisine italien.\n\n")).toBe(true);
+  });
+
+  it("modifiées avant le premier message, elles partent avec lui", async () => {
+    const h = await harness([valid()]);
+    h.session.setInstructions("Cuisine rapide.");
+    await h.say(FIRST);
+    expect(h.calls[0]!.system.startsWith("Cuisine rapide.\n\n")).toBe(true);
+  });
+
+  it("modifier les consignes permanentes en cours de conversation ne change pas celles de la conversation", async () => {
+    const h = await harness([valid(), valid()]);
+    await h.say(FIRST);
+    h.keeper.apply((settings) => ({ ...settings, instructions: "Autre texte." }));
+    await h.say(SECOND);
+    expect(h.calls[1]!.system.startsWith("Tu composes des menus de batch cooking")).toBe(true);
+    expect(snapshotOf(h).instructions).toBe(COMPOSITION_RULES_FR);
+  });
+
+  it("`restoreInstructions` remet le texte d'origine de l'app", async () => {
+    const h = await harness([valid()]);
+    h.session.setInstructions("Cuisine rapide.");
+    h.session.restoreInstructions();
+    expect(snapshotOf(h).instructions).toBe(COMPOSITION_RULES_FR);
+  });
+
+  it("`keepInstructions` met à jour les consignes permanentes, sans appel", async () => {
+    const h = await harness([valid()]);
+    await h.say(FIRST);
+    h.session.setInstructions("Cuisine italien.");
+    expect(h.session.keepInstructions()).toEqual({ ok: true });
+    const kept = h.keeper.snapshot();
+    expect(kept.status === "ready" && kept.settings.instructions).toBe("Cuisine italien.");
+    expect(h.calls).toHaveLength(1);
+    expect(snapshotOf(h).pending).toBeNull();
+  });
+
+  it("`keepInstructions` rend le refus des réglages (texte trop long)", async () => {
+    const h = await harness([valid()]);
+    h.session.setInstructions("x".repeat(4001));
+    expect(h.session.keepInstructions().ok).toBe(false);
+    const kept = h.keeper.snapshot();
+    expect(kept.status === "ready" && kept.settings.instructions).toBeNull();
+  });
+
+  it("`send` refuse des consignes vides ou de plus de 4 000 caractères, sans appel", async () => {
+    const h = await harness([valid()]);
+    h.session.setInstructions("x".repeat(4001));
+    expect(await h.say(FIRST)).toEqual({ ok: false, reason: "instructions" });
+    h.session.setInstructions("  ");
+    expect(await h.say(FIRST)).toEqual({ ok: false, reason: "instructions" });
+    expect(h.created()).toBe(0);
+    expect(snapshotOf(h).pending).toBeNull();
+  });
+
+  it("après `reset`, la conversation suivante repart des consignes permanentes", async () => {
+    const h = await harness([valid(), valid()]);
+    h.session.setInstructions("Cuisine rapide.");
+    await h.say(FIRST);
+    h.session.reset();
+    expect(snapshotOf(h).instructions).toBeNull();
+    await h.say(FIRST);
+    expect(h.calls[1]!.system.startsWith("Tu composes des menus de batch cooking")).toBe(true);
+  });
+
+  it("`setInstructions` est ignoré pendant un appel", async () => {
+    const h = await harness([valid()], { hold: true });
+    h.session.setDraft(FIRST);
+    const sent = h.session.send();
+    h.session.setInstructions("Trop tard.");
+    expect(snapshotOf(h).instructions).toBe(COMPOSITION_RULES_FR);
+    await vi.waitFor(() => {
+      expect(h.calls).toHaveLength(1);
+    });
+    h.release(0);
+    await sent;
+  });
+});
+
 describe("champs", () => {
   it("`setDinners` ignore 0, 6 et 2,5 ; 3 passe au premier prompt", async () => {
     const h = await harness([valid()]);

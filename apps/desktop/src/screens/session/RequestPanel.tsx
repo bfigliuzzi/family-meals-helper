@@ -78,6 +78,8 @@ export function RequestPanel({
       setError(revision ? TEXTS.reviseEmpty : TEXTS.requestEmpty);
     } else if (!outcome.ok && outcome.reason === "too-long") {
       setError(TEXTS.tooLong);
+    } else if (!outcome.ok && outcome.reason === "instructions") {
+      setError(TEXTS.instructionsInvalid);
     }
     // Le focus revient au champ s'il n'est allé nulle part d'autre, et si l'écran est encore là.
     const active = document.activeElement;
