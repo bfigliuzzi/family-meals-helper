@@ -102,7 +102,7 @@ export function equipmentCapacityLines(equipment: Equipment): string[] {
     extras.length === 0
       ? "Aucun appareil d'appoint."
       : `Appareils d'appoint, un seul par session au plus, et seulement s'il fait gagner du temps, avec le nombre de cuissons en même temps au plus : ${describeSpecs(extras)}. Une session sans appareil d'appoint est normale : la place en cuisine est limitée.`,
-    "Ces nombres sont des maximums, pas un objectif.",
+    "Ces nombres sont des maximums, pas un objectif : au-delà, les cuissons attendent leur tour. Utilise seulement les appareils dont le menu a besoin.",
     "La session est faite par une seule personne, qui ne fait qu'une tâche à la main à la fois ; pendant qu'un appareil tourne seul, elle peut faire autre chose.",
     ...applianceChoiceLines(equipment),
   ];

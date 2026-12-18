@@ -30,16 +30,13 @@ export const COMPOSITION_RULES_FR = [
   "Choisis 1 ou 2 fruits ou légumes de saison comme ingrédients phares, partagés entre plusieurs plats.",
   "Utilise les mêmes préparations dans plusieurs plats (sauce, légumes coupés, purée) pour gagner du temps.",
   "Au plus un plat à cuisson longue dans la semaine.",
-  "Ne mets pas sur un appareil plus de cuissons qu'il n'en accepte en même temps (par exemple trois plats au four) : elles attendraient leur tour. Tu n'as pas à utiliser tous les appareils.",
   "Les plats doivent se réchauffer sans dommage : mijotés, gratins, soupes, plats en sauce.",
   `Le soir même (\`sameDay\` à true) : pâtes, riz blanc, risotto, œufs cuits seuls, viande grillée, pommes de terre à l'eau ou vapeur, fruits de mer. ${PASTA_SESSION_EXCEPTION_FR}`,
-  "Poisson et fruits de mer : facultatifs, peu fréquents. Seulement surgelés ou en conserve, jamais frais. Cuis de préférence le poisson surgelé le soir même (`sameDay` à true), en 15 minutes au plus ; préparé pendant la session, un plat de poisson se garde 1 jour au frigo.",
-  "Fromage râpé et crème s'ajoutent le jour même : ne les compte pas comme préparés d'avance.",
-  "Place les plats les plus fragiles en début de semaine et les plats de légumes seuls en fin de semaine.",
-  "Utilise des produits courants de supermarché.",
-  "Évite les produits chers (morceaux de bœuf à griller, veau, agneau, fruits de mer, fromages d'appellation) quand un produit courant fait l'affaire.",
-  "Pas de friture, sauf si la demande en parle.",
-  "Respecte les exclusions à la lettre, y compris dans les accompagnements.",
+  "Poisson et fruits de mer : facultatifs, peu fréquents. Seulement surgelés ou en conserve, jamais frais. Cuis de préférence le poisson surgelé le soir même (`sameDay` à true), en 15 minutes au plus.",
+  "Fromage râpé et crème s'ajoutent le soir même (`sameDay` à true).",
+  "Place les plats de légumes seuls en fin de semaine.",
+  "Utilise des produits courants de supermarché. Garde les produits chers (morceaux de bœuf à griller, veau, agneau, fruits de mer, fromages d'appellation) pour un plat où aucun produit courant ne fait l'affaire.",
+  "Friture seulement si la demande en parle.",
   "Reste dans la liste des fruits et légumes de saison donnée dans la demande, sauf si la demande nomme l'ingrédient.",
   "Une demande explicite l'emporte sur les règles souples : un plat que la demande nomme reste au menu, sous son nom, même s'il dépasse un plafond ; ajuste les autres plats. Les règles bloquantes s'appliquent toujours.",
 ].join("\n");
@@ -64,9 +61,8 @@ export function buildSystemPrompt(refs: readonly IngredientRef[], equipment: Equ
     equipment.some((spec) => spec.id === "oven")
       ? "Si un plat passe au four, ajoute une seule phase « Préchauffer le four » (oven, attended false, 15 minutes) dans le premier plat qui l'utilise, et mets son id dans le after de toutes les cuissons au four, de tous les plats. Ne compte ni le refroidissement, ni la vaisselle."
       : "Ne compte ni le refroidissement, ni la vaisselle.",
-    "Quantités pour 4 portions adultes.",
     "Liste aussi la matière grasse, le bouillon et les épices qui servent pendant la session, avec leur quantité (par exemple huile d'olive 30 ml) : les étapes les citeront.",
-    "Ni le nom d'un plat ni la description d'une phase ne cite un ingrédient exclu, même précédé de « sans ».",
+    "Aucun ingrédient exclu dans le menu, y compris dans les accompagnements. Ni le nom d'un plat ni la description d'une phase ne cite un ingrédient exclu, même précédé de « sans ».",
   ].join("\n");
   return [
     COMPOSITION_RULES_FR,

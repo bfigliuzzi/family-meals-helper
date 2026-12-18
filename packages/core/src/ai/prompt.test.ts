@@ -32,7 +32,7 @@ describe("buildSystemPrompt", () => {
   });
   it("interdit de citer un ingrédient exclu dans le nom d'un plat ou la description d'une phase", () => {
     expect(system).toContain(
-      "Ni le nom d'un plat ni la description d'une phase ne cite un ingrédient exclu, même précédé de « sans ».",
+      "Aucun ingrédient exclu dans le menu, y compris dans les accompagnements. Ni le nom d'un plat ni la description d'une phase ne cite un ingrédient exclu, même précédé de « sans ».",
     );
   });
 });
@@ -68,7 +68,7 @@ describe("buildSystemPrompt : équipement et phases", () => {
   });
   it("ne pousse plus à utiliser tous les appareils", () => {
     expect(system).not.toContain("Répartis les modes de cuisson");
-    expect(system).toContain("Tu n'as pas à utiliser tous les appareils.");
+    expect(system).toContain("Utilise seulement les appareils dont le menu a besoin.");
   });
 });
 
@@ -120,10 +120,10 @@ describe("buildSystemPrompt : conservation, équilibre et poisson", () => {
       "Seule exception : des pâtes se préparent pendant la session quand le nom du plat ou de l'ingrédient contient gratin, lasagne ou cannelloni.",
     );
   });
-  it("demande d'éviter les produits chers, juste après les produits courants", () => {
-    const line =
-      "Évite les produits chers (morceaux de bœuf à griller, veau, agneau, fruits de mer, fromages d'appellation) quand un produit courant fait l'affaire.";
-    expect(system).toContain(`Utilise des produits courants de supermarché.\n${line}\n`);
+  it("réserve les produits chers aux plats où aucun produit courant ne fait l'affaire, sur la ligne des produits courants", () => {
+    expect(system).toContain(
+      "Utilise des produits courants de supermarché. Garde les produits chers (morceaux de bœuf à griller, veau, agneau, fruits de mer, fromages d'appellation) pour un plat où aucun produit courant ne fait l'affaire.\n",
+    );
   });
   it("fait passer la demande explicite avant les règles souples", () => {
     expect(system).toContain(

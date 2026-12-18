@@ -51,7 +51,7 @@ export function balancePromptLines(): string[] {
     `Équilibre : des légumes à chaque dîner (${AROMATICS.join(", ")} ne comptent pas) ; au moins ${PULSE_DISHES_MIN} plat de légumes secs et au moins ${WHOLE_STARCH_DISHES_MIN} plat avec un féculent complet.`,
     `Viande hors volaille (bœuf, veau, agneau, porc) : au plus ${MEAT_MAX_G_PER_ADULT} g par adulte sur la semaine, soit ${formatGrams(meatTotal)} g sur le menu, et au plus ${RED_MEAT_DISHES_MAX} plats de viande rouge ou de porc.`,
     `Charcuterie (lardons, jambon, saucisses, chorizo) : au plus ${CURED_MEAT_DISHES_MAX} plat et ${CURED_MEAT_MAX_G_PER_ADULT} g par adulte, soit ${formatGrams(curedTotal)} g sur le menu.`,
-    "Jamais la même protéine principale deux soirs de suite.",
+    "Deux soirs qui se suivent ont des protéines principales différentes.",
     "Mets la viande en quantité moindre que l'accompagnement (légumes, féculents) et sale modérément.",
     `Quantités par adulte pour un plat, en poids cru (le total du plat divisé par ${ADULT_PORTIONS}) : ${ranges}.`,
     "Donne en g la viande, la volaille, la charcuterie, le poisson et les fruits de mer ; les œufs en pièces.",
