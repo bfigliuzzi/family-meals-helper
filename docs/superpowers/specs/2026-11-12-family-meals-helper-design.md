@@ -122,6 +122,24 @@ En CLI (`batch`), il n'y a pas de retour au menu :
 - détail faux ou illisible : fiche de repli, code 1 ;
 - pas de fiche seulement quand il n'y a aucun menu utilisable : code 2.
 
+### 5.5 Les consignes à l'IA
+
+Les **consignes à l'IA** sont le texte de règles de composition que l'IA reçoit avant la demande (saison, préparations communes, réchauffage, produits courants…). L'utilisateur les modifie, à deux portées :
+
+- **Consignes permanentes**, dans Réglages : elles valent pour toute nouvelle conversation. Au départ, c'est le texte d'origine de l'app.
+- **Consignes de la conversation**, dans un bloc repliable de l'écran Composer : une copie des consignes permanentes prise au début de la conversation, modifiable pour elle seule. Elles valent jusqu'à la validation ou l'abandon. Un changement des consignes permanentes pendant une conversation ne la touche pas.
+
+Règles :
+
+- Seul ce texte est modifiable. Le format de réponse, les tables de conservation, d'équilibre et d'équipement, et la liste des ingrédients connus restent fixes : le code les relit ou les vérifie. Les consignes du détail (§5.4) ne sont pas modifiables.
+- Un changement des consignes de la conversation compte à partir du message suivant, comme le jour de session (§5.3) ; il ne relance rien.
+- « Garder pour les prochaines fois » copie les consignes de la conversation dans les consignes permanentes, sans rien relancer.
+- « Rétablir le texte d'origine » remet le texte de l'app, dans Réglages comme dans Composer.
+- Quand une version de l'app change le texte d'origine et que l'utilisateur a modifié ses consignes permanentes, son texte est gardé ; Réglages signale que le texte d'origine a changé, avec un moyen de le voir et de le rétablir.
+- 4 000 caractères au plus, compteur affiché. Une ligne sous le champ rappelle que les règles vérifiées par l'app (conservation, aliments à éviter, poisson, 3 h…) s'appliquent toujours ; le texte n'est pas analysé.
+- Un menu validé garde ses consignes dans l'historique quand elles diffèrent des consignes permanentes.
+- Les consignes permanentes sont enregistrées avec les réglages. La CLI `compose` garde le texte d'origine.
+
 ## 6. Règles et vérifications
 
 Chaque règle existe sous deux formes :
@@ -140,9 +158,9 @@ Source : `docs/research/cuisine-addict-regles.md`. Ce fichier extrait 17 guides 
   - l'organisation de la session de cuisine ;
   - ce qui se prépare le soir même : pâtes, riz, risotto, œufs, grillades, poisson ; le fromage et la crème s'ajoutent ce jour-là ;
   - le réchauffage et les aliments à ne pas réchauffer ;
-- **des tables de données pour le code** (`packages/core/src/rules/conservation-table.ts`) : la durée de conservation au frigo et au congélateur par catégorie d'aliment, avec des exceptions par nom d'ingrédient, la liste des aliments qui ne se congèlent pas, la liste des aliments qui ne se réchauffent pas.
+- **des tables de données pour le code** (`packages/core/src/rules/conservation-table.ts`) : la congélation par catégorie d'aliment, avec des exceptions par nom d'ingrédient, la liste des aliments qui ne se congèlent pas, la liste des aliments qui ne se réchauffent pas.
 
-Le prompt est généré à partir de ces tables, pour que le texte et le contrôle ne divergent pas. Quand deux pages donnent des durées différentes (section 3.9 du fichier de recherche), la table retient la plus courte.
+Le prompt est généré à partir de ces tables, pour que le texte et le contrôle ne divergent pas. Les durées au frigo, elles, viennent des sources officielles (§6.2).
 
 La liste « ne se réchauffe pas » contrôlée par le code est courte :
 
@@ -153,7 +171,8 @@ Le risotto, le riz et le reste de §6.1 passent seulement par le prompt.
 
 ### 6.2 Conservation (règles bloquantes)
 
-- Un plat se conserve aussi longtemps que son ingrédient le plus fragile. La durée vient de la catégorie de l'ingrédient (ou de son exception), pas du type de plat : il n'y a pas de durée « soupe 5 jours ». Pommes de terre préparées d'avance : 2 jours (décision de l'utilisateur).
+- Les durées au frigo viennent des sources sanitaires françaises et européennes (`docs/research/conservation-sources-officielles.md`), pas de cuisine-addict (décision de l'utilisateur, 2026-12-18, après un plat tourné au 3e jour). Plafond : **2 jours** pour tout ce qui est préparé d'avance (ANSES : « une durée inférieure à 3 jours est fréquemment recommandée » ; ministère de l'Agriculture : 48 h). Riz cuit : 1 jour. Poisson, fruits de mer, champignons : 1 jour.
+- Un plat se conserve aussi longtemps que son ingrédient le plus fragile. La durée vient de la catégorie de l'ingrédient (ou de son exception), pas du type de plat.
 - La durée se compte depuis le jour de session (§3.1) : avec une session le dimanche, le lundi est à 1 jour, le vendredi à 5 jours.
 - Les ingrédients préparés le soir même (`sameDay`) ne comptent pas pour la conservation. L'IA les marque elle-même ; le code la croit.
 - Si un plat est prévu après la fin de sa conservation au frigo, il est **à congeler** dès la fin de la session, avec sa consigne de décongélation. C'est le code qui le calcule, jamais l'IA qui le déclare.

@@ -52,6 +52,18 @@ _Éviter_ : places, slots
 Ce que l'utilisateur écrit pour lancer ou modifier un menu : un plat, une envie, un ingrédient, des contraintes.
 _Éviter_ : prompt, requête, envie (pour la phrase entière)
 
+**Consignes à l'IA** :
+Les règles de fond, en texte libre, que l'IA suit pour composer un menu, en plus de la demande ; elles ne touchent ni le format de sa réponse, ni les durées, ni les seuils que le code vérifie.
+_Éviter_ : system prompt, master prompt, prompt
+
+**Consignes permanentes** :
+Les consignes à l'IA du foyer, qui valent pour toute nouvelle conversation tant qu'on ne les change pas.
+_Éviter_ : consignes par défaut, réglages de l'IA
+
+**Consignes de la conversation** :
+Les consignes à l'IA d'une seule conversation, parties des consignes permanentes puis modifiées pour elle ; elles valent jusqu'à la validation ou l'abandon.
+_Éviter_ : one shot, consignes ponctuelles, consignes temporaires
+
 **Conversation** :
 L'échange entre l'utilisateur et l'IA qui part d'une demande et modifie le menu courant, message après message, jusqu'à la validation.
 _Éviter_ : session, chat, discussion
