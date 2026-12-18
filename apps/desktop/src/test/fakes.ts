@@ -228,6 +228,7 @@ export function fakeSecretAdmin(initial: string | null = null) {
 export function lastWritten(written: readonly string[]): {
   model: string;
   instructions: string | null;
+  instructionsBase: string | null;
   exclusions: { term: string; reason: string }[];
   equipment: { id: string; available: boolean; slots: number }[];
 } {

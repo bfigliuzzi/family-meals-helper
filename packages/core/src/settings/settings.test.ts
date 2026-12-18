@@ -10,6 +10,7 @@ import {
   checkApiKey,
   compositionSettings,
   instructionsText,
+  originalTextChanged,
   withInstructions,
   defaultSettings,
   loadSettings,
@@ -46,7 +47,7 @@ function storeOf(text: string | null): SettingsStore {
 describe("defaultSettings", () => {
   it("reprend les 7 appareils et leurs capacités, sans exclusion, avec le modèle par défaut", () => {
     const settings = defaultSettings();
-    expect(settings.version).toBe(2);
+    expect(settings.version).toBe(3);
     expect(settings.instructions).toBeNull();
     expect(settings.exclusions).toEqual([]);
     expect(settings.model).toBe("claude-sonnet-5-5");
@@ -118,18 +119,20 @@ describe("documents abîmés : messages en français", () => {
     }),
     'exclusions: "x"': { ...defaultSettings(), exclusions: "x" },
     "equipment absent": {
-      version: 2,
+      version: 3,
       exclusions: [],
       instructions: null,
+      instructionsBase: null,
       model: "claude-sonnet-5-5",
     },
     'available: "oui"': withEquipment((equipment) => {
       equipment[0] = { id: "oven", available: "oui" as never, slots: 2 };
     }),
     "exclusions absent": {
-      version: 2,
+      version: 3,
       equipment: [],
       instructions: null,
+      instructionsBase: null,
       model: "claude-sonnet-5-5",
     },
     "texte à la place du document": "réglages",
@@ -150,13 +153,13 @@ describe("documents abîmés : messages en français", () => {
 
 describe("version", () => {
   it("refuse un document sans version", () => {
-    const { exclusions, equipment, model, instructions } = defaultSettings();
-    const issues = issuesOf({ exclusions, equipment, model, instructions });
+    const { exclusions, equipment, model, instructions, instructionsBase } = defaultSettings();
+    const issues = issuesOf({ exclusions, equipment, model, instructions, instructionsBase });
     expect(issues[0]?.path).toEqual(["version"]);
   });
-  it("refuse la version 3 avec un message dédié à la lecture", async () => {
+  it("refuse la version 4 avec un message dédié à la lecture", async () => {
     const result = await loadSettings(
-      storeOf(JSON.stringify({ ...defaultSettings(), version: 3 })),
+      storeOf(JSON.stringify({ ...defaultSettings(), version: 4 })),
     );
     expect(result).toEqual({
       ok: false,
@@ -165,19 +168,20 @@ describe("version", () => {
     });
   });
   it("lit une version future même si le reste du document a changé de forme", async () => {
-    const result = await loadSettings(storeOf(JSON.stringify({ version: 4, reglages: {} })));
+    const result = await loadSettings(storeOf(JSON.stringify({ version: 5, reglages: {} })));
     expect(result).toEqual({
       ok: false,
       error: "Ces réglages viennent d'une version plus récente de l'app.",
       detail: null,
     });
   });
-  it("vaut 2 par défaut", () => {
-    expect(defaultSettings().version).toBe(2);
+  it("vaut 3 par défaut", () => {
+    expect(defaultSettings().version).toBe(3);
   });
   it("lit un document de version 1 : consignes permanentes absentes, le reste intact", async () => {
     const rest: Record<string, unknown> = { ...defaultSettings() };
     delete rest.instructions;
+    delete rest.instructionsBase;
     const v1 = { ...rest, version: 1, exclusions: [{ term: "céleri", reason: "" }] };
     const result = await loadSettings(storeOf(JSON.stringify(v1)));
     expect(result).toEqual({
@@ -537,5 +541,48 @@ describe("consignes permanentes", () => {
       storeOf(JSON.stringify({ ...defaultSettings(), instructions: text })),
     );
     expect(result.ok && result.settings.instructions).toBe(text);
+  });
+});
+
+describe("texte d'origine changé (§5.5)", () => {
+  const custom = "Cuisine toujours végétarien.";
+  // Un document enregistré par une version de l'app dont le texte d'origine était autre.
+  const savedByOlderApp = {
+    ...withInstructions(defaultSettings(), custom),
+    instructionsBase: "1-ancien",
+  };
+
+  it("ne signale rien pour des consignes jamais modifiées", () => {
+    expect(originalTextChanged(defaultSettings())).toBe(false);
+  });
+  it("ne signale rien pour des consignes modifiées sous le texte d'origine actuel", () => {
+    expect(originalTextChanged(withInstructions(defaultSettings(), custom))).toBe(false);
+  });
+  it("signale un texte modifié enregistré sous un autre texte d'origine, et le garde", async () => {
+    const result = await loadSettings(storeOf(JSON.stringify(savedByOlderApp)));
+    expect(result.ok && originalTextChanged(result.settings)).toBe(true);
+    expect(result.ok && instructionsText(result.settings)).toBe(custom);
+  });
+  it("garde le signalement quand l'utilisateur retouche son texte sans rétablir", () => {
+    const edited = withInstructions(savedByOlderApp, `${custom} Sans porc.`);
+    expect(originalTextChanged(edited)).toBe(true);
+  });
+  it("le signalement disparaît après le rétablissement du texte d'origine", () => {
+    const restored = withInstructions(savedByOlderApp, COMPOSITION_RULES_FR);
+    expect(originalTextChanged(restored)).toBe(false);
+    expect(restored.instructions).toBeNull();
+    expect(restored.instructionsBase).toBeNull();
+  });
+  it("migre un document de version 2 : texte modifié pris pour fait sous le texte actuel, sans signalement", async () => {
+    const rest: Record<string, unknown> = { ...defaultSettings() };
+    delete rest.instructionsBase;
+    const v2 = { ...rest, version: 2, instructions: custom };
+    const result = await loadSettings(storeOf(JSON.stringify(v2)));
+    expect(result.ok && result.settings.instructions).toBe(custom);
+    expect(result.ok && originalTextChanged(result.settings)).toBe(false);
+  });
+  it("refuse une empreinte sans texte modifié", () => {
+    const issues = issuesOf({ ...defaultSettings(), instructionsBase: "1-abc" });
+    expect(issues[0]?.path).toEqual(["instructionsBase"]);
   });
 });
