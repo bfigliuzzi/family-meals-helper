@@ -16,19 +16,41 @@ export function isRealDate(text: string): boolean {
   return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
 }
 
+const ENTRY_ERROR = "L'entrée de l'historique est illisible.";
+
+// Les champs communs à toutes les versions.
+const entryFields = {
+  date: z.string({ error: DATE_ERROR }).refine(isRealDate, { error: DATE_ERROR }),
+  request: z.string({ error: "La demande de l'entrée est illisible." }),
+  sessionDay: z.enum(SESSION_DAYS, { error: "Le jour de session de l'entrée est inconnu." }),
+  menu: MenuSchema,
+  sheet: z.enum(["detail", "too-long", "fallback"], {
+    error: "Le type de fiche de l'entrée est inconnu.",
+  }),
+};
+
 // Document de `history.entry`, validé à la lecture. `version` change à toute modification de forme.
-export const HistoryEntrySchema = z.object(
+// Version 1 : l'entrée de base. Version 2 : en plus, les consignes de la conversation (§5.5), écrites seulement
+// quand elles diffèrent des consignes permanentes ; une entrée de version 1 reste lisible telle quelle.
+export const HistoryEntrySchema = z.discriminatedUnion(
+  "version",
+  [
+    z.object({ version: z.literal(1), ...entryFields }, { error: ENTRY_ERROR }),
+    z.object(
+      {
+        version: z.literal(2),
+        ...entryFields,
+        instructions: z
+          .string({ error: "Les consignes de l'entrée sont illisibles." })
+          .refine((text) => text.trim() !== "", { error: "Les consignes de l'entrée sont vides." }),
+      },
+      { error: ENTRY_ERROR },
+    ),
+  ],
   {
-    version: z.literal(1, { error: "La version de l'entrée est inconnue." }),
-    date: z.string({ error: DATE_ERROR }).refine(isRealDate, { error: DATE_ERROR }),
-    request: z.string({ error: "La demande de l'entrée est illisible." }),
-    sessionDay: z.enum(SESSION_DAYS, { error: "Le jour de session de l'entrée est inconnu." }),
-    menu: MenuSchema,
-    sheet: z.enum(["detail", "too-long", "fallback"], {
-      error: "Le type de fiche de l'entrée est inconnu.",
-    }),
+    error: (issue) =>
+      issue.code === "invalid_union" ? "La version de l'entrée est inconnue." : ENTRY_ERROR,
   },
-  { error: "L'entrée de l'historique est illisible." },
 );
 export type HistoryEntry = z.infer<typeof HistoryEntrySchema>;
 

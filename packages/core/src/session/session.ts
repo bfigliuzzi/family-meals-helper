@@ -281,6 +281,11 @@ function technicalFailure(error: unknown, revision: boolean): SessionFailure {
   };
 }
 
+// Les consignes de la conversation à garder dans l'historique : `null` si elles sont celles des réglages.
+function differingInstructions(conversation: string | null, settings: Settings): string | null {
+  return conversation === null || conversation === instructionsText(settings) ? null : conversation;
+}
+
 // Tout ce que la validation lit, figé une fois au clic : un changement fait ensuite (réglages, jour, champ) ne
 // l'atteint pas.
 interface Frozen {
@@ -291,6 +296,9 @@ interface Frozen {
   readonly equipment: Equipment;
   readonly exclusions: readonly string[];
   readonly request: string;
+  // Les consignes de la conversation au clic, ou `null` quand elles sont celles des réglages du clic : l'entrée
+  // d'historique ne garde que ce qui diffère.
+  readonly instructions: string | null;
   // La date du clic : date de l'entrée et `CreationDate` du PDF.
   readonly at: Date;
   // Le coût de la fiche, calculé au clic avec les prix du moment et réutilisé par toutes les reprises.
@@ -549,14 +557,18 @@ export function createSession(deps: SessionDeps): Session {
     }
     let id: number;
     try {
-      const entry = serializeHistoryEntry({
-        version: 1,
+      const base = {
         date: localDateText(fixed.at),
         request: fixed.request,
         sessionDay: fixed.sessionDay,
         menu: fixed.menu,
         sheet: keep.sheet,
-      });
+      };
+      const entry = serializeHistoryEntry(
+        fixed.instructions === null
+          ? { version: 1, ...base }
+          : { version: 2, ...base, instructions: fixed.instructions },
+      );
       id = await deps.history.add(fixed.token, entry, keep.bytes);
     } catch (error) {
       return { validation: { step: "save-failed", message: messageOf(error) } };
@@ -653,6 +665,7 @@ export function createSession(deps: SessionDeps): Session {
         equipment,
         exclusions,
         request: first.message,
+        instructions: differingInstructions(current.instructions, snapshot.settings),
         at,
         priced: {
           cost: menuCost(menu, ingredientIndex, lookups),

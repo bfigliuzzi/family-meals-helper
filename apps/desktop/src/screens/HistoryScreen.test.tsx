@@ -15,7 +15,10 @@ const FIRST_DISH = "a. Cabillaud, fondue de poireaux et riz complet";
 const PDF = new TextEncoder().encode("%PDF-1.7 exemple");
 const INVISIBLE = /[\u202E\u200B]/;
 
-function rowOf(id: number, overrides: Partial<HistoryEntry> = {}): HistoryRow {
+function rowOf(
+  id: number,
+  overrides: Partial<Extract<HistoryEntry, { version: 1 }>> = {},
+): HistoryRow {
   const entry: HistoryEntry = {
     version: 1,
     date: "2026-11-16",

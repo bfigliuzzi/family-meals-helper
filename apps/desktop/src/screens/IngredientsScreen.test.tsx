@@ -75,7 +75,11 @@ function withPantry(dishes = menuReply.dishes) {
 }
 const MENU = MenuSchema.parse({ ...menuReply, dishes: withPantry() });
 
-function rowOf(id: number, overrides: Partial<HistoryEntry> = {}, checked = "[]"): HistoryRow {
+function rowOf(
+  id: number,
+  overrides: Partial<Extract<HistoryEntry, { version: 1 }>> = {},
+  checked = "[]",
+): HistoryRow {
   const entry: HistoryEntry = {
     version: 1,
     date: "2026-11-17",

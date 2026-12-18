@@ -4,6 +4,7 @@ import type { ZodType } from "zod";
 import { describe, expect, it, vi } from "vitest";
 import type { Model, ModelReply } from "../ai/model.ts";
 import { DetailSchema } from "../domain/detail.ts";
+import { COMPOSITION_RULES_FR } from "../ai/composition-rules.ts";
 import { readHistory } from "../history/history.ts";
 import type { HistoryRow, HistoryStore } from "../ports/history-store.ts";
 import type { SettingsStore } from "../ports/settings-store.ts";
@@ -472,6 +473,56 @@ describe("verrou de la validation", () => {
     h.detailGate.release(1);
     await promise;
     expect(entryOf(h).sessionDay).toBe("sun");
+  });
+});
+
+describe("consignes de la conversation dans l'historique (§5.5)", () => {
+  it("consignes permanentes telles quelles : entrée de version 1, sans consignes", async () => {
+    const h = await harness();
+    await h.showMenu();
+    await h.session.validate();
+    const entry = entryOf(h);
+    expect(entry.version).toBe(1);
+    expect(JSON.parse(h.history.added[0]!.entry)).not.toHaveProperty("instructions");
+  });
+
+  it("consignes de la conversation différentes : entrée de version 2 avec le texte", async () => {
+    const h = await harness();
+    h.session.setInstructions("Cuisine végétarien.");
+    await h.showMenu();
+    await h.session.validate();
+    const entry = entryOf(h);
+    expect(entry.version).toBe(2);
+    expect(entry.version === 2 && entry.instructions).toBe("Cuisine végétarien.");
+  });
+
+  it("« Garder pour les prochaines fois » : la copie égale les permanentes, rien de plus", async () => {
+    const h = await harness();
+    await h.showMenu();
+    h.session.setInstructions("Cuisine rapide.");
+    expect(h.session.keepInstructions()).toEqual({ ok: true });
+    await h.session.validate();
+    expect(entryOf(h).version).toBe(1);
+  });
+
+  it("la comparaison se fait avec les permanentes lues au clic « Valider »", async () => {
+    const h = await harness();
+    await h.showMenu();
+    h.keeper.apply((settings) => ({ ...settings, instructions: "Autre texte." }));
+    await h.session.validate();
+    const entry = entryOf(h);
+    expect(entry.version === 2 && entry.instructions).toBe(COMPOSITION_RULES_FR);
+  });
+
+  it("les consignes sont figées au clic : une modification pendant la reprise n'atteint pas l'entrée", async () => {
+    const h = await harness({ detailReplies: ["un", "deux", "trois"] });
+    h.session.setInstructions("Cuisine végétarien.");
+    await h.showMenu();
+    await h.session.validate();
+    h.session.setInstructions("Cuisine rapide.");
+    await h.session.keepSheet();
+    const entry = entryOf(h);
+    expect(entry.version === 2 && entry.instructions).toBe("Cuisine végétarien.");
   });
 });
 

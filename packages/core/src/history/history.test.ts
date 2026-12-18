@@ -13,7 +13,7 @@ import {
 } from "./history.ts";
 import type { HistoryEntry } from "./history.ts";
 
-function entryOf(overrides: Partial<HistoryEntry> = {}): HistoryEntry {
+function entryOf(overrides: Partial<Extract<HistoryEntry, { version: 1 }>> = {}): HistoryEntry {
   return {
     version: 1,
     date: "2026-11-16",
@@ -35,12 +35,12 @@ describe("serializeHistoryEntry et readHistory", () => {
     expect(items).toEqual([{ id: 3, entry, checked: "[]" }]);
   });
 
-  it("une ligne illisible, une version 2, un menu invalide, une date 2026-02-30 : 4 ignorées, les autres dans l'ordre", () => {
+  it("une ligne illisible, une version 3, un menu invalide, une date 2026-02-30 : 4 ignorées, les autres dans l'ordre", () => {
     const good = (id: number) => row(id, serializeHistoryEntry(entryOf()));
     const rows = [
       good(6),
       row(5, "{pas du json"),
-      row(4, JSON.stringify({ ...entryOf(), version: 2 })),
+      row(4, JSON.stringify({ ...entryOf(), version: 3 })),
       good(3),
       row(2, JSON.stringify({ ...entryOf(), menu: { dishes: "oups" } })),
       row(1, JSON.stringify({ ...entryOf(), date: "2026-02-30" })),
@@ -49,6 +49,25 @@ describe("serializeHistoryEntry et readHistory", () => {
     const { items, unreadable } = readHistory(rows);
     expect(unreadable).toBe(4);
     expect(items.map((item) => item.id)).toEqual([6, 3, 0]);
+  });
+
+  it("version 2 : les consignes de la conversation font l'aller-retour ; une entrée de version 1 se lit sans perte", () => {
+    const v2: HistoryEntry = { ...entryOf(), version: 2, instructions: "Cuisine végétarien." };
+    const v1 = entryOf();
+    const { items, unreadable } = readHistory([
+      row(2, serializeHistoryEntry(v2)),
+      row(1, JSON.stringify(v1)),
+    ]);
+    expect(unreadable).toBe(0);
+    expect(items.map((item) => item.entry)).toEqual([v2, v1]);
+  });
+
+  it("version 2 sans consignes, ou avec des consignes vides : illisible", () => {
+    const rows = [
+      row(2, JSON.stringify({ ...entryOf(), version: 2 })),
+      row(1, JSON.stringify({ ...entryOf(), version: 2, instructions: "" })),
+    ];
+    expect(readHistory(rows)).toEqual({ items: [], unreadable: 2 });
   });
 
   it("ne lève jamais, même pour du texte qui n'est pas un objet", () => {
@@ -89,7 +108,9 @@ describe("HistoryEntrySchema", () => {
 
   it("les messages sont en français", () => {
     const broken: Record<string, unknown> = {
-      version: { ...entryOf(), version: 2 },
+      version: { ...entryOf(), version: 3 },
+      "consignes absentes": { ...entryOf(), version: 2 },
+      "consignes vides": { ...entryOf(), version: 2, instructions: "" },
       date: { ...entryOf(), date: "2026-02-30" },
       "date absente": { ...entryOf(), date: undefined },
       request: { ...entryOf(), request: 3 },
