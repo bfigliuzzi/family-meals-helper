@@ -228,6 +228,7 @@ interface Prepared {
   readonly message: string;
   readonly settings: Settings;
   readonly equipment: ReturnType<typeof compositionSettings>["equipment"];
+  readonly rules: string;
   readonly month: Month;
   readonly sessionDay: SessionDay;
   readonly dinners: number;
@@ -373,7 +374,7 @@ export function createSession(deps: SessionDeps): Session {
     if (message.length > MAX_MESSAGE_LENGTH) return { ok: false, reason: "too-long" };
     const snapshot = deps.settings.snapshot();
     if (snapshot.status !== "ready") return { ok: false, reason: "settings" };
-    const { equipment, exclusions } = compositionSettings(snapshot.settings);
+    const { equipment, exclusions, rules } = compositionSettings(snapshot.settings);
     const month = monthOf(deps.clock.now());
     const { sessionDay, dinners, budget, exchanges, pinned } = current;
     const common = {
@@ -402,6 +403,7 @@ export function createSession(deps: SessionDeps): Session {
       message,
       settings: snapshot.settings,
       equipment,
+      rules,
       month,
       sessionDay,
       dinners,
@@ -438,6 +440,7 @@ export function createSession(deps: SessionDeps): Session {
       refs: REFERENTIAL,
       seasonTable: SEASON_TABLE,
       equipment: prepared.equipment,
+      rules: prepared.rules,
     };
     const result: ComposeResult =
       "initialRequest" in input

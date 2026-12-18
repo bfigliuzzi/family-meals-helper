@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { HOUSEHOLD_EQUIPMENT } from "../equipment/household.ts";
 import type { ApplianceSpec } from "../equipment/household.ts";
+import { COMPOSITION_RULES_FR, MAX_INSTRUCTIONS_LENGTH } from "../ai/composition-rules.ts";
 import type { SettingsStore } from "../ports/settings-store.ts";
 import { balancedMenu, phase } from "../rules/fixtures/menus.ts";
 import { checkSession } from "../scheduling/check-session.ts";
@@ -8,6 +9,8 @@ import {
   applyEquipmentSettings,
   checkApiKey,
   compositionSettings,
+  instructionsText,
+  withInstructions,
   defaultSettings,
   loadSettings,
   MAX_DOCUMENT_BYTES,
@@ -43,7 +46,8 @@ function storeOf(text: string | null): SettingsStore {
 describe("defaultSettings", () => {
   it("reprend les 7 appareils et leurs capacités, sans exclusion, avec le modèle par défaut", () => {
     const settings = defaultSettings();
-    expect(settings.version).toBe(1);
+    expect(settings.version).toBe(2);
+    expect(settings.instructions).toBeNull();
     expect(settings.exclusions).toEqual([]);
     expect(settings.model).toBe("claude-sonnet-5-5");
     expect(settings.equipment).toEqual(
@@ -113,11 +117,21 @@ describe("documents abîmés : messages en français", () => {
       equipment[0] = { id: "oven", available: true, slots: "2" as never };
     }),
     'exclusions: "x"': { ...defaultSettings(), exclusions: "x" },
-    "equipment absent": { version: 1, exclusions: [], model: "claude-sonnet-5-5" },
+    "equipment absent": {
+      version: 2,
+      exclusions: [],
+      instructions: null,
+      model: "claude-sonnet-5-5",
+    },
     'available: "oui"': withEquipment((equipment) => {
       equipment[0] = { id: "oven", available: "oui" as never, slots: 2 };
     }),
-    "exclusions absent": { version: 1, equipment: [], model: "claude-sonnet-5-5" },
+    "exclusions absent": {
+      version: 2,
+      equipment: [],
+      instructions: null,
+      model: "claude-sonnet-5-5",
+    },
     "texte à la place du document": "réglages",
     null: null,
     "term absent": { ...defaultSettings(), exclusions: [{ reason: "" }] },
@@ -136,13 +150,13 @@ describe("documents abîmés : messages en français", () => {
 
 describe("version", () => {
   it("refuse un document sans version", () => {
-    const { exclusions, equipment, model } = defaultSettings();
-    const issues = issuesOf({ exclusions, equipment, model });
+    const { exclusions, equipment, model, instructions } = defaultSettings();
+    const issues = issuesOf({ exclusions, equipment, model, instructions });
     expect(issues[0]?.path).toEqual(["version"]);
   });
-  it("refuse la version 2 avec un message dédié à la lecture", async () => {
+  it("refuse la version 3 avec un message dédié à la lecture", async () => {
     const result = await loadSettings(
-      storeOf(JSON.stringify({ ...defaultSettings(), version: 2 })),
+      storeOf(JSON.stringify({ ...defaultSettings(), version: 3 })),
     );
     expect(result).toEqual({
       ok: false,
@@ -151,15 +165,25 @@ describe("version", () => {
     });
   });
   it("lit une version future même si le reste du document a changé de forme", async () => {
-    const result = await loadSettings(storeOf(JSON.stringify({ version: 3, reglages: {} })));
+    const result = await loadSettings(storeOf(JSON.stringify({ version: 4, reglages: {} })));
     expect(result).toEqual({
       ok: false,
       error: "Ces réglages viennent d'une version plus récente de l'app.",
       detail: null,
     });
   });
-  it("vaut 1 par défaut", () => {
-    expect(defaultSettings().version).toBe(1);
+  it("vaut 2 par défaut", () => {
+    expect(defaultSettings().version).toBe(2);
+  });
+  it("lit un document de version 1 : consignes permanentes absentes, le reste intact", async () => {
+    const rest: Record<string, unknown> = { ...defaultSettings() };
+    delete rest.instructions;
+    const v1 = { ...rest, version: 1, exclusions: [{ term: "céleri", reason: "" }] };
+    const result = await loadSettings(storeOf(JSON.stringify(v1)));
+    expect(result).toEqual({
+      ok: true,
+      settings: { ...defaultSettings(), exclusions: [{ term: "céleri", reason: "" }] },
+    });
   });
 });
 
@@ -475,5 +499,43 @@ describe("removeExclusion", () => {
   });
   it("un terme absent rend un document égal", () => {
     expect(removeExclusion(settings, "poireau")).toEqual(settings);
+  });
+});
+
+describe("consignes permanentes", () => {
+  const custom = "Cuisine toujours végétarien.";
+  it("sont le texte d'origine tant qu'aucun texte n'est enregistré", () => {
+    expect(defaultSettings().instructions).toBeNull();
+    expect(instructionsText(defaultSettings())).toBe(COMPOSITION_RULES_FR);
+    expect(compositionSettings(defaultSettings()).rules).toBe(COMPOSITION_RULES_FR);
+  });
+  it("donnent le texte enregistré à la composition", () => {
+    const settings = withInstructions(defaultSettings(), custom);
+    expect(settings.instructions).toBe(custom);
+    expect(instructionsText(settings)).toBe(custom);
+    expect(compositionSettings(settings).rules).toBe(custom);
+  });
+  it("un texte égal à l'original n'est pas enregistré : le texte de l'app suit les versions", () => {
+    const settings = withInstructions(defaultSettings(), COMPOSITION_RULES_FR);
+    expect(settings.instructions).toBeNull();
+  });
+  it("accepte 4 000 caractères et refuse le 4 001e avec un message clair", () => {
+    expect(MAX_INSTRUCTIONS_LENGTH).toBe(4000);
+    const ok = { ...defaultSettings(), instructions: "a".repeat(4000) };
+    expect(validateSettings(ok).ok).toBe(true);
+    const issues = issuesOf({ ...defaultSettings(), instructions: "a".repeat(4001) });
+    expect(issues).toEqual([{ path: ["instructions"], message: "4 000 caractères au plus." }]);
+  });
+  it("refuse un texte vide et renvoie vers « Rétablir le texte d'origine »", () => {
+    const issues = issuesOf({ ...defaultSettings(), instructions: "  \n " });
+    expect(issues[0]?.path).toEqual(["instructions"]);
+    expect(issues[0]?.message).toContain("Rétablir le texte d'origine");
+  });
+  it("se relit telles qu'enregistrées, sans retouche", async () => {
+    const text = `  ${custom}\n\n`;
+    const result = await loadSettings(
+      storeOf(JSON.stringify({ ...defaultSettings(), instructions: text })),
+    );
+    expect(result.ok && result.settings.instructions).toBe(text);
   });
 });

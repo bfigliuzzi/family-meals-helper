@@ -12,6 +12,7 @@ export type * from "./ports/price-store.ts";
 export type * from "./ports/secret-store.ts";
 export type * from "./ports/settings-store.ts";
 export { DEFAULT_MODEL } from "./ai/model.ts";
+export { COMPOSITION_RULES_FR, MAX_INSTRUCTIONS_LENGTH } from "./ai/composition-rules.ts";
 export * from "./settings/settings.ts";
 export * from "./settings/settings-keeper.ts";
 export * from "./ingredients/index-lookup.ts";

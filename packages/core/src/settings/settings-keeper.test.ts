@@ -138,7 +138,7 @@ describe("lecture", () => {
   });
   it("version future : non réessayable, un second load() ne lit pas et rend le même instantané", async () => {
     const { keeper, calls } = await readyKeeper(
-      JSON.stringify({ ...defaultSettings(), version: 2 }),
+      JSON.stringify({ ...defaultSettings(), version: 3 }),
     );
     const first = keeper.snapshot();
     expect(first).toEqual({

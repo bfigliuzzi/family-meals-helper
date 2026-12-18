@@ -6,6 +6,7 @@ import { REFERENTIAL } from "../ingredients/referential.ts";
 import { KEEPING_BY_NAME } from "../rules/conservation-table.ts";
 import { MONTH_NAMES_FR } from "../season/months.ts";
 import { balancedMenu } from "../rules/fixtures/menus.ts";
+import { COMPOSITION_RULES_FR } from "./composition-rules.ts";
 import { buildSystemPrompt, buildUserPrompt, conversationLines } from "./prompt.ts";
 
 const base = {
@@ -34,6 +35,30 @@ describe("buildSystemPrompt", () => {
     expect(system).toContain(
       "Aucun ingrédient exclu dans le menu, y compris dans les accompagnements. Ni le nom d'un plat ni la description d'une phase ne cite un ingrédient exclu, même précédé de « sans ».",
     );
+  });
+});
+
+describe("buildSystemPrompt : consignes permanentes", () => {
+  const original = buildSystemPrompt(REFERENTIAL, HOUSEHOLD_EQUIPMENT);
+  const custom = "Cuisine toujours végétarien.\nPas de plat en sauce.";
+  const changed = buildSystemPrompt(REFERENTIAL, HOUSEHOLD_EQUIPMENT, custom);
+  it("envoie le texte donné à la place du texte d'origine", () => {
+    expect(changed.startsWith(`${custom}\n\n`)).toBe(true);
+    expect(changed).not.toContain("Tu composes des menus de batch cooking");
+  });
+  it("laisse le reste du prompt identique à l'octet près", () => {
+    expect(original.startsWith(`${COMPOSITION_RULES_FR}\n\n`)).toBe(true);
+    expect(changed.slice(custom.length)).toBe(original.slice(COMPOSITION_RULES_FR.length));
+  });
+  it("garde dans la partie fixe la phrase des pâtes et la définition de `sameDay`", () => {
+    expect(COMPOSITION_RULES_FR).not.toContain("Seule exception");
+    expect(COMPOSITION_RULES_FR).not.toContain("sameDay");
+    expect(changed).toContain("Seule exception : des pâtes se préparent pendant la session");
+    expect(changed).toContain("avec `sameDay` à true");
+  });
+  it("ne met dans le texte d'origine aucune valeur générée depuis une table", () => {
+    expect(COMPOSITION_RULES_FR).not.toMatch(/lasagne|cannelloni/);
+    expect(COMPOSITION_RULES_FR).not.toMatch(/\b(60|600)\b/);
   });
 });
 
@@ -111,11 +136,11 @@ describe("buildSystemPrompt : conservation, équilibre et poisson", () => {
     expect(system).toContain("en 15 minutes au plus");
     expect(system).not.toContain("poisson frais");
     expect(system).toContain(
-      "Le soir même (`sameDay` à true) : pâtes, riz blanc, risotto, œufs cuits seuls, viande grillée, pommes de terre à l'eau ou vapeur, fruits de mer.",
+      "Le soir même : pâtes, riz blanc, risotto, œufs cuits seuls, viande grillée, pommes de terre à l'eau ou vapeur, fruits de mer.",
     );
   });
-  it("génère l'exception des pâtes du soir même depuis la table, cannelloni compris", () => {
-    const line = system.split("\n").find((text) => text.startsWith("Le soir même"));
+  it("génère l'exception des pâtes du soir même depuis la table, cannelloni compris, dans la partie fixe", () => {
+    const line = system.split("\n").find((text) => text.startsWith("Les accompagnements préparés"));
     expect(line).toContain(
       "Seule exception : des pâtes se préparent pendant la session quand le nom du plat ou de l'ingrédient contient gratin, lasagne ou cannelloni.",
     );

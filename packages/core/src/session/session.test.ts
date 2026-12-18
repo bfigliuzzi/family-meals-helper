@@ -5,6 +5,7 @@ import { asReply, balancedMenu } from "../rules/fixtures/menus.ts";
 import { serializeHistoryEntry } from "../history/history.ts";
 import type { HistoryEntry } from "../history/history.ts";
 import type { HistoryRow, HistoryStore } from "../ports/history-store.ts";
+import { COMPOSITION_RULES_FR } from "../ai/composition-rules.ts";
 import type { SettingsStore } from "../ports/settings-store.ts";
 import { createSettingsKeeper } from "../settings/settings-keeper.ts";
 import type { Settings } from "../settings/settings.ts";
@@ -644,6 +645,23 @@ describe("entrées figées pendant l'appel", () => {
     const next = h.calls[3]!;
     expect(next.system).not.toContain("Cuisson longue sans surveillance : four.");
     expect(next.user).toContain("Ingrédients exclus : navet");
+  });
+});
+
+describe("consignes permanentes", () => {
+  it("le premier appel envoie le texte des réglages à la place du texte d'origine, le reste du prompt est le même", async () => {
+    const original = await harness([valid()]);
+    await original.say(FIRST);
+    const changed = await harness([valid()]);
+    changed.keeper.apply((settings) => ({ ...settings, instructions: "Cuisine végétarien." }));
+    await changed.say(FIRST);
+    const before = original.calls[0]!.system;
+    const after = changed.calls[0]!.system;
+    expect(after.startsWith("Cuisine végétarien.\n\n")).toBe(true);
+    expect(before.startsWith("Tu composes des menus de batch cooking")).toBe(true);
+    expect(after.slice("Cuisine végétarien.".length)).toBe(
+      before.slice(COMPOSITION_RULES_FR.length),
+    );
   });
 });
 

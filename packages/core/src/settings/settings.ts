@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { COMPOSITION_RULES_FR, MAX_INSTRUCTIONS_LENGTH } from "../ai/composition-rules.ts";
 import { DEFAULT_MODEL } from "../ai/model.ts";
 import { APPLIANCES } from "../domain/menu.ts";
 import { APPLIANCE_LABELS, HOUSEHOLD_EQUIPMENT } from "../equipment/household.ts";
@@ -18,9 +19,10 @@ export const MAX_EXCLUSIONS = 200;
 // octets, soit 200 × 1 120 octets environ pour 200 aliments, bien sous 256 Kio (voir settings.test.ts).
 export const MAX_DOCUMENT_BYTES = 256 * 1024;
 
-// Version du document. Tout changement de forme (champ ajouté, renommé ou retypé) la passe à 2 et ajoute
-// dans `loadSettings` une transformation explicite de 1 vers 2.
-export const SETTINGS_VERSION = 1;
+// Version du document. Tout changement de forme (champ ajouté, renommé ou retypé) la monte d'un cran et ajoute
+// dans `upgrade` une transformation explicite depuis la version précédente.
+// Version 2 : `instructions` (les consignes permanentes, §5.5).
+export const SETTINGS_VERSION = 2;
 
 export const FUTURE_VERSION_ERROR = "Ces réglages viennent d'une version plus récente de l'app.";
 
@@ -97,6 +99,16 @@ const EquipmentSchema = z
     }
   });
 
+// Les consignes permanentes : `null` tant que l'utilisateur n'a rien changé (c'est alors le texte d'origine de
+// l'app, qui peut changer d'une version à l'autre), sinon son texte, gardé tel quel.
+const InstructionsSchema = z
+  .string({ error: "Les consignes à l'IA sont illisibles." })
+  .max(MAX_INSTRUCTIONS_LENGTH, { error: "4 000 caractères au plus.", abort: true })
+  .refine((text) => text.trim() !== "", {
+    error: "Les consignes ne peuvent pas être vides. Utilisez « Rétablir le texte d'origine ».",
+  })
+  .nullable();
+
 export const SettingsSchema = z.object(
   {
     version: z.literal(SETTINGS_VERSION, {
@@ -104,6 +116,7 @@ export const SettingsSchema = z.object(
     }),
     exclusions: ExclusionsSchema,
     equipment: EquipmentSchema,
+    instructions: InstructionsSchema,
     model: z
       .string({ error: "Écrivez l'identifiant d'un modèle." })
       .trim()
@@ -122,6 +135,8 @@ export interface Settings {
   readonly version: typeof SETTINGS_VERSION;
   readonly exclusions: readonly ExclusionSetting[];
   readonly equipment: readonly ApplianceSetting[];
+  // Consignes permanentes (§5.5) ; `null` : le texte d'origine de l'app. Voir `instructionsText`.
+  readonly instructions: string | null;
   readonly model: string;
 }
 
@@ -140,6 +155,7 @@ export function defaultSettings(): Settings {
       available: true,
       slots: spec.slots,
     })),
+    instructions: null,
     model: DEFAULT_MODEL,
   };
 }
@@ -153,8 +169,8 @@ function completeEquipment(equipment: readonly ApplianceSetting[]): ApplianceSet
 }
 
 function completed(data: z.infer<typeof SettingsSchema>): Settings {
-  const { version, exclusions, equipment, model } = data;
-  return { version, exclusions, equipment: completeEquipment(equipment), model };
+  const { version, exclusions, equipment, instructions, model } = data;
+  return { version, exclusions, equipment: completeEquipment(equipment), instructions, model };
 }
 
 export function validateSettings(
@@ -180,6 +196,14 @@ function futureVersion(candidate: unknown): boolean {
   return typeof version === "number" && Number.isInteger(version) && version > SETTINGS_VERSION;
 }
 
+// Amène un document lu à la forme courante : version 1 → 2 ajoute `instructions` (null : texte d'origine).
+// Un document d'une autre forme passe tel quel et échoue à la validation.
+function upgrade(candidate: unknown): unknown {
+  if (typeof candidate !== "object" || candidate === null) return candidate;
+  if (!("version" in candidate) || candidate.version !== 1) return candidate;
+  return { ...candidate, version: 2, instructions: null };
+}
+
 const UNREADABLE = "Les réglages enregistrés sont illisibles.";
 
 // En cas d'échec : `error` est la phrase française, `detail` le détail technique (ou null). Une erreur du store
@@ -197,7 +221,7 @@ export async function loadSettings(
     return { ok: false, error: UNREADABLE, detail };
   }
   if (futureVersion(candidate)) return { ok: false, error: FUTURE_VERSION_ERROR, detail: null };
-  const parsed = SettingsSchema.safeParse(candidate);
+  const parsed = SettingsSchema.safeParse(upgrade(candidate));
   if (!parsed.success) {
     return { ok: false, error: UNREADABLE, detail: z.prettifyError(parsed.error) };
   }
@@ -222,14 +246,28 @@ export function applyEquipmentSettings(
   );
 }
 
-// Ce que la composition lit des réglages : l'équipement réglé et les termes à éviter, dans l'ordre du document.
+// Le texte des consignes permanentes : celui de l'utilisateur, sinon le texte d'origine de l'app.
+export function instructionsText(settings: Settings): string {
+  return settings.instructions ?? COMPOSITION_RULES_FR;
+}
+
+// Enregistre un texte de consignes permanentes. Un texte égal à l'original n'est pas gardé (`null`) : tant que
+// l'utilisateur ne l'a pas changé, il suit le texte de l'app.
+export function withInstructions(settings: Settings, text: string): Settings {
+  return { ...settings, instructions: text === COMPOSITION_RULES_FR ? null : text };
+}
+
+// Ce que la composition lit des réglages : l'équipement réglé, les termes à éviter (dans l'ordre du document) et
+// les consignes à l'IA.
 export function compositionSettings(settings: Settings): {
   equipment: Equipment;
   exclusions: string[];
+  rules: string;
 } {
   return {
     equipment: applyEquipmentSettings(HOUSEHOLD_EQUIPMENT, settings.equipment),
     exclusions: settings.exclusions.map((exclusion) => exclusion.term),
+    rules: instructionsText(settings),
   };
 }
 

@@ -1,6 +1,6 @@
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createSettingsKeeper, defaultSettings } from "core";
+import { COMPOSITION_RULES_FR, createSettingsKeeper, defaultSettings } from "core";
 import type { Settings, SettingsIssue, SettingsKeeper } from "core";
 import { describe, expect, it } from "vitest";
 import { fakeSecretAdmin, fakeSettingsStore, lastWritten } from "../test/fakes.ts";
@@ -77,7 +77,7 @@ describe("chargement", () => {
     expect(screen.getByText(/^Détail : /)).toBeTruthy();
   });
   it("3 bis. réglages d'une version future : message, sans bouton « Réessayer »", async () => {
-    setup({ settings: JSON.stringify({ version: 2 }) });
+    setup({ settings: JSON.stringify({ version: 3 }) });
     await screen.findByText("Réglages indisponibles");
     expect(
       screen.getByText("Ces réglages viennent d'une version plus récente de l'app."),
@@ -586,5 +586,67 @@ describe("reliquats du keeper (lot 6.1)", () => {
     await userEvent.setup().click(button("Retirer fenouil"));
     expect(produced).toHaveLength(1);
     expect(produced[0]?.exclusions.map((exclusion) => exclusion.term)).toEqual(["poireau"]);
+  });
+});
+
+describe("consignes à l'IA", () => {
+  const field = () => screen.getByLabelText<HTMLTextAreaElement>("Consignes à l'IA");
+  const counter = () => screen.getByText(/caractères$/);
+  const longText = (length: number) => "a".repeat(length);
+  // `user.type` tape touche par touche : un long texte se colle.
+  async function paste(user: ReturnType<typeof userEvent.setup>, text: string) {
+    await user.clear(field());
+    await user.click(field());
+    await user.paste(text);
+  }
+
+  it("montre le texte d'origine, son compteur et le rappel des règles vérifiées", async () => {
+    setup();
+    await ready();
+    expect(field().value).toBe(COMPOSITION_RULES_FR);
+    expect(counter().textContent).toMatch(/^\d[\d ]* \/ 4 000 caractères$/);
+    expect(
+      screen.getByText(
+        /règles vérifiées par l'app \(conservation, aliments à éviter, poisson, 3 h…\)/,
+      ),
+    ).toBeTruthy();
+  });
+  it("enregistre le texte modifié avec les réglages, et le montre au rechargement", async () => {
+    const { settings, user } = setup();
+    await ready();
+    await paste(user, "Cuisine toujours végétarien.");
+    expect(counter().textContent).toBe("28 / 4 000 caractères");
+    await user.click(button("Enregistrer les consignes"));
+    await waitFor(() => {
+      expect(settings.written).toHaveLength(1);
+    });
+    expect(lastWritten(settings.written).instructions).toBe("Cuisine toujours végétarien.");
+  });
+  it("refuse plus de 4 000 caractères avec un message, sans écrire", async () => {
+    const { settings, user } = setup();
+    await ready();
+    await paste(user, longText(4001));
+    expect(counter().textContent).toContain("4 001 / 4 000");
+    await user.click(button("Enregistrer les consignes"));
+    expect(descriptionOf(field())).toContain("4 000 caractères au plus.");
+    expect(settings.written).toHaveLength(0);
+    await paste(user, longText(4000));
+    await user.click(button("Enregistrer les consignes"));
+    await waitFor(() => {
+      expect(settings.written).toHaveLength(1);
+    });
+    expect(descriptionOf(field())).not.toContain("4 000 caractères au plus.");
+  });
+  it("« Rétablir le texte d'origine » remet le texte de l'app et l'enregistre", async () => {
+    const { settings, user } = setup({
+      settings: JSON.stringify({ ...defaultSettings(), instructions: "Mon texte." }),
+    });
+    await screen.findByDisplayValue("Mon texte.");
+    await user.click(button("Rétablir le texte d'origine"));
+    expect(field().value).toBe(COMPOSITION_RULES_FR);
+    await waitFor(() => {
+      expect(settings.written).toHaveLength(1);
+    });
+    expect(lastWritten(settings.written).instructions).toBeNull();
   });
 });

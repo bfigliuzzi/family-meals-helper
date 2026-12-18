@@ -227,6 +227,7 @@ export function fakeSecretAdmin(initial: string | null = null) {
 // Le dernier document écrit, relu.
 export function lastWritten(written: readonly string[]): {
   model: string;
+  instructions: string | null;
   exclusions: { term: string; reason: string }[];
   equipment: { id: string; available: boolean; slots: number }[];
 } {

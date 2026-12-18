@@ -21,27 +21,18 @@ import { monthName } from "../season/months.ts";
 import type { Month } from "../season/months.ts";
 import type { PastMenu } from "./compose.ts";
 import { budgetPromptLine } from "../pricing/cost-text.ts";
+import { COMPOSITION_RULES_FR } from "./composition-rules.ts";
 import { printable } from "./printable.ts";
 
-// Règles tirées de docs/research/cuisine-addict-regles.md (§1.3 à §1.7, §2) et de la conception (§3.1, §6.1).
-export const COMPOSITION_RULES_FR = [
-  "Tu composes des menus de batch cooking pour une famille française.",
-  "Foyer : 4 portions adultes pleines par plat, dîners du lundi au vendredi, un plat par jour.",
-  "Choisis 1 ou 2 fruits ou légumes de saison comme ingrédients phares, partagés entre plusieurs plats.",
-  "Utilise les mêmes préparations dans plusieurs plats (sauce, légumes coupés, purée) pour gagner du temps.",
-  "Au plus un plat à cuisson longue dans la semaine.",
-  "Les plats doivent se réchauffer sans dommage : mijotés, gratins, soupes, plats en sauce.",
-  `Le soir même (\`sameDay\` à true) : pâtes, riz blanc, risotto, œufs cuits seuls, viande grillée, pommes de terre à l'eau ou vapeur, fruits de mer. ${PASTA_SESSION_EXCEPTION_FR}`,
-  "Poisson et fruits de mer : facultatifs, peu fréquents. Seulement surgelés ou en conserve, jamais frais. Cuis de préférence le poisson surgelé le soir même (`sameDay` à true), en 15 minutes au plus.",
-  "Fromage râpé et crème s'ajoutent le soir même (`sameDay` à true).",
-  "Place les plats de légumes seuls en fin de semaine.",
-  "Utilise des produits courants de supermarché. Garde les produits chers (morceaux de bœuf à griller, veau, agneau, fruits de mer, fromages d'appellation) pour un plat où aucun produit courant ne fait l'affaire.",
-  "Friture seulement si la demande en parle.",
-  "Reste dans la liste des fruits et légumes de saison donnée dans la demande, sauf si la demande nomme l'ingrédient.",
-  "Une demande explicite l'emporte sur les règles souples : un plat que la demande nomme reste au menu, sous son nom, même s'il dépasse un plafond ; ajuste les autres plats. Les règles bloquantes s'appliquent toujours.",
-].join("\n");
+export { COMPOSITION_RULES_FR };
 
-export function buildSystemPrompt(refs: readonly IngredientRef[], equipment: Equipment): string {
+// `rules` : les consignes à l'IA (le texte d'origine tant que l'utilisateur n'en a pas donné d'autres). Tout le
+// reste est fixe : le code le relit ou le vérifie.
+export function buildSystemPrompt(
+  refs: readonly IngredientRef[],
+  equipment: Equipment,
+  rules: string = COMPOSITION_RULES_FR,
+): string {
   const names = refs.map((ref) => ref.name).sort();
   const instructions = [
     'Réponds uniquement par un objet JSON {"note","dishes":[{"name","day","requested","ingredients":[{"name","qty","unit","form","category","sameDay"}],"phases":[{"id","description","minutes","appliance","attended","after"}]}]}, sans texte autour.',
@@ -51,7 +42,7 @@ export function buildSystemPrompt(refs: readonly IngredientRef[], equipment: Equ
     "`unit` : g, ml, piece.",
     "`form` : fresh, canned, frozen, dry.",
     `Emploie exactement un nom de la liste ci-dessous et mets \`category\` à null ; sinon donne \`category\` parmi : ${CATEGORIES.join(", ")}.`,
-    "Les accompagnements préparés le soir même sont des ingrédients du plat avec `sameDay` à true ; tous les autres ont `sameDay` à false.",
+    `Les accompagnements préparés le soir même sont des ingrédients du plat avec \`sameDay\` à true ; tous les autres ont \`sameDay\` à false. ${PASTA_SESSION_EXCEPTION_FR}`,
     `\`phases\` : les grandes phases du plat pendant la session de cuisine (préparation, cuisson), pas ce qui se fait le soir même. Un plat dont tous les ingrédients sont \`sameDay\` a \`phases\` vide. Pas plus de ${MAX_SESSION_PHASES} phases pour tout le menu.`,
     `\`id\` : lettre du plat et numéro (a1, a2, b1…), unique dans le menu. \`minutes\` : nombre entier de minutes, de 1 à ${MAX_PHASE_MINUTES}.`,
     `\`appliance\` : ${["none (à la main, ou attente comme une marinade)", ...availableApplianceIds(equipment)].join(", ")}.`,
@@ -65,7 +56,7 @@ export function buildSystemPrompt(refs: readonly IngredientRef[], equipment: Equ
     "Aucun ingrédient exclu dans le menu, y compris dans les accompagnements. Ni le nom d'un plat ni la description d'une phase ne cite un ingrédient exclu, même précédé de « sans ».",
   ].join("\n");
   return [
-    COMPOSITION_RULES_FR,
+    rules,
     "",
     conservationPromptLines(refs).join("\n"),
     "",
