@@ -81,7 +81,7 @@ export function ExclusionsSection({
   }
 
   return (
-    <Paper withBorder p="lg">
+    <Paper withBorder p={{ base: "md", sm: "lg" }} radius="lg">
       <Title order={3}>Aliments à éviter</Title>
       <Text c="dimmed" size="sm" mb="md">
         Ces aliments ne seront jamais proposés, ni dans les plats ni dans les accompagnements.

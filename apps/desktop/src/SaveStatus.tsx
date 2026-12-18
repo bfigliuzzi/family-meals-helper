@@ -38,7 +38,7 @@ function FailureAlert({
         </Text>
         <Group gap="xs" mt="xs">
           <Button
-            variant="light"
+            variant="default"
             size="xs"
             loading={retrying}
             onClick={() => {
@@ -77,9 +77,9 @@ export function SaveSuccess({ keeper, visible }: { keeper: SettingsKeeper; visib
   const snapshot = useSettingsSnapshot(keeper);
   if (!visible || snapshot.status !== "ready" || snapshot.save !== "saved") return null;
   return (
-    <Affix position={{ bottom: 20, right: 20 }}>
+    <Affix position={{ bottom: 20, right: 20 }} className="fmh-toast">
       <Paper withBorder shadow="sm" p="xs">
-        <Text size="sm" c="teal" role="status">
+        <Text size="sm" fw={800} role="status">
           Réglages enregistrés.
         </Text>
       </Paper>

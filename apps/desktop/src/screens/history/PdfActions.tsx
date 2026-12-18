@@ -59,7 +59,7 @@ export function PdfActions({
     <Box>
       <Group gap="xs" wrap="wrap">
         <Button
-          variant="light"
+          variant="default"
           size="xs"
           aria-label={`${HISTORY_TEXTS.open} du ${dateText}`}
           loading={opening}

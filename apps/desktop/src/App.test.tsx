@@ -109,7 +109,7 @@ function setup(
 }
 
 const nav = (name: string) => screen.getByRole("button", { name });
-const sessionNav = () => screen.getByRole("button", { name: /^Nouvelle session/ });
+const sessionNav = () => screen.getByRole("button", { name: /^Composer/ });
 const MENU = JSON.stringify(menuReply);
 const FIRST_DISH = "a. Cabillaud, fondue de poireaux et riz complet";
 const heading = (name: string) => screen.getByRole("heading", { name });
@@ -122,14 +122,14 @@ const ready = () => screen.findByText(/Aucun aliment à éviter|Retirer/);
 describe("navigation", () => {
   it("affiche « Nouvelle session » au démarrage, puis change d'écran", async () => {
     const { user } = setup();
-    expect(heading("Nouvelle session")).toBeTruthy();
-    expect(nav("Nouvelle session").getAttribute("aria-current")).toBe("page");
+    expect(heading("Composer")).toBeTruthy();
+    expect(nav("Composer").getAttribute("aria-current")).toBe("page");
     expect(nav("Réglages").hasAttribute("aria-current")).toBe(false);
 
     await user.click(nav("Réglages"));
     expect(heading("Réglages")).toBeTruthy();
     expect(nav("Réglages").getAttribute("aria-current")).toBe("page");
-    expect(nav("Nouvelle session").hasAttribute("aria-current")).toBe(false);
+    expect(nav("Composer").hasAttribute("aria-current")).toBe(false);
 
     await user.click(nav("Historique"));
     expect(await screen.findByText(/Aucun menu validé pour l'instant/)).toBeTruthy();
@@ -137,8 +137,8 @@ describe("navigation", () => {
     expect(heading("Historique")).toBeTruthy();
     expect(nav("Historique").getAttribute("aria-current")).toBe("page");
 
-    await user.click(nav("Ingrédients"));
-    expect(heading("Ingrédients")).toBeTruthy();
+    await user.click(nav("Courses"));
+    expect(heading("Courses")).toBeTruthy();
     expect(await screen.findByText(/Aucun menu validé pour l'instant/)).toBeTruthy();
     expect(screen.queryByText("À venir")).toBeNull();
     expect(screen.queryByText(/prochaine version/)).toBeNull();
@@ -407,7 +407,7 @@ describe("session pendant un changement d'écran", () => {
     expect(sessionNav().querySelector(".mantine-Loader-root")).toBeNull();
 
     await user.click(sessionNav());
-    expect(await screen.findByText(FIRST_DISH)).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: FIRST_DISH })).toBeTruthy();
     expect(sessionNav().textContent).not.toContain("Nouveau");
     expect(model.created()).toBe(1);
     expect(model.calls).toHaveLength(1);
@@ -419,7 +419,7 @@ describe("session pendant un changement d'écran", () => {
     await user.click(sessionNav());
     expect(screen.getAllByRole("status")[0]?.textContent).toContain("Vérification en cours");
     model.release(0);
-    expect(await screen.findByText(FIRST_DISH)).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: FIRST_DISH })).toBeTruthy();
     expect(sessionNav().textContent).not.toContain("Nouveau");
     expect(model.calls).toHaveLength(1);
   });
@@ -441,7 +441,7 @@ describe("la session survit à l'écran, et même à l'app rendue de nouveau", (
     renderWithMantine(<App services={services} />);
     expect(await screen.findByText("Vérification en cours")).toBeTruthy();
     model.release(0);
-    expect(await screen.findByText(FIRST_DISH)).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: FIRST_DISH })).toBeTruthy();
     expect(model.created()).toBe(1);
     expect(model.calls).toHaveLength(1);
   });
@@ -451,7 +451,7 @@ describe("la session survit à l'écran, et même à l'app rendue de nouveau", (
     const request = await screen.findByRole("textbox", { name: "Demande" });
     await user.type(request, "un bœuf bourguignon");
     await user.click(screen.getByRole("button", { name: "Composer le menu" }));
-    await screen.findByText(FIRST_DISH);
+    await screen.findByRole("heading", { name: FIRST_DISH });
     await user.type(screen.getByRole("textbox", { name: "Modification" }), "brouillon en cours");
     await user.click(screen.getByRole("radio", { name: "Samedi" }));
     const dinners = screen.getByRole("textbox", { name: /Nombre de dîners/ });
@@ -475,7 +475,7 @@ describe("la session survit à l'écran, et même à l'app rendue de nouveau", (
       screen.getByRole<HTMLInputElement>("checkbox", { name: `Épinglé : ${FIRST_DISH}` }).checked,
     ).toBe(false);
     expect(screen.getByText("un bœuf bourguignon")).toBeTruthy();
-    expect(screen.getByText(FIRST_DISH)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: FIRST_DISH })).toBeTruthy();
     const snapshot = services.session.snapshot();
     expect(snapshot.draft).toBe("brouillon en cours");
     expect(snapshot.sessionDay).toBe("sat");
@@ -493,7 +493,7 @@ describe("focus quand le menu est remplacé", () => {
     const { user, model } = setup([MENU, JSON.stringify(swapped)]);
     await user.type(await screen.findByRole("textbox", { name: "Demande" }), "un menu");
     await user.click(screen.getByRole("button", { name: "Composer le menu" }));
-    await screen.findByText(FIRST_DISH);
+    await screen.findByRole("heading", { name: FIRST_DISH });
 
     model.state.hold = true;
     await user.type(screen.getByRole("textbox", { name: "Modification" }), "change");
@@ -593,6 +593,15 @@ describe("validation pendant un changement d'écran", () => {
     await user.click(sessionNav());
     expect(await screen.findByRole("heading", { name: "Menu validé" })).toBeTruthy();
     expect(history.added).toHaveLength(1);
+  });
+
+  it("menu validé : « Voir la liste de courses » ouvre l'écran Courses", async () => {
+    const { user } = await composeMenu();
+    await user.click(screen.getByRole("button", { name: "Valider ce menu" }));
+    expect(await screen.findByRole("heading", { name: "Menu validé" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Voir la liste de courses" }));
+    expect(heading("Courses")).toBeTruthy();
+    expect(nav("Courses").getAttribute("aria-current")).toBe("page");
   });
 
   it("rester sur Historique pendant qu'une validation se termine : l'entrée apparaît sans changer d'écran", async () => {
@@ -744,7 +753,7 @@ describe("budget et table de prix à travers les écrans", () => {
     await user.type(budgetField(), "20000");
     await user.type(screen.getByRole("textbox", { name: "Demande" }), "un bœuf bourguignon");
     await user.click(nav("Historique"));
-    await user.click(nav("Nouvelle session"));
+    await user.click(nav("Composer"));
     expect(budgetField().value).toBe("20000");
     expect(screen.getByText(BUDGET_ERROR)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Composer le menu" }));

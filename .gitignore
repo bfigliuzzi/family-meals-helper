@@ -10,3 +10,8 @@ dist/
 .env
 .env.*
 !.env.example
+
+# Impeccable : matériel de travail (croquis, aperçu, captures). Les briefs d’écran restent suivis.
+**/.impeccable/mocks/
+**/.impeccable/preview/
+**/.impeccable/review/

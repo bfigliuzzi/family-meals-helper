@@ -1,12 +1,6 @@
 import { Alert, Box, Button, Group, List, Loader, Paper, Stack, Text, Title } from "@mantine/core";
-import {
-  DAY_LABELS,
-  SESSION_DAY_LABELS,
-  dishLetter,
-  durationText,
-  monthName,
-  printable,
-} from "core";
+import { WeekGrid, WeekRow } from "../../ui/week.tsx";
+import { SESSION_DAY_LABELS, dishLetter, durationText, monthName, printable } from "core";
 import type { HistoryStore, Session, Validation, ValidatedMenu } from "core";
 import { useEffect, useRef } from "react";
 import { PdfActions } from "../history/PdfActions.tsx";
@@ -18,10 +12,6 @@ import {
   plural,
   savedOpenErrorText,
 } from "./texts.ts";
-
-function capitalized(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
 
 function titleOf(validation: Validation): string {
   switch (validation.step) {
@@ -45,13 +35,15 @@ function Recall({ validated }: { validated: ValidatedMenu }) {
         Session le {SESSION_DAY_LABELS[validated.sessionDay]} · saison :{" "}
         {monthName(validated.month)} · validé le {longDate(validated.date)}
       </Text>
-      <List size="sm" spacing={2} listStyleType="none">
+      <WeekGrid label="Menu validé" dense>
         {validated.menu.dishes.map((dish, index) => (
-          <List.Item key={`${String(index)}-${dish.name}`}>
-            {dishLetter(index)}. {printable(dish.name)} — {capitalized(DAY_LABELS[dish.day])}
-          </List.Item>
+          <WeekRow key={`${String(index)}-${dish.name}`} day={dish.day}>
+            <Text size="sm" fw={700}>
+              {dishLetter(index)}. {printable(dish.name)}
+            </Text>
+          </WeekRow>
         ))}
-      </List>
+      </WeekGrid>
     </Stack>
   );
 }
@@ -64,11 +56,11 @@ function Working({
   lines: readonly { text: string; dim: boolean }[];
 }) {
   return (
-    <Paper withBorder p="sm">
-      <Group wrap="nowrap">
-        <Loader size="sm" />
+    <div className="fmh-pending">
+      <Group wrap="nowrap" align="flex-start">
+        <Loader size="sm" color="ink" mt={4} />
         <Stack gap={2}>
-          <Text fw={600}>{title}</Text>
+          <Text fw={800}>{title}</Text>
           {lines.map((line) => (
             <Text key={line.text} size="sm" c={line.dim ? "dimmed" : undefined}>
               {line.text}
@@ -76,7 +68,7 @@ function Working({
           ))}
         </Stack>
       </Group>
-    </Paper>
+    </div>
   );
 }
 
@@ -92,6 +84,7 @@ export function ValidationPanel({
   validation,
   validated,
   onLeave,
+  onOpenShopping,
 }: {
   session: Session;
   history: HistoryStore;
@@ -100,6 +93,8 @@ export function ValidationPanel({
   // Appelé après « Revenir au menu » et « Commencer une nouvelle session » : l'écran redonne le focus au champ,
   // une fois la grille remontée.
   onLeave: () => void;
+  // Ouvre l'écran Courses, la suite du parcours une fois le menu enregistré.
+  onOpenShopping: () => void;
 }) {
   const title = useRef<HTMLHeadingElement>(null);
   const { step } = validation;
@@ -226,7 +221,7 @@ export function ValidationPanel({
     const { id, warning, openError } = validation;
     body = (
       <>
-        <Alert color="teal" variant="light">
+        <Alert color="green" variant="light">
           {openError === null ? T.savedOk : savedOpenErrorText(openError)}
         </Alert>
         {warning !== null && (
@@ -234,13 +229,19 @@ export function ValidationPanel({
             {warning === "too-long" ? T.warningTooLong : T.warningFallback}
           </Alert>
         )}
+        <div>
+          <Button size="lg" onClick={onOpenShopping}>
+            {T.toShopping}
+          </Button>
+        </div>
         <PdfActions
           dateText={longDate(validated.date)}
           onOpen={() => session.reopen()}
           onExport={() => history.exportPdf(id)}
         />
-        <Group gap="sm">
+        <Group gap="xs" className="fmh-tertiary">
           <Button
+            variant="subtle"
             onClick={() => {
               session.reset();
               onLeave();
@@ -248,7 +249,7 @@ export function ValidationPanel({
           >
             {T.newSession}
           </Button>
-          <Button variant="default" onClick={back}>
+          <Button variant="subtle" onClick={back}>
             {T.back}
           </Button>
         </Group>
@@ -260,7 +261,7 @@ export function ValidationPanel({
   }
 
   return (
-    <Paper withBorder p="lg">
+    <Paper component="section" maw={760}>
       <Stack gap="md">
         <Title order={3} tabIndex={-1} ref={title}>
           {titleOf(validation)}

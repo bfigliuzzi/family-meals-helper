@@ -109,7 +109,7 @@ export function sheetPricesNotice(cost: MenuCost, pricedOn: string): string {
 
 // Sous le coût du menu courant (avant validation).
 export const MENU_COST_HINT =
-  "Placard non compris. Le détail des prix par ligne est dans Ingrédients, après validation.";
+  "Placard non compris. Le détail des prix par ligne est dans Courses, après validation.";
 
 // Ligne du prompt utilisateur quand un plafond est donné. Appelée seulement avec un budget valide (`composeMenu` l'a
 // vérifié).

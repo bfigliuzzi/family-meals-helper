@@ -82,7 +82,7 @@ function ApplianceRow({
       <Table.Td>
         <NumberInput
           aria-label={`Cuissons en même temps : ${name}`}
-          w={90}
+          maw={90}
           min={1}
           max={MAX_SLOTS}
           allowDecimal={false}
@@ -117,12 +117,12 @@ function ApplianceTable({
       <Text fw={600} mt="md">
         {title}
       </Text>
-      <Table layout="fixed">
+      <Table layout="fixed" className="fmh-equipment">
         <Table.Thead>
           <Table.Tr>
-            <Table.Th w="55%">Appareil</Table.Th>
-            <Table.Th w="20%">Disponible</Table.Th>
-            <Table.Th w="25%">Cuissons en même temps</Table.Th>
+            <Table.Th w="46%">Appareil</Table.Th>
+            <Table.Th w="22%">Disponible</Table.Th>
+            <Table.Th w="32%">Cuissons en même temps</Table.Th>
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
@@ -151,7 +151,7 @@ export function EquipmentSection({
         })
       : [];
   return (
-    <Paper withBorder p="lg">
+    <Paper withBorder p={{ base: "md", sm: "lg" }} radius="lg">
       <Title order={3}>Équipement</Title>
       <Text c="dimmed" size="sm">
         Cochez les appareils disponibles et indiquez combien de cuissons chacun peut mener en même

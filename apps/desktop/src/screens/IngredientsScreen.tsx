@@ -3,9 +3,7 @@ import {
   Box,
   Button,
   Checkbox,
-  Divider,
   Group,
-  List,
   Loader,
   Paper,
   Stack,
@@ -36,6 +34,8 @@ import { useEffect, useMemo, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { useCheckSnapshot } from "../useCheckSnapshot.ts";
 import { useLatestRead } from "../useLatestRead.ts";
+import { WeekGrid, WeekRow } from "../ui/week.tsx";
+import "./ingredients/ingredients.css";
 import { usePriceSnapshot } from "../usePriceSnapshot.ts";
 import { dinnersText, fullDate } from "./history/texts.ts";
 import { OpenPricesStatus } from "./ingredients/OpenPricesStatus.tsx";
@@ -140,7 +140,7 @@ function ChecklistView({
     const checkbox = (
       <Checkbox
         key={key}
-        size="sm"
+        size="md"
         styles={CHECKBOX_STYLES}
         style={action === undefined ? undefined : GROWING}
         checked={checkedKeys.has(key)}
@@ -151,20 +151,18 @@ function ChecklistView({
       />
     );
     // Le bouton est hors du `<label>` : un clic dessus ne coche pas la case.
-    return action === undefined ? (
-      checkbox
-    ) : (
-      <Group key={key} wrap="nowrap" align="flex-start" justify="space-between" gap="xs">
+    return (
+      <div key={key} className="fmh-check-row" data-checked={checkedKeys.has(key) || undefined}>
         {checkbox}
         {action}
-      </Group>
+      </div>
     );
   };
 
   return (
-    <Stack gap="md">
-      <Paper withBorder p="md" style={{ overflowWrap: "anywhere" }}>
-        <Stack gap="xs">
+    <div className="fmh-shopping">
+      <Paper className="fmh-shopping-menu fmh-entry" style={{ overflowWrap: "anywhere" }}>
+        <Stack gap="sm">
           <Title order={3} size="h4">
             {fullDate(entry.date)}
           </Title>
@@ -175,13 +173,15 @@ function ChecklistView({
           <Text size="sm" lineClamp={2} title={request}>
             Demande : « {request} »
           </Text>
-          <List size="sm" spacing={2} listStyleType="none">
+          <WeekGrid label={TEXTS.menuOfList} dense>
             {entry.menu.dishes.map((dish, at) => (
-              <List.Item key={`${String(at)}-${dish.name}`}>
-                {dishLetter(at)}. {printable(dish.name)}
-              </List.Item>
+              <WeekRow key={`${String(at)}-${dish.name}`} day={dish.day}>
+                <Text size="sm" fw={700}>
+                  {dishLetter(at)}. {printable(dish.name)}
+                </Text>
+              </WeekRow>
             ))}
-          </List>
+          </WeekGrid>
         </Stack>
       </Paper>
       {owned === undefined && stored === null && (
@@ -189,8 +189,8 @@ function ChecklistView({
           {TEXTS.unreadableChecks}
         </Alert>
       )}
-      <Paper withBorder p="md" style={{ overflowWrap: "anywhere" }}>
-        <Stack gap="sm">
+      <Paper component="section" className="fmh-shopping-list" style={{ overflowWrap: "anywhere" }}>
+        <Stack gap="md">
           <Group justify="space-between" wrap="wrap">
             <Title order={3} size="h4">
               {TEXTS.listTitle}
@@ -203,7 +203,7 @@ function ChecklistView({
             </Group>
           </Group>
           <Stack gap={2}>
-            <Text size="sm" fw={600}>
+            <Text fz={22} fw={900} lh={1.2}>
               {cost.total}
             </Text>
             <Text size="xs" c="dimmed">
@@ -218,7 +218,7 @@ function ChecklistView({
                   {manual.error === null ? "" : ` ${printable(manual.error)}`}
                 </Text>
                 <Button
-                  variant="light"
+                  variant="default"
                   size="xs"
                   onClick={() => {
                     void prices.load();
@@ -247,7 +247,7 @@ function ChecklistView({
                 </Text>
                 <Group gap="xs">
                   <Button
-                    variant="light"
+                    variant="default"
                     size="xs"
                     loading={owned.saving}
                     onClick={() => {
@@ -263,44 +263,48 @@ function ChecklistView({
               </Stack>
             </Alert>
           )}
-          {checklist.lines.map((line) =>
-            box(
-              line.key,
-              [
-                { text: line.name, size: "sm" },
-                { text: line.detail, size: "xs" },
-                { text: cost.lines.get(line.key) ?? "", size: "xs" },
-              ],
-              isValidManualKey(line.key) ? (
-                <Button
-                  variant="subtle"
-                  size="compact-xs"
-                  aria-label={myPriceLabel(line.name)}
-                  disabled={manual.status !== "ready"}
-                  onClick={() => {
-                    setEditing(line);
-                  }}
-                >
-                  {TEXTS.myPrice}
-                </Button>
-              ) : (
-                <Text size="xs" c="dimmed" ta="right">
-                  {TEXTS.myPriceUnavailable}
-                </Text>
+          <div className="fmh-checklist">
+            {checklist.lines.map((line) =>
+              box(
+                line.key,
+                [
+                  { text: line.name, size: "sm" },
+                  { text: line.detail, size: "xs" },
+                  { text: cost.lines.get(line.key) ?? "", size: "xs" },
+                ],
+                isValidManualKey(line.key) ? (
+                  <Button
+                    variant="default"
+                    size="xs"
+                    className="fmh-myprice"
+                    aria-label={myPriceLabel(line.name)}
+                    disabled={manual.status !== "ready"}
+                    onClick={() => {
+                      setEditing(line);
+                    }}
+                  >
+                    {TEXTS.myPrice}
+                  </Button>
+                ) : (
+                  <Text size="xs" c="dimmed" ta="right" maw={160}>
+                    {TEXTS.myPriceUnavailable}
+                  </Text>
+                ),
               ),
-            ),
-          )}
-          <Divider />
+            )}
+          </div>
           {checklist.pantry === null ? (
             <Text size="sm" c="dimmed">
               {TEXTS.noPantry}
             </Text>
           ) : (
-            box(checklist.pantry.key, [
-              { text: TEXTS.pantryTitle, size: "sm" },
-              { text: TEXTS.pantryHint, size: "xs" },
-              ...checklist.pantry.items.map((text) => ({ text, size: "xs" as const })),
-            ])
+            <div className="fmh-checklist fmh-pantry">
+              {box(checklist.pantry.key, [
+                { text: TEXTS.pantryTitle, size: "sm" },
+                { text: TEXTS.pantryHint, size: "xs" },
+                ...checklist.pantry.items.map((text) => ({ text, size: "xs" as const })),
+              ])}
+            </div>
           )}
           {cost.notice !== "" && (
             <Text size="xs" c="dimmed">
@@ -321,7 +325,7 @@ function ChecklistView({
           }}
         />
       )}
-    </Stack>
+    </div>
   );
 }
 
@@ -364,7 +368,7 @@ export function IngredientsScreen({
         <Alert color="red" variant="light" title={TEXTS.errorTitle}>
           <Stack gap="xs" align="flex-start">
             <Text size="sm">{printable(state.message)}</Text>
-            <Button variant="light" size="xs" loading={reading} onClick={retry}>
+            <Button variant="default" size="xs" loading={reading} onClick={retry}>
               {TEXTS.retry}
             </Button>
           </Stack>
@@ -374,9 +378,7 @@ export function IngredientsScreen({
         <Paper withBorder p="lg">
           <Stack gap="md" align="flex-start">
             <Text c="dimmed">{TEXTS.empty}</Text>
-            <Button variant="light" onClick={onNewSession}>
-              {TEXTS.goToNewSession}
-            </Button>
+            <Button onClick={onNewSession}>{TEXTS.goToNewSession}</Button>
           </Stack>
         </Paper>
       )}

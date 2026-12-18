@@ -1,0 +1,148 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-29T00:00:00Z",
+  "title": "Design System: Family Meals Helper",
+  "extensions": {
+    "colorMeta": {
+      "ink": { "role": "primary", "displayName": "Encre de cantine", "canonical": "#1A1A1A", "tonalRamp": ["#0D0D0D", "#1A1A1A", "#2F2F2C", "#4A4A46", "#6B6B66", "#8E8E89", "#CFCFCB", "#F4F4F2"] },
+      "muted": { "role": "neutral", "displayName": "Gris d'encre", "canonical": "#595954", "tonalRamp": ["#1F1F1D", "#33332F", "#46463F", "#595954", "#74746F", "#9A9A95", "#C4C4BF", "#EDEDEA"] },
+      "placeholder": { "role": "neutral", "displayName": "Gris de saisie", "canonical": "#74746F", "tonalRamp": ["#1F1F1D", "#33332F", "#595954", "#74746F", "#8E8E89", "#B2B2AD", "#D9D9D4", "#F4F4F2"] },
+      "paper": { "role": "neutral", "displayName": "Papier", "canonical": "#FFFFFF", "tonalRamp": ["#2F2F2C", "#4A4A46", "#6B6B66", "#8E8E89", "#B2B2AD", "#D9D9D4", "#F4F4F2", "#FFFFFF"] },
+      "soft-line": { "role": "neutral", "displayName": "Filet doux", "canonical": "#D9D9D4", "tonalRamp": ["#2F2F2C", "#4A4A46", "#6B6B66", "#8E8E89", "#B2B2AD", "#D9D9D4", "#E7E7E4", "#F4F4F2"] },
+      "wash": { "role": "neutral", "displayName": "Lavis", "canonical": "#F4F4F2", "tonalRamp": ["#2F2F2C", "#4A4A46", "#6B6B66", "#8E8E89", "#B2B2AD", "#CFCFCB", "#E7E7E4", "#F4F4F2"] },
+      "day-mon": { "role": "secondary", "displayName": "Rouge lundi", "canonical": "#D93A30", "tonalRamp": ["#4A120E", "#7A1D17", "#A82820", "#D93A30", "#E5675F", "#EF958F", "#F7C4C0", "#FCEBEA"] },
+      "day-tue": { "role": "secondary", "displayName": "Orange mardi", "canonical": "#F29A1F", "tonalRamp": ["#4D2D04", "#7A4808", "#B0690F", "#F29A1F", "#F5B054", "#F8C78A", "#FBDDBA", "#FEF3E5"] },
+      "day-wed": { "role": "secondary", "displayName": "Vert mercredi", "canonical": "#2B8039", "tonalRamp": ["#0D2911", "#16441D", "#20612A", "#2B8039", "#4FA45D", "#80C18A", "#B5DCBB", "#E6F4E8"] },
+      "day-thu": { "role": "secondary", "displayName": "Bleu jeudi", "canonical": "#2E6FD8", "tonalRamp": ["#0C2148", "#143675", "#1F51A6", "#2E6FD8", "#5C90E3", "#8DB2EC", "#BFD4F5", "#EBF2FD"] },
+      "day-fri": { "role": "secondary", "displayName": "Violet vendredi", "canonical": "#7B4FC9", "tonalRamp": ["#251542", "#3C226B", "#5A3699", "#7B4FC9", "#9775D6", "#B49DE2", "#D3C6EF", "#F0EBFA"] },
+      "error": { "role": "tertiary", "displayName": "Rouge constat", "canonical": "#B42318", "tonalRamp": ["#58100B", "#77160F", "#961C13", "#B42318", "#DE5448", "#F2A8A1", "#FAD4D0", "#FDECEA"] },
+      "error-deep": { "role": "tertiary", "displayName": "Rouge constat profond", "canonical": "#961C13", "tonalRamp": ["#58100B", "#77160F", "#961C13", "#B42318", "#DE5448", "#F2A8A1", "#FAD4D0", "#FDECEA"] },
+      "error-wash": { "role": "tertiary", "displayName": "Fond d'erreur", "canonical": "#FDECEA", "tonalRamp": ["#58100B", "#77160F", "#961C13", "#B42318", "#DE5448", "#F2A8A1", "#FAD4D0", "#FDECEA"] },
+      "warning-text": { "role": "tertiary", "displayName": "Ambre avertissement", "canonical": "#7A4300", "tonalRamp": ["#5C3200", "#7A4300", "#93590E", "#B87413", "#E0951A", "#FFC457", "#FFEBC7", "#FFF6E5"] },
+      "warning-line": { "role": "tertiary", "displayName": "Cadre d'avertissement", "canonical": "#B87413", "tonalRamp": ["#5C3200", "#7A4300", "#93590E", "#B87413", "#E0951A", "#FFC457", "#FFEBC7", "#FFF6E5"] },
+      "warning-wash": { "role": "tertiary", "displayName": "Fond d'avertissement", "canonical": "#FFF6E5", "tonalRamp": ["#5C3200", "#7A4300", "#93590E", "#B87413", "#E0951A", "#FFC457", "#FFEBC7", "#FFF6E5"] },
+      "amber-pin": { "role": "tertiary", "displayName": "Ambre épingle", "canonical": "#FFD88F", "tonalRamp": ["#5C3200", "#7A4300", "#93590E", "#B87413", "#E0951A", "#FFD88F", "#FFEBC7", "#FFF6E5"] },
+      "amber-soft": { "role": "tertiary", "displayName": "Ambre doux", "canonical": "#FFEBC7", "tonalRamp": ["#5C3200", "#7A4300", "#93590E", "#B87413", "#E0951A", "#FFD88F", "#FFEBC7", "#FFF6E5"] }
+    },
+    "typographyMeta": {
+      "page-title": { "displayName": "Titre d'écran", "purpose": "Composer, Courses, Historique, Réglages." },
+      "section-title": { "displayName": "Titre de section", "purpose": "Menu courant, Échanges, rubriques de réglages." },
+      "dish-title": { "displayName": "Nom du plat", "purpose": "Nom du plat dans une ligne de la semaine." },
+      "body": { "displayName": "Texte", "purpose": "Texte courant, chiffres tabulaires, aides limitées à 68ch." },
+      "label": { "displayName": "Libellé", "purpose": "Libellés de champs, puces, boutons, liens d'action." },
+      "day-band": { "displayName": "Bande de jour", "purpose": "Abréviation LUN…VEN dans la bande ; 17px sous 560px, 14px en variante serrée." },
+      "speaker": { "displayName": "Qui parle", "purpose": "Attribution d'un message dans les échanges (Vous, Claude), en majuscules." }
+    },
+    "shadows": [
+      { "name": "dock", "value": "0 -6px 16px rgb(26 26 26 / 0.08)", "purpose": "Seulement sous la barre d'action fixée en bas de Composer, qui passe au-dessus de la grille." },
+      { "name": "toast", "value": "Mantine shadow sm", "purpose": "Le message flottant « Réglages enregistrés »." }
+    ],
+    "motion": [
+      { "name": "reduced-motion", "value": "transition-duration: 0ms; animation-duration: 0ms", "purpose": "Sous prefers-reduced-motion, toute transition est coupée. Le système n'a pas d'animation propre." }
+    ],
+    "breakpoints": [
+      { "name": "narrow", "value": "560px" },
+      { "name": "rail", "value": "900px" },
+      { "name": "two-columns", "value": "1100px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Bouton principal",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "La seule action principale d'une vue, remplie d'encre (« Valider ce menu »).",
+      "html": "<button class=\"ds-btn-primary\">Valider ce menu</button>",
+      "css": ".ds-btn-primary { font-family: Nunito, system-ui, sans-serif; font-weight: 800; font-size: 16px; background: #1A1A1A; color: #FFFFFF; border: 0; border-radius: 10px; height: 42px; padding: 0 22px; cursor: pointer; } .ds-btn-primary:hover { background: #2F2F2C; } .ds-btn-primary:focus-visible { outline: 3px solid #2E6FD8; outline-offset: 2px; }"
+    },
+    {
+      "name": "Bouton cadré",
+      "kind": "button",
+      "refersTo": "button-default",
+      "description": "Action secondaire : papier et cadre d'encre de 2 px (« Recommencer »).",
+      "html": "<button class=\"ds-btn-default\">Recommencer</button>",
+      "css": ".ds-btn-default { font-family: Nunito, system-ui, sans-serif; font-weight: 800; font-size: 14px; background: #FFFFFF; color: #1A1A1A; border: 2px solid #1A1A1A; border-radius: 10px; height: 36px; padding: 0 18px; cursor: pointer; } .ds-btn-default:hover { background: #F4F4F2; } .ds-btn-default:focus-visible { outline: 3px solid #2E6FD8; outline-offset: 2px; }"
+    },
+    {
+      "name": "Champ",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Champ à cadre d'encre de 2 px, libellé en 800 au-dessus.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Votre demande</span><input class=\"ds-input\" placeholder=\"ex. : remplace le plat c par un plat de poisson\"></label>",
+      "css": ".ds-field { display: flex; flex-direction: column; gap: 4px; font-family: Nunito, system-ui, sans-serif; } .ds-field-label { font-weight: 800; font-size: 14px; color: #1A1A1A; } .ds-input { font: inherit; font-weight: 600; font-size: 16px; color: #1A1A1A; background: #FFFFFF; border: 2px solid #1A1A1A; border-radius: 10px; height: 42px; padding: 0 12px; } .ds-input::placeholder { color: #74746F; font-weight: 500; } .ds-input:focus-visible { outline: 3px solid #2E6FD8; outline-offset: 2px; }"
+    },
+    {
+      "name": "Puces de réglages",
+      "kind": "chip",
+      "refersTo": "chip-setting",
+      "description": "Résumé des réglages en pilules cadrées ; la saison est discrète, une puce invalide passe au rouge constat.",
+      "html": "<div class=\"ds-chips\"><span class=\"ds-chip\">Dimanche</span><span class=\"ds-chip\">5 dîners</span><span class=\"ds-chip ds-chip-invalid\">Budget ?</span><span class=\"ds-chip ds-chip-quiet\">Novembre</span></div>",
+      "css": ".ds-chips { display: flex; flex-wrap: wrap; gap: 6px; font-family: Nunito, system-ui, sans-serif; } .ds-chip { display: inline-flex; align-items: center; min-height: 32px; padding: 0 10px; border: 2px solid #1A1A1A; border-radius: 999px; font-size: 14px; font-weight: 800; color: #1A1A1A; background: #FFFFFF; } .ds-chip-invalid { border-color: #B42318; background: #FDECEA; color: #961C13; } .ds-chip-quiet { border-color: transparent; padding: 0 4px; color: #595954; }"
+    },
+    {
+      "name": "Grille de la semaine",
+      "kind": "custom",
+      "refersTo": "week-grid",
+      "description": "Signature : une ligne par dîner, ouverte par la bande du jour ; pastille de plat, conservation, épingle.",
+      "html": "<ul class=\"ds-grid\"><li class=\"ds-row\"><span class=\"ds-band\" style=\"background:#D93A30;color:#fff\">LUN</span><div class=\"ds-body\"><div class=\"ds-title\"><span class=\"ds-mark\" style=\"background:#D93A30;color:#fff\">a</span>Cabillaud, poireaux et riz</div><span>Lundi · Se garde 4 j au frigo</span></div><div class=\"ds-aside\"><label class=\"ds-pin\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\"><path d=\"M9 3h6l-1 6 4 4H6l4-4-1-6Z M12 13v8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></svg></label></div></li><li class=\"ds-row\"><span class=\"ds-band\" style=\"background:#F29A1F;color:#1A1A1A\">MAR</span><div class=\"ds-body\"><div class=\"ds-title\"><span class=\"ds-mark\" style=\"background:#F29A1F;color:#1A1A1A\">b</span>Poulet aux carottes</div><span>Mardi · Se garde 3 j au frigo</span></div><div class=\"ds-aside\"><label class=\"ds-pin ds-pin-on\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\"><path d=\"M9 3h6l-1 6 4 4H6l4-4-1-6Z M12 13v8\" fill=\"currentColor\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></svg>Épinglé</label></div></li></ul>",
+      "css": ".ds-grid { list-style: none; margin: 0; padding: 0; border: 2px solid #1A1A1A; border-radius: 12px; overflow: hidden; background: #FFFFFF; font-family: Nunito, system-ui, sans-serif; color: #1A1A1A; } .ds-row { display: grid; grid-template-columns: 64px minmax(0,1fr) auto; min-height: 64px; } .ds-row + .ds-row { border-top: 2px solid #1A1A1A; } .ds-band { display: grid; place-items: center; font-weight: 900; font-size: 19px; letter-spacing: 0.02em; border-right: 2px solid #1A1A1A; } .ds-body { padding: 10px 12px; display: flex; flex-direction: column; justify-content: center; gap: 4px; font-weight: 500; font-size: 15px; } .ds-title { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 17px; } .ds-mark { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 2px solid #1A1A1A; font-weight: 900; font-size: 14px; } .ds-aside { padding: 10px 12px 10px 0; display: flex; align-items: center; } .ds-pin { display: inline-flex; align-items: center; gap: 4px; min-width: 44px; min-height: 44px; padding: 0 8px; border-radius: 999px; border: 2px solid transparent; color: #74746F; font-size: 13px; font-weight: 900; cursor: pointer; } .ds-pin:hover { color: #1A1A1A; border-color: #D9D9D4; } .ds-pin-on { color: #1A1A1A; border-color: #1A1A1A; background: #FFD88F; }"
+    },
+    {
+      "name": "Jauge",
+      "kind": "custom",
+      "refersTo": null,
+      "description": "Durée ou coût contre sa limite ; remplissage encre, rouge constat au-delà.",
+      "html": "<div class=\"ds-gauge\"><strong>Durée</strong><span>2 h 10 sur 2 h 30</span><div class=\"ds-track\"><div class=\"ds-fill\" style=\"width:86%\"></div></div></div><div class=\"ds-gauge ds-over\"><strong>Coût</strong><span>78 € sur 70 €</span><div class=\"ds-track\"><div class=\"ds-fill\" style=\"width:100%\"></div></div></div>",
+      "css": ".ds-gauge { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; margin-bottom: 10px; border: 2px solid #1A1A1A; border-radius: 12px; font-family: Nunito, system-ui, sans-serif; color: #1A1A1A; font-variant-numeric: tabular-nums; } .ds-track { height: 10px; margin-top: 4px; border-radius: 5px; background: #F4F4F2; border: 1.5px solid #1A1A1A; overflow: hidden; } .ds-fill { height: 100%; background: #1A1A1A; } .ds-over .ds-fill { background: #B42318; }"
+    },
+    {
+      "name": "Constats",
+      "kind": "custom",
+      "refersTo": "finding-error",
+      "description": "Ce que le code a vérifié et qui coince : erreur en rouge constat, avertissement en ambre.",
+      "html": "<ul class=\"ds-findings\"><li class=\"ds-finding ds-error\"><span class=\"ds-level\">Erreur</span>Deux plats de poisson le même soir.</li><li class=\"ds-finding ds-warning\"><span class=\"ds-level\">Attention</span>Le plat e se garde 4 jours : à congeler.</li></ul>",
+      "css": ".ds-findings { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-family: Nunito, system-ui, sans-serif; color: #1A1A1A; } .ds-finding { display: flex; align-items: baseline; gap: 8px; padding: 8px 10px; border-radius: 10px; font-size: 14px; line-height: 1.4; } .ds-error { background: #FDECEA; border: 2px solid #B42318; } .ds-warning { background: #FFF6E5; border: 2px solid #B87413; } .ds-level { flex: none; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.04em; } .ds-error .ds-level { background: #B42318; color: #FFFFFF; } .ds-warning .ds-level { background: #FFD88F; color: #1A1A1A; }"
+    },
+    {
+      "name": "Navigation",
+      "kind": "nav",
+      "refersTo": "nav-item",
+      "description": "Barre d'onglets en bas sur téléphone ; l'onglet actif porte une barre d'encre de 4 px. Devient un rail à pastille pleine dès 900 px.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-item\" aria-current=\"page\">Composer</a><a class=\"ds-nav-item\">Courses</a><a class=\"ds-nav-item\">Historique</a><a class=\"ds-nav-item\">Réglages</a></nav>",
+      "css": ".ds-nav { display: grid; grid-template-columns: repeat(4, 1fr); height: 64px; background: #FFFFFF; border-top: 2px solid #1A1A1A; font-family: Nunito, system-ui, sans-serif; } .ds-nav-item { position: relative; display: flex; align-items: center; justify-content: center; min-height: 48px; color: #595954; font-size: 14px; font-weight: 700; cursor: pointer; } .ds-nav-item:hover { color: #1A1A1A; } .ds-nav-item[aria-current=page] { color: #1A1A1A; font-weight: 900; } .ds-nav-item[aria-current=page]::before { content: ''; position: absolute; top: -2px; left: 18%; right: 18%; height: 4px; background: #1A1A1A; } .ds-nav-item:focus-visible { outline: 3px solid #2E6FD8; outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Le menu de cantine",
+    "overview": "La semaine se lit d'un coup d'œil, comme le menu affiché à la grille de l'école : du papier blanc, une encre presque noire, et une couleur franche par soir. Chaque dîner est une ligne ouverte par une bande colorée qui porte l'abréviation du jour (LUN, MAR, MER, JEU, VEN). Cette bande est la signature du système : elle revient partout où un plat apparaît (composer, courses, historique, menu validé).\n\nLa couleur est le seul jeu. Tout le reste est sobre et adulte : une sans arrondie grasse (Nunito 800 pour les titres et les libellés), des cadres d'encre de 2 px, aucun dégradé, presque aucune ombre. L'écran reste aéré sur téléphone, avec une seule action principale par vue, remplie d'encre.\n\nLe monde est clair uniquement. Les contrastes sont choisis pour le niveau AA, y compris le texte posé sur chaque bande de jour.",
+    "keyCharacteristics": [
+      "Papier blanc, encre #1A1A1A, cinq couleurs de jour franches réservées aux jours.",
+      "Cadres d'encre de 2 px pour les grilles, champs, jauges et boutons secondaires.",
+      "Nunito variable, servie depuis l'app, poids 500 à 900.",
+      "Une seule action principale par vue, en bouton rempli d'encre.",
+      "Plat, sans ombre, sauf la barre d'action fixée au-dessus du contenu."
+    ],
+    "rules": [
+      { "name": "La règle des cinq soirs", "body": "Une couleur de jour désigne un jour, rien d'autre : jamais un bouton, un état ou une décoration. Seules exceptions établies : le bleu jeudi pour l'anneau de focus et l'orange mardi pour la sélection de texte. Une bande porte toujours son nom de jour, pour ne pas reposer sur la couleur seule.", "section": "colors" },
+      { "name": "La règle du rouge plus sombre", "body": "Une erreur s'écrit en rouge constat (#B42318), jamais en rouge lundi, pour qu'un constat ne se lise pas comme « lundi ».", "section": "colors" },
+      { "name": "La règle de l'encre grasse", "body": "Les titres et libellés sont en 800, le texte en 500. Pas de titre léger, pas de contraste par la taille seule.", "section": "typography" },
+      { "name": "La règle de la police maison", "body": "Nunito est servie depuis l'app ; aucune police extérieure ni police système en titre (la CSP refuse tout chargement extérieur).", "section": "typography" },
+      { "name": "La règle du cadre plutôt que l'ombre", "body": "Une surface se détache par un cadre d'encre de 2 px. Une ombre n'apparaît que sous un élément qui flotte réellement au-dessus du contenu.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do ouvrir chaque plat par sa bande de jour (couleur et texte de `DAY_COLORS`, abréviation visible, nom complet pour les lecteurs d'écran), sur tout écran qui liste des plats.",
+      "Do cadrer les surfaces avec un trait d'encre de 2 px (#1A1A1A) plutôt qu'avec une ombre.",
+      "Do garder une seule action principale par vue, remplie d'encre ; les autres sont en cadre, soulignées ou discrètes.",
+      "Do écrire les erreurs en rouge constat (#B42318) et les avertissements en ambre (#7A4300 sur #FFF6E5).",
+      "Do vérifier le contraste AA de tout texte posé sur une couleur de jour ; le mardi prend un texte encre.",
+      "Do garder des cibles tactiles d'au moins 44 px et l'anneau de focus bleu de 3 px."
+    ],
+    "donts": [
+      "Don't utiliser une couleur de jour pour un bouton, un état ou une décoration.",
+      "Don't utiliser le rouge lundi (#D93A30) pour une erreur.",
+      "Don't charger une police extérieure ni écrire un titre en police système.",
+      "Don't ajouter de thème sombre, de dégradé ou d'ombre portée décorative.",
+      "Don't poser un surtitre en petites capitales au-dessus d'un titre ; les petites capitales sont réservées au nom de qui parle, aux pastilles de niveau et aux badges d'état."
+    ]
+  }
+}

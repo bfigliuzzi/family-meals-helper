@@ -44,7 +44,7 @@ export function SettingsScreen({
           {snapshot.retryable && (
             <>
               <Button
-                variant="light"
+                variant="default"
                 mt="sm"
                 onClick={() => {
                   keeper.load();

@@ -1,0 +1,154 @@
+/* La coquille : une seule navigation, barre d'onglets en bas sur téléphone, rail à gauche sur ordinateur. */
+
+.fmh-shell {
+  min-height: 100dvh;
+  background: var(--fmh-paper);
+}
+
+.fmh-nav {
+  position: fixed;
+  z-index: 100;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(var(--fmh-nav-height) + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--fmh-paper);
+  border-top: 2px solid var(--fmh-ink);
+}
+
+.fmh-brand {
+  display: none;
+}
+
+.fmh-nav-items {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  height: var(--fmh-nav-height);
+}
+
+.fmh-nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--fmh-muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.fmh-nav-item[aria-current="page"] {
+  color: var(--fmh-ink);
+  font-weight: 900;
+}
+
+/* L'onglet actif porte une barre d'encre sur son bord haut, collée à la ligne de la barre. */
+.fmh-nav-item[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  top: -2px;
+  left: 18%;
+  right: 18%;
+  height: 4px;
+  background: var(--fmh-ink);
+}
+
+.fmh-nav-item:hover:not([aria-current="page"]) {
+  color: var(--fmh-ink);
+}
+
+.fmh-nav-indicator {
+  display: inline-flex;
+  align-items: center;
+}
+
+.fmh-main {
+  padding-bottom: calc(var(--fmh-nav-height) + env(safe-area-inset-bottom) + 24px);
+}
+
+.fmh-page {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 20px 16px 0;
+}
+
+.fmh-essai {
+  display: inline-block;
+  margin: 0 0 16px;
+  padding: 4px 10px;
+  border: 2px solid var(--fmh-ink);
+  border-radius: 999px;
+  background: #ffebc7;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+@media (min-width: 900px) {
+  .fmh-nav {
+    top: 0;
+    right: auto;
+    width: 220px;
+    height: auto;
+    padding: 24px 14px;
+    border-top: 0;
+    border-right: 2px solid var(--fmh-ink);
+  }
+
+  .fmh-brand {
+    display: block;
+    margin: 0 10px 24px;
+    font-size: 17px;
+    font-weight: 900;
+    line-height: 1.2;
+  }
+
+  .fmh-nav-items {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    height: auto;
+  }
+
+  .fmh-nav-item {
+    justify-content: space-between;
+    padding: 0 12px;
+    border-radius: 10px;
+    font-size: 16px;
+  }
+
+  .fmh-nav-item[aria-current="page"] {
+    background: var(--fmh-ink);
+    color: var(--fmh-paper);
+  }
+
+  .fmh-nav-item[aria-current="page"]::before {
+    content: none;
+  }
+
+  .fmh-nav-item:hover:not([aria-current="page"]) {
+    background: var(--fmh-wash);
+  }
+
+  .fmh-main {
+    margin-left: 220px;
+    padding-bottom: 48px;
+  }
+
+  .fmh-page {
+    padding: 32px 40px 0;
+  }
+}
+
+/* Le message « Réglages enregistrés » passe au-dessus de la barre d'onglets sur téléphone. */
+@media (max-width: 899px) {
+  .fmh-toast {
+    bottom: calc(var(--fmh-nav-height) + env(safe-area-inset-bottom) + 12px) !important;
+  }
+}

@@ -1,21 +1,25 @@
-import {
-  Alert,
-  Box,
-  Button,
-  Group,
-  Loader,
-  Paper,
-  Stack,
-  Text,
-  Textarea,
-  Title,
-} from "@mantine/core";
+import { Alert, Box, Button, Group, Loader, Stack, Text, Textarea, Title } from "@mantine/core";
 import { isSessionBusy } from "core";
 import type { Session, SessionSnapshot, SettingsSnapshot } from "core";
 import { useRef, useState } from "react";
-import type { RefObject, SyntheticEvent } from "react";
+import type { ReactNode, RefObject, SyntheticEvent } from "react";
 import { SettingsLoading } from "../settings/SettingsLoading.tsx";
 import { failureText, failureTitle, opensSettings, pendingText, TEXTS } from "./texts.ts";
+
+function SendIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+      <path
+        d="M12 19V5M5 12l7-7 7 7"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
 
 function FailureAlert({
   failure,
@@ -26,10 +30,10 @@ function FailureAlert({
 }) {
   const technical = failure.stop === "technical-error";
   return (
-    <Alert color={technical ? "red" : "orange"} variant="light" title={failureTitle(failure)}>
+    <Alert color={technical ? "red" : "yellow"} variant="light" title={failureTitle(failure)}>
       <Text size="sm">{failureText(failure)}</Text>
       {technical && opensSettings(failure.technicalError ?? "") && (
-        <Button variant="light" size="xs" mt="xs" onClick={onOpenSettings}>
+        <Button variant="default" size="xs" mt="xs" onClick={onOpenSettings}>
           {TEXTS.openSettings}
         </Button>
       )}
@@ -44,6 +48,7 @@ export function RequestPanel({
   field,
   onBudgetBlocked,
   onOpenSettings,
+  action,
 }: {
   session: Session;
   snapshot: SessionSnapshot;
@@ -54,6 +59,8 @@ export function RequestPanel({
   // du champ et lui donne le focus.
   onBudgetBlocked: () => void;
   onOpenSettings: () => void;
+  // Une action posée à côté de l'envoi (« Valider ce menu » quand un menu existe).
+  action?: ReactNode;
 }) {
   const [error, setError] = useState<string | undefined>(undefined);
   const form = useRef<HTMLFormElement>(null);
@@ -87,7 +94,7 @@ export function RequestPanel({
     body = (
       <Alert color="red" variant="light" title={TEXTS.settingsUnavailable}>
         <Text size="sm">{TEXTS.settingsNeeded}</Text>
-        <Button variant="light" size="xs" mt="xs" onClick={onOpenSettings}>
+        <Button variant="default" size="xs" mt="xs" onClick={onOpenSettings}>
           {TEXTS.openSettings}
         </Button>
       </Alert>
@@ -105,52 +112,63 @@ export function RequestPanel({
         }}
       >
         <Stack gap="sm">
-          <Textarea
-            ref={field}
-            label={revision ? TEXTS.reviseLabel : TEXTS.requestLabel}
-            placeholder={revision ? TEXTS.revisePlaceholder : TEXTS.requestPlaceholder}
-            autosize
-            minRows={3}
-            maxRows={8}
-            maxLength={2000}
-            readOnly={isSessionBusy(snapshot)}
-            value={snapshot.draft}
-            error={error}
-            onChange={(event) => {
-              setError(undefined);
-              session.setDraft(event.currentTarget.value);
-            }}
-          />
-          <Group>
-            <Button
-              type="submit"
-              loading={pending !== null}
-              onClick={(event) => {
-                // Le second clic d'un double clic ne renvoie pas le formulaire.
-                if (event.detail > 1) event.preventDefault();
+          <div className={revision ? "fmh-ask" : undefined}>
+            <Textarea
+              ref={field}
+              label={revision ? TEXTS.reviseLabel : TEXTS.requestLabel}
+              labelProps={revision ? { className: "fmh-visually-hidden" } : undefined}
+              placeholder={revision ? TEXTS.revisePlaceholder : TEXTS.requestPlaceholder}
+              autosize
+              minRows={revision ? 1 : 3}
+              maxRows={revision ? 4 : 8}
+              maxLength={2000}
+              readOnly={isSessionBusy(snapshot)}
+              value={snapshot.draft}
+              error={error}
+              onChange={(event) => {
+                setError(undefined);
+                session.setDraft(event.currentTarget.value);
               }}
-            >
-              {revision ? TEXTS.send : TEXTS.compose}
-            </Button>
-          </Group>
-          <Text size="xs" c="dimmed">
-            {TEXTS.duration}
-          </Text>
+            />
+            <Group gap="xs" align="flex-start" wrap="nowrap">
+              <Button
+                type="submit"
+                size="md"
+                variant={revision ? "default" : "filled"}
+                className={revision ? "fmh-send" : undefined}
+                aria-label={revision ? TEXTS.send : undefined}
+                loading={pending !== null}
+                onClick={(event) => {
+                  // Le second clic d'un double clic ne renvoie pas le formulaire.
+                  if (event.detail > 1) event.preventDefault();
+                }}
+              >
+                {revision ? <SendIcon /> : TEXTS.compose}
+              </Button>
+            </Group>
+          </div>
+          {action}
+          {!revision && (
+            <Text size="sm" c="dimmed">
+              {TEXTS.duration}
+            </Text>
+          )}
         </Stack>
       </form>
     );
   }
 
   return (
-    <Paper withBorder p="lg">
+    <section className="fmh-request" data-revision={revision || undefined}>
       <Stack gap="sm">
-        <Title order={3}>{revision ? TEXTS.reviseTitle : TEXTS.requestTitle}</Title>
-        {body}
+        <Title order={3} className={revision ? "fmh-visually-hidden" : undefined}>
+          {revision ? TEXTS.reviseTitle : TEXTS.requestTitle}
+        </Title>
         <Box role="status">
           {pending !== null && (
-            <Paper withBorder p="sm">
-              <Group wrap="nowrap">
-                <Loader size="sm" />
+            <div className="fmh-pending">
+              <Group wrap="nowrap" align="flex-start">
+                <Loader size="sm" color="ink" mt={4} />
                 <Stack gap={2}>
                   <Text fw={600}>{TEXTS.checking}</Text>
                   <Text size="sm">{pendingText(pending.attempt)}</Text>
@@ -159,13 +177,14 @@ export function RequestPanel({
                   </Text>
                 </Stack>
               </Group>
-            </Paper>
+            </div>
           )}
         </Box>
         {snapshot.failure !== null && (
           <FailureAlert failure={snapshot.failure} onOpenSettings={onOpenSettings} />
         )}
+        {body}
       </Stack>
-    </Paper>
+    </section>
   );
 }

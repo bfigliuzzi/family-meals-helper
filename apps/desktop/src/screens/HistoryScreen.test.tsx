@@ -72,7 +72,7 @@ describe("HistoryScreen : états", () => {
     expect(screen.getByText("Chargement de l'historique…")).toBeTruthy();
     expect(await screen.findByText(/Aucun menu validé pour l'instant/)).toBeTruthy();
     expect(screen.queryByText("Chargement de l'historique…")).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Aller à Nouvelle session" }));
+    await user.click(screen.getByRole("button", { name: "Aller à Composer" }));
     expect(onNewSession).toHaveBeenCalledTimes(1);
   });
 

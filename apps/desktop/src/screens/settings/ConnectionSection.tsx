@@ -144,7 +144,7 @@ function ApiKeyPart({ secretAdmin }: { secretAdmin: SecretAdmin }) {
       <Alert color="red" variant="light" title="Trousseau inaccessible">
         <Text size="sm">{presence.message}</Text>
         <Button
-          variant="light"
+          variant="default"
           size="xs"
           mt="xs"
           onClick={() => {
@@ -169,7 +169,7 @@ function ApiKeyPart({ secretAdmin }: { secretAdmin: SecretAdmin }) {
     body = (
       <Stack gap="sm">
         <Group gap="sm">
-          <Badge color="teal" variant="light">
+          <Badge color="ink" variant="outline" size="lg">
             Clé enregistrée
           </Badge>
           <Text size="sm" c="dimmed">
@@ -257,9 +257,10 @@ function ModelPart({ model, apply }: { model: string; apply: SettingsKeeper["app
 
   return (
     <form onSubmit={save}>
-      <Group align="flex-start" gap="sm">
+      <Stack gap="sm" align="flex-start">
         <TextInput
-          style={{ flex: 1 }}
+          w="100%"
+          maw={520}
           label="Modèle"
           description="Identifiant du modèle Claude utilisé pour composer les menus. Par défaut : claude-sonnet-5-5."
           spellCheck={false}
@@ -270,10 +271,10 @@ function ModelPart({ model, apply }: { model: string; apply: SettingsKeeper["app
             setDraft(event.currentTarget.value);
           }}
         />
-        <Button type="submit" variant="default" mt={25} disabled={value.trim() === model}>
+        <Button type="submit" variant="default" disabled={value.trim() === model}>
           Enregistrer le modèle
         </Button>
-      </Group>
+      </Stack>
     </form>
   );
 }
@@ -288,7 +289,7 @@ export function ConnectionSection({
   secretAdmin: SecretAdmin;
 }) {
   return (
-    <Paper withBorder p="lg">
+    <Paper withBorder p={{ base: "md", sm: "lg" }} radius="lg">
       <Title order={3}>Connexion à Claude</Title>
       <Text c="dimmed" size="sm">
         La clé d'API et le modèle servent à composer les menus.

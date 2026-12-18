@@ -1,0 +1,171 @@
+/* Nunito (SIL Open Font License 1.1), police variable servie depuis l'app : la CSP refuse tout chargement extérieur. */
+@font-face {
+  font-family: "Nunito";
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url("./assets/fonts/nunito-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+@font-face {
+  font-family: "Nunito";
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url("./assets/fonts/nunito-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  --fmh-ink: #1a1a1a;
+  --fmh-muted: #595954;
+  --fmh-paper: #ffffff;
+  --fmh-soft-line: #d9d9d4;
+  --fmh-wash: #f4f4f2;
+  --fmh-nav-height: 64px;
+  --mantine-color-body: var(--fmh-paper);
+  --mantine-color-text: var(--fmh-ink);
+  --mantine-color-dimmed: var(--fmh-muted);
+  --mantine-color-default-border: var(--fmh-ink);
+  --mantine-font-weight-medium: 600;
+  color-scheme: light;
+}
+
+body {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: #f29a1f;
+  color: var(--fmh-ink);
+}
+
+* {
+  caret-color: var(--fmh-ink);
+}
+
+a {
+  text-underline-offset: 3px;
+}
+
+:focus-visible {
+  outline: 3px solid #2e6fd8;
+  outline-offset: 2px;
+}
+
+/* Un titre qui reçoit le focus par le code (annonce aux lecteurs d'écran) ne porte pas d'anneau. */
+[tabindex="-1"]:focus,
+[tabindex="-1"]:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+/* Mantine redéfinit ces couleurs sous le schéma clair : on les reprend au même niveau, pour garder 4,5:1. */
+:root:root[data-mantine-color-scheme="light"] {
+  --mantine-color-dimmed: var(--fmh-muted);
+  --mantine-color-placeholder: #74746f;
+  --mantine-color-default-border: var(--fmh-ink);
+}
+
+/* Champs : cadre d'encre de 2 px, comme le cadre du menu affiché. */
+.mantine-Input-input,
+.mantine-Textarea-input,
+.mantine-NumberInput-input,
+.mantine-TextInput-input,
+.mantine-PasswordInput-input,
+.mantine-Select-input {
+  border-width: 2px;
+  border-color: var(--fmh-ink);
+  font-weight: 600;
+}
+
+.mantine-Input-input:disabled,
+.mantine-Input-input[data-disabled] {
+  border-color: var(--fmh-soft-line);
+}
+
+.mantine-Input-input::placeholder {
+  color: #74746f;
+  font-weight: 500;
+}
+
+.mantine-InputWrapper-label {
+  font-weight: 800;
+  margin-bottom: 4px;
+}
+
+.mantine-InputWrapper-description {
+  color: var(--fmh-muted);
+}
+
+.mantine-Paper-root[data-with-border] {
+  border: 2px solid var(--fmh-ink);
+}
+
+.mantine-Button-root[data-variant="default"] {
+  border: 2px solid var(--fmh-ink);
+}
+
+.mantine-Checkbox-input {
+  border-width: 2px;
+  border-color: var(--fmh-ink);
+}
+
+.mantine-Alert-root {
+  border: 2px solid currentColor;
+}
+
+.mantine-SegmentedControl-root {
+  border: 2px solid var(--fmh-ink);
+  background: var(--fmh-paper);
+}
+
+.mantine-SegmentedControl-label {
+  font-weight: 800;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #b2b2ad;
+  border-radius: 5px;
+  border: 2px solid var(--fmh-paper);
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
+}
+
+/* Tableau de l'équipement : en-têtes courts et serrés, le compteur tient dans sa colonne sur téléphone. */
+.fmh-equipment th {
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.25;
+  vertical-align: bottom;
+}
+
+.fmh-equipment td {
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
+.fmh-equipment .mantine-NumberInput-root {
+  max-width: 100%;
+}

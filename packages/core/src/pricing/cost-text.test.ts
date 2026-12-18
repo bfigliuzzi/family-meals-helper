@@ -206,7 +206,7 @@ describe("sheetPricesNotice", () => {
 describe("MENU_COST_HINT", () => {
   it("renvoie au détail de l'écran Ingrédients", () => {
     expect(MENU_COST_HINT).toBe(
-      "Placard non compris. Le détail des prix par ligne est dans Ingrédients, après validation.",
+      "Placard non compris. Le détail des prix par ligne est dans Courses, après validation.",
     );
   });
 });

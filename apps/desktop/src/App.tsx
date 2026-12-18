@@ -1,13 +1,4 @@
-import {
-  AppShell,
-  Badge,
-  Container,
-  Group,
-  Loader,
-  NavLink,
-  Title,
-  VisuallyHidden,
-} from "@mantine/core";
+import { Badge, Loader, VisuallyHidden } from "@mantine/core";
 import { isSessionBusy } from "core";
 import { useEffect, useState } from "react";
 import type { Services } from "./platform/services.ts";
@@ -16,13 +7,14 @@ import { HistoryScreen } from "./screens/HistoryScreen.tsx";
 import { IngredientsScreen } from "./screens/IngredientsScreen.tsx";
 import { NewSessionScreen } from "./screens/NewSessionScreen.tsx";
 import { SettingsScreen } from "./screens/SettingsScreen.tsx";
+import "./shell.css";
 import { useSessionSnapshot } from "./useSessionSnapshot.ts";
 
 type ScreenId = "new-session" | "ingredients" | "history" | "settings";
 
 const SCREENS: readonly { id: ScreenId; label: string }[] = [
-  { id: "new-session", label: "Nouvelle session" },
-  { id: "ingredients", label: "Ingrédients" },
+  { id: "new-session", label: "Composer" },
+  { id: "ingredients", label: "Courses" },
   { id: "history", label: "Historique" },
   { id: "settings", label: "Réglages" },
 ];
@@ -59,15 +51,15 @@ export function App({
   function sessionIndicator() {
     if (isSessionBusy(session)) {
       return (
-        <Group gap={4}>
-          <Loader size="xs" />
+        <span className="fmh-nav-indicator">
+          <Loader size={12} color="currentColor" />
           <VisuallyHidden>Appel en cours</VisuallyHidden>
-        </Group>
+        </span>
       );
     }
     if (unseen) {
       return (
-        <Badge size="xs" variant="light">
+        <Badge className="fmh-nav-indicator" size="xs" color="yellow" variant="filled" c="#1A1A1A">
           Nouveau
         </Badge>
       );
@@ -76,78 +68,75 @@ export function App({
   }
 
   return (
-    <>
-      <AppShell header={{ height: 52 }} navbar={{ width: 210, breakpoint: 0 }} padding="lg">
-        <AppShell.Header>
-          <Group h="100%" px="md">
-            <Title order={4}>Family Meals Helper</Title>
-            {__FMH_FIXTURE_MODEL__ && (
-              <Badge color="orange" variant="light">
-                Version d'essai : réponses d'exemple, sans Claude
-              </Badge>
-            )}
-          </Group>
-        </AppShell.Header>
-        <AppShell.Navbar p="sm">
+    <div className="fmh-shell">
+      <nav className="fmh-nav" aria-label="Écrans">
+        <p className="fmh-brand">Family Meals Helper</p>
+        <div className="fmh-nav-items">
           {SCREENS.map(({ id, label }) => {
             const active = screen === id;
             return (
-              <NavLink
+              <button
                 key={id}
-                component="button"
                 type="button"
-                label={label}
-                active={active}
+                className="fmh-nav-item"
                 aria-current={active ? "page" : undefined}
-                rightSection={id === "new-session" ? sessionIndicator() : undefined}
                 onClick={() => {
                   go(id);
                 }}
-              />
+              >
+                <span>{label}</span>
+                {id === "new-session" && sessionIndicator()}
+              </button>
             );
           })}
-        </AppShell.Navbar>
-        <AppShell.Main pb={64}>
-          <Container size="md">
-            {screen === "new-session" && (
-              <NewSessionScreen
-                session={services.session}
-                settings={services.settings}
-                history={services.history}
-                prices={services.prices}
-                onOpenSettings={() => {
-                  go("settings");
-                }}
-              />
-            )}
-            {screen === "ingredients" && (
-              <IngredientsScreen
-                history={services.history}
-                checks={services.checks}
-                prices={services.prices}
-                refresh={session.outcomes}
-                onNewSession={() => {
-                  go("new-session");
-                }}
-              />
-            )}
-            {screen === "history" && (
-              <HistoryScreen
-                history={services.history}
-                refresh={session.outcomes}
-                onNewSession={() => {
-                  go("new-session");
-                }}
-              />
-            )}
-            {screen === "settings" && (
-              <SettingsScreen settings={services.settings} secretAdmin={services.secretAdmin} />
-            )}
-            <SaveFailure keeper={services.settings} />
-          </Container>
-        </AppShell.Main>
-      </AppShell>
+        </div>
+      </nav>
+      <main className="fmh-main">
+        <div className="fmh-page">
+          {__FMH_FIXTURE_MODEL__ && (
+            <p className="fmh-essai">Version d'essai : réponses d'exemple, sans Claude</p>
+          )}
+          {screen === "new-session" && (
+            <NewSessionScreen
+              session={services.session}
+              settings={services.settings}
+              history={services.history}
+              prices={services.prices}
+              onOpenSettings={() => {
+                go("settings");
+              }}
+              onOpenShopping={() => {
+                go("ingredients");
+              }}
+            />
+          )}
+          {screen === "ingredients" && (
+            <IngredientsScreen
+              history={services.history}
+              checks={services.checks}
+              prices={services.prices}
+              refresh={session.outcomes}
+              onNewSession={() => {
+                go("new-session");
+              }}
+            />
+          )}
+          {screen === "history" && (
+            <HistoryScreen
+              history={services.history}
+              refresh={session.outcomes}
+              onNewSession={() => {
+                go("new-session");
+              }}
+            />
+          )}
+          {screen === "settings" && (
+            <SettingsScreen settings={services.settings} secretAdmin={services.secretAdmin} />
+          )}
+          <SaveFailure keeper={services.settings} />
+        </div>
+      </main>
       <SaveSuccess keeper={services.settings} visible={screen === "settings"} />
-    </>
+    </div>
   );
 }

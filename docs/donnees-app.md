@@ -11,8 +11,8 @@
 
 Le schéma est dans `apps/desktop/src-tauri/migrations/` ; la base est en `user_version` 3. Une app plus ancienne refuse une base plus récente (« Base créée par une version plus récente de l'app. ») : après une migration, le `.app` signé doit être reconstruit.
 
-- `history` : les 5 derniers menus validés, avec la fiche PDF en BLOB dans la ligne. L'ajout et la purge du plus ancien se font dans une seule transaction. La colonne `checked` garde les cases cochées de l'écran Ingrédients (un tableau JSON de clés `forme|nom canonique`, plus `placard`), écrite par la commande `history_set_checked` ; elle ne change ni `entry` ni `pdf`.
-- `price_table` : les prix saisis par l'utilisateur (« Mon prix » dans Ingrédients). Un prix par clé `forme|nom canonique`, en centimes, avec une unité `kg`, `l` ou `piece` et une date.
+- `history` : les 5 derniers menus validés, avec la fiche PDF en BLOB dans la ligne. L'ajout et la purge du plus ancien se font dans une seule transaction. La colonne `checked` garde les cases cochées de l'écran Courses (un tableau JSON de clés `forme|nom canonique`, plus `placard`), écrite par la commande `history_set_checked` ; elle ne change ni `entry` ni `pdf`.
+- `price_table` : les prix saisis par l'utilisateur (« Mon prix » dans Courses). Un prix par clé `forme|nom canonique`, en centimes, avec une unité `kg`, `l` ou `piece` et une date.
 - `open_prices` : une seule ligne. `attempted_at` est le jour du dernier essai de téléchargement ; `summary` est le résumé Open Prices en JSON (`NULL` tant qu'aucun essai n'a réussi).
 
 La source de vérité est la base. Les deux dossiers à côté ne contiennent que des copies ou des fichiers temporaires :

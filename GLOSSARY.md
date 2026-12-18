@@ -212,9 +212,13 @@ _Éviter_ : instructions du soir
 La somme, par ingrédient et par forme, des quantités du menu validé, avec la répartition entre plats.
 _Éviter_ : panier, liste d'achats
 
-**Ingrédients** (l'écran) :
-L'écran qui montre la liste de courses du dernier menu validé, avec une case à cocher et un coût estimé par ligne.
-_Éviter_ : écran Courses, écran Liste de courses
+**Courses** (l'écran) :
+L'écran qui montre la liste de courses du dernier menu validé, avec une case à cocher et un coût estimé par ligne. Il s'appelait « Ingrédients » jusqu'au 2026-11-29 ; le code garde le nom `IngredientsScreen`.
+_Éviter_ : écran Ingrédients, écran Liste de courses
+
+**Composer** (l'écran) :
+L'écran de la conversation avec l'IA et du menu courant, jusqu'à la validation. Il s'appelait « Nouvelle session » jusqu'au 2026-11-29 ; le code garde le nom `NewSessionScreen`.
+_Éviter_ : écran Nouvelle session
 
 **Coût estimé** :
 Le prix d'une liste de courses, placard non compris, compté seulement sur les prix connus : un ordre de grandeur pour comparer deux menus.

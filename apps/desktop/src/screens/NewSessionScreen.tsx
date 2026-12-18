@@ -1,6 +1,5 @@
 import {
   Button,
-  Grid,
   Group,
   Input,
   NumberInput,
@@ -9,7 +8,7 @@ import {
   Text,
   Title,
 } from "@mantine/core";
-import { SESSION_DAYS, SESSION_DAY_LABELS, isSessionBusy, monthName } from "core";
+import { SESSION_DAYS, SESSION_DAY_LABELS, euroText, isSessionBusy, monthName } from "core";
 import type { HistoryStore, PriceKeeper, Session, SettingsKeeper } from "core";
 import { useEffect, useId, useRef, useState } from "react";
 import { useSessionSnapshot } from "../useSessionSnapshot.ts";
@@ -17,10 +16,15 @@ import { useSettingsSnapshot } from "../useSettingsSnapshot.ts";
 import { ExchangeList } from "./session/ExchangeList.tsx";
 import { MenuPanel } from "./session/MenuPanel.tsx";
 import { RequestPanel } from "./session/RequestPanel.tsx";
+import { DockSummary } from "./session/DockSummary.tsx";
+import { ValidateAction } from "./session/ValidateAction.tsx";
 import { ValidationPanel } from "./session/ValidationPanel.tsx";
 import { TEXTS } from "./session/texts.ts";
+import "./session/session.css";
 
-const BREAKPOINTS = { xs: "480px", sm: "700px", md: "900px", lg: "1100px", xl: "1300px" };
+function capitalized(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
 
 const DAY_OPTIONS = SESSION_DAYS.map((day) => ({
   value: day,
@@ -35,12 +39,14 @@ export function NewSessionScreen({
   history,
   prices,
   onOpenSettings,
+  onOpenShopping,
 }: {
   session: Session;
   settings: SettingsKeeper;
   history: HistoryStore;
   prices: PriceKeeper;
   onOpenSettings: () => void;
+  onOpenShopping: () => void;
 }) {
   const snapshot = useSessionSnapshot(session);
   const settingsSnapshot = useSettingsSnapshot(settings);
@@ -95,21 +101,89 @@ export function NewSessionScreen({
       snapshot.failure !== null ||
       validation !== null);
 
+  const settingsBox = useRef<HTMLDetailsElement>(null);
+  // Un brouillon de budget illisible au retour sur l'écran : les réglages s'ouvrent sur l'erreur.
+  useEffect(() => {
+    if (session.snapshot().budgetInvalid && settingsBox.current !== null) {
+      settingsBox.current.open = true;
+    }
+  }, [session]);
+  const dayChip = capitalized(SESSION_DAY_LABELS[snapshot.sessionDay]);
+  const dinnersChip = `${String(snapshot.dinners)} ${snapshot.dinners === 1 ? "dîner" : "dîners"}`;
+  const budgetChip = snapshot.budgetInvalid
+    ? TEXTS.budgetChipInvalid
+    : snapshot.budget === null
+      ? TEXTS.budgetChipNone
+      : `Budget ${euroText(snapshot.budget)}`;
+  const hasMenu = current !== null;
+  // Sur téléphone, la barre du bas est fixe : la page garde sous le contenu la place qu'elle occupe.
+  const dock = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = dock.current;
+    if (element === null || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      document.documentElement.style.setProperty(
+        "--fmh-dock-height",
+        `${String(element.offsetHeight)}px`,
+      );
+    });
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+    };
+  }, [hasMenu]);
+
+  const request = (
+    <div className="fmh-talk" key="talk">
+      <div className="fmh-dock" ref={dock}>
+        <RequestPanel
+          session={session}
+          snapshot={snapshot}
+          settings={settingsSnapshot}
+          field={field}
+          onBudgetBlocked={() => {
+            setBudgetTouched(true);
+            if (settingsBox.current !== null) settingsBox.current.open = true;
+            budgetField.current?.focus();
+          }}
+          action={
+            current === null ? undefined : (
+              <ValidateAction snapshot={snapshot} session={session} prices={prices} />
+            )
+          }
+          onOpenSettings={onOpenSettings}
+        />
+        {current !== null && <DockSummary snapshot={snapshot} current={current} prices={prices} />}
+      </div>
+      <ExchangeList exchanges={snapshot.exchanges} />
+    </div>
+  );
+  const menu = (
+    <MenuPanel
+      key="menu"
+      snapshot={snapshot}
+      session={session}
+      settings={settings}
+      prices={prices}
+      field={field}
+      onOpenSettings={onOpenSettings}
+    />
+  );
+
   return (
     <Stack gap="lg">
-      <Group justify="space-between" align="flex-start">
-        <Stack gap="xs" maw={560}>
+      <div className="fmh-page-head">
+        <Stack gap={6} maw={640}>
           <Title order={2}>{TEXTS.title}</Title>
-          <Text size="sm" c="dimmed">
-            {TEXTS.intro}
-          </Text>
-          <Text size="sm" c="dimmed">
-            {TEXTS.lost}
-          </Text>
+          <details className="fmh-help">
+            <summary>{TEXTS.howTo}</summary>
+            <p>{TEXTS.intro}</p>
+            <p>{TEXTS.lost}</p>
+          </details>
         </Stack>
         <Button
-          variant="subtle"
-          color="gray"
+          variant="default"
+          size="sm"
           disabled={!canRestart}
           onClick={() => {
             setConfirming(true);
@@ -117,16 +191,16 @@ export function NewSessionScreen({
         >
           {TEXTS.restart}
         </Button>
-      </Group>
+      </div>
       {confirming && canRestart && (
-        <Stack gap="xs" align="flex-start">
-          <Text size="sm">
+        <Stack gap="xs" align="flex-start" className="fmh-pending">
+          <Text size="sm" fw={700}>
             {validation === null ? TEXTS.restartAsk : TEXTS.restartAskValidation}
           </Text>
           <Group gap="xs">
             <Button
               color="red"
-              size="xs"
+              size="sm"
               onClick={() => {
                 session.reset();
                 setConfirming(false);
@@ -137,7 +211,7 @@ export function NewSessionScreen({
             </Button>
             <Button
               variant="default"
-              size="xs"
+              size="sm"
               onClick={() => {
                 setConfirming(false);
               }}
@@ -154,101 +228,97 @@ export function NewSessionScreen({
           validation={validation}
           validated={validated}
           onLeave={askFocus}
+          onOpenShopping={onOpenShopping}
         />
       ) : (
         <>
-          <Group wrap="wrap" align="flex-end" gap="lg">
-            <Stack gap={4}>
-              <Input.Wrapper label={TEXTS.dayLabel} labelProps={{ id: dayLabelId }}>
-                <SegmentedControl
-                  aria-labelledby={dayLabelId}
-                  data={DAY_OPTIONS}
-                  value={snapshot.sessionDay}
+          <details className="fmh-settings-box" ref={settingsBox}>
+            <summary className="fmh-settings-summary">
+              <span className="fmh-visually-hidden">{TEXTS.settingsSummary} : </span>
+              <span className="fmh-chip">{dayChip}</span>
+              <span className="fmh-chip">{dinnersChip}</span>
+              <span className="fmh-chip" data-invalid={snapshot.budgetInvalid || undefined}>
+                {budgetChip}
+              </span>
+              <span className="fmh-chip fmh-chip-quiet">
+                {capitalized(monthName(snapshot.month))}
+              </span>
+              <span className="fmh-settings-edit">{TEXTS.settingsEdit}</span>
+            </summary>
+            <div className="fmh-settings">
+              <Stack gap={4} className="fmh-settings-day">
+                <Input.Wrapper label={TEXTS.dayLabel} labelProps={{ id: dayLabelId }}>
+                  <SegmentedControl
+                    aria-labelledby={dayLabelId}
+                    data={DAY_OPTIONS}
+                    value={snapshot.sessionDay}
+                    disabled={busy}
+                    fullWidth
+                    color="ink"
+                    onChange={(value) => {
+                      const day = SESSION_DAYS.find((candidate) => candidate === value);
+                      if (day !== undefined) session.setSessionDay(day);
+                    }}
+                  />
+                </Input.Wrapper>
+              </Stack>
+              <Stack gap={4}>
+                <NumberInput
+                  label={TEXTS.dinnersLabel}
+                  description={TEXTS.dinnersHint}
+                  min={1}
+                  max={5}
+                  allowDecimal={false}
+                  clampBehavior="strict"
                   disabled={busy}
+                  value={dinners}
                   onChange={(value) => {
-                    const day = SESSION_DAYS.find((candidate) => candidate === value);
-                    if (day !== undefined) session.setSessionDay(day);
+                    setDinners(value);
+                    if (typeof value === "number") session.setDinners(value);
+                  }}
+                  onBlur={() => {
+                    if (dinners === "") setDinners(snapshot.dinners);
                   }}
                 />
-              </Input.Wrapper>
-              {current !== null && current.sessionDay !== snapshot.sessionDay && (
-                <Text size="sm">{TEXTS.dayChanged}</Text>
-              )}
-            </Stack>
-            <Stack gap={4}>
+              </Stack>
               <NumberInput
-                label={TEXTS.dinnersLabel}
-                description={TEXTS.dinnersHint}
-                min={1}
-                max={5}
-                allowDecimal={false}
-                clampBehavior="strict"
-                w={180}
+                ref={budgetField}
+                label={TEXTS.budgetLabel}
+                description={TEXTS.budgetHint}
+                decimalScale={2}
+                decimalSeparator=","
+                allowNegative={false}
+                hideControls
+                clampBehavior="none"
                 disabled={busy}
-                value={dinners}
+                value={snapshot.budgetDraft}
+                error={budgetTouched && snapshot.budgetInvalid ? TEXTS.budgetError : undefined}
                 onChange={(value) => {
-                  setDinners(value);
-                  if (typeof value === "number") session.setDinners(value);
+                  session.setBudgetDraft(value);
+                  if (!session.snapshot().budgetInvalid) setBudgetTouched(false);
                 }}
                 onBlur={() => {
-                  if (dinners === "") setDinners(snapshot.dinners);
+                  setBudgetTouched(true);
                 }}
               />
-              {current !== null && current.dinners !== snapshot.dinners && (
-                <Text size="sm">{TEXTS.dinnersChanged}</Text>
-              )}
-            </Stack>
-            <NumberInput
-              ref={budgetField}
-              label={TEXTS.budgetLabel}
-              description={TEXTS.budgetHint}
-              decimalScale={2}
-              decimalSeparator=","
-              allowNegative={false}
-              hideControls
-              clampBehavior="none"
-              w={180}
-              disabled={busy}
-              value={snapshot.budgetDraft}
-              error={budgetTouched && snapshot.budgetInvalid ? TEXTS.budgetError : undefined}
-              onChange={(value) => {
-                session.setBudgetDraft(value);
-                if (!session.snapshot().budgetInvalid) setBudgetTouched(false);
-              }}
-              onBlur={() => {
-                setBudgetTouched(true);
-              }}
-            />
-            <Text size="sm">Saison : {monthName(snapshot.month)}</Text>
-          </Group>
-          <Grid type="container" breakpoints={BREAKPOINTS}>
-            <Grid.Col span={{ base: 12, sm: 5 }}>
-              <Stack gap="md">
-                <RequestPanel
-                  session={session}
-                  snapshot={snapshot}
-                  settings={settingsSnapshot}
-                  field={field}
-                  onBudgetBlocked={() => {
-                    setBudgetTouched(true);
-                    budgetField.current?.focus();
-                  }}
-                  onOpenSettings={onOpenSettings}
-                />
-                <ExchangeList exchanges={snapshot.exchanges} />
-              </Stack>
-            </Grid.Col>
-            <Grid.Col span={{ base: 12, sm: 7 }}>
-              <MenuPanel
-                snapshot={snapshot}
-                session={session}
-                settings={settings}
-                prices={prices}
-                field={field}
-                onOpenSettings={onOpenSettings}
-              />
-            </Grid.Col>
-          </Grid>
+              <Text size="sm" fw={700} className="fmh-settings-season">
+                Saison : {monthName(snapshot.month)}
+              </Text>
+            </div>
+          </details>
+          {current !== null && current.sessionDay !== snapshot.sessionDay && (
+            <Text size="sm" fw={700}>
+              {TEXTS.dayChanged}
+            </Text>
+          )}
+          {current !== null && current.dinners !== snapshot.dinners && (
+            <Text size="sm" fw={700}>
+              {TEXTS.dinnersChanged}
+            </Text>
+          )}
+          <div className="fmh-compose" data-has-menu={current !== null || undefined}>
+            {current === null ? [request, menu] : [menu, request]}
+          </div>
         </>
       )}
     </Stack>

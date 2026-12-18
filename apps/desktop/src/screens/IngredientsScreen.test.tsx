@@ -164,11 +164,11 @@ describe("IngredientsScreen : états", () => {
     expect(screen.queryByText("Chargement de la liste de courses…")).toBeNull();
   });
 
-  it("historique vide : le texte et « Aller à Nouvelle session »", async () => {
+  it("historique vide : le texte et « Aller à Composer »", async () => {
     const { onNewSession, user } = setup();
     expect(await screen.findByText(/Aucun menu validé pour l'instant/)).toBeTruthy();
     expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
-    await user.click(screen.getByRole("button", { name: "Aller à Nouvelle session" }));
+    await user.click(screen.getByRole("button", { name: "Aller à Composer" }));
     expect(onNewSession).toHaveBeenCalledTimes(1);
   });
 
@@ -1051,13 +1051,13 @@ function appSetup(rows: HistoryRow[]) {
 describe("IngredientsScreen : dans l'app", () => {
   it("quitter l'écran pendant une écriture puis revenir : la case reste cochée avant la libération", async () => {
     const { history, user } = appSetup([rowOf(1)]);
-    await user.click(screen.getByRole("button", { name: "Ingrédients" }));
+    await user.click(screen.getByRole("button", { name: "Courses" }));
     await screen.findByRole("heading", { name: "Liste de courses" });
     history.hold("check");
     await user.click(carrot());
     await user.click(screen.getByRole("button", { name: "Historique" }));
     await screen.findByText("mardi 17 novembre 2026");
-    await user.click(screen.getByRole("button", { name: "Ingrédients" }));
+    await user.click(screen.getByRole("button", { name: "Courses" }));
     await screen.findByRole("heading", { name: "Liste de courses" });
     // La base dit encore `[]` : seul le propriétaire a l'état voulu.
     expect(history.rows()[0]?.checked).toBe("[]");

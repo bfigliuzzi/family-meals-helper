@@ -8,8 +8,8 @@ export const HISTORY_TEXTS = {
   errorTitle: "Historique indisponible",
   retry: "Réessayer",
   empty:
-    "Aucun menu validé pour l'instant. Validez un menu dans Nouvelle session : il apparaîtra ici, avec sa fiche.",
-  goToNewSession: "Aller à Nouvelle session",
+    "Aucun menu validé pour l'instant. Validez un menu dans Composer : il apparaîtra ici, avec sa fiche.",
+  goToNewSession: "Aller à Composer",
   latest: "Le plus récent",
   tooLong: "Session de plus de 3 h",
   fallback: "Grandes phases seulement",

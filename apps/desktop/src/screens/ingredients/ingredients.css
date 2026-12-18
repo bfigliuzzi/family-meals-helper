@@ -1,0 +1,60 @@
+.fmh-shopping {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+
+.fmh-checklist {
+  display: flex;
+  flex-direction: column;
+  border-top: 2px solid var(--fmh-ink);
+}
+
+.fmh-check-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 2px;
+  border-bottom: 1.5px solid var(--fmh-soft-line);
+}
+
+.fmh-check-row > .mantine-Checkbox-root {
+  flex: 1;
+  min-width: 0;
+}
+
+.fmh-check-row .mantine-Checkbox-label {
+  font-weight: 700;
+}
+
+.fmh-check-row[data-checked] {
+  background: var(--fmh-wash);
+}
+
+.fmh-myprice {
+  flex: none;
+}
+
+.fmh-pantry {
+  border-top-width: 2px;
+}
+
+@media (min-width: 1100px) {
+  .fmh-shopping {
+    grid-template-columns: minmax(0, 7fr) minmax(280px, 4fr);
+    align-items: start;
+  }
+
+  .fmh-shopping-menu {
+    grid-column: 2;
+    grid-row: 1;
+    position: sticky;
+    top: 24px;
+  }
+
+  .fmh-shopping-list {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+  }
+}

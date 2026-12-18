@@ -60,7 +60,12 @@ export function failureText(failure: SessionFailure): string {
 }
 
 export const TEXTS = {
-  title: "Nouvelle session",
+  title: "Composer",
+  howTo: "Comment ça marche",
+  settingsSummary: "Réglages de la semaine",
+  settingsEdit: "Modifier",
+  budgetChipNone: "Sans budget",
+  budgetChipInvalid: "Budget à corriger",
   intro:
     "Décrivez le menu de la semaine : Claude le compose, puis l'app le vérifie (conservation, équilibre, saison, durée de la session). Demandez ensuite des modifications, une à la fois.",
   lost: "La session (conversation, menu et épingles) n'est pas enregistrée : elle est perdue quand vous quittez l'app.",
@@ -113,6 +118,7 @@ export const TEXTS = {
     "Un plat épinglé ne peut pas être retiré par Claude. Quand Claude reconnaît un plat nommé dans votre demande, il l'épingle ; vérifiez les cases. Décochez « Épinglé » pour pouvoir retirer un plat.",
   avoidHelp: "Cliquez sur un ingrédient pour l'ajouter aux aliments à éviter.",
   sameDay: "Le soir même :",
+  dishMore: "Ingrédients et appareils",
   findings: "Constats",
   noFinding: "Aucun constat détecté.",
   interrupted: "Cycle interrompu",
@@ -154,6 +160,7 @@ export const VALIDATE_TEXTS = {
   back: "Revenir au menu",
   retry: "Réessayer",
   newSession: "Commencer une nouvelle session",
+  toShopping: "Voir la liste de courses",
   keepFree: "gratuit. La fiche porte un avertissement.",
   keepPhasesFree: "gratuit.",
   backTooLong:

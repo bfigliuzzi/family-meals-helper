@@ -1,24 +1,11 @@
-import {
-  Alert,
-  Badge,
-  Box,
-  Button,
-  Checkbox,
-  Divider,
-  Group,
-  List,
-  Paper,
-  Stack,
-  Text,
-  Title,
-} from "@mantine/core";
+import { Alert, Badge, Button, Group, List, Stack, Text, Title } from "@mantine/core";
 import {
   APPLIANCE_LABELS,
   CATEGORY_LABELS,
+  DAYS,
   DAY_LABELS,
   MAX_SESSION_MINUTES,
   RULE_LABELS,
-  SESSION_DAY_LABELS,
   MENU_COST_HINT,
   REFERENTIAL,
   THAW_INSTRUCTION_FR,
@@ -30,7 +17,6 @@ import {
   durationText,
   isSessionBusy,
   menuCost,
-  monthName,
   printable,
   sourcesNotice,
   totalText,
@@ -47,16 +33,18 @@ import type {
   SessionSnapshot,
   SettingsKeeper,
 } from "core";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import type { RefObject } from "react";
 import { usePriceSnapshot } from "../../usePriceSnapshot.ts";
+import { DishMark, PinToggle, WeekGrid, WeekRow } from "../../ui/week.tsx";
+import "./session.css";
 import { INGREDIENTS_TEXTS } from "../ingredients/texts.ts";
 import { AvoidIngredient } from "./AvoidIngredient.tsx";
 import { plural, TEXTS, VALIDATE_TEXTS } from "./texts.ts";
 
 // Le référentiel ne change pas pendant que l'app tourne : l'index est construit une fois, au premier menu affiché.
 let referentialIndex: IngredientIndex | null = null;
-function indexOf(): IngredientIndex {
+export function indexOf(): IngredientIndex {
   referentialIndex ??= buildIngredientIndex(REFERENTIAL);
   return referentialIndex;
 }
@@ -74,20 +62,20 @@ function CountBadge({ findings }: { findings: readonly Finding[] }) {
   const warnings = countOf(findings, "warning");
   if (errors > 0) {
     return (
-      <Badge variant="light" color="red">
+      <Badge size="lg" variant="filled" color="red.6">
         {errors} {plural(errors, "erreur", "erreurs")}
       </Badge>
     );
   }
   if (warnings > 0) {
     return (
-      <Badge variant="light" color="yellow">
+      <Badge size="lg" variant="filled" color="yellow.3" c="#1A1A1A">
         {warnings} {plural(warnings, "avertissement", "avertissements")}
       </Badge>
     );
   }
   return (
-    <Badge variant="light" color="teal">
+    <Badge size="lg" variant="outline" color="ink">
       Aucun constat détecté
     </Badge>
   );
@@ -99,7 +87,7 @@ function appliancesOf(dish: Dish): string {
   return ids.size === 0 ? "aucun" : [...ids].map((id) => APPLIANCE_LABELS[id]).join(", ");
 }
 
-function DishCard({
+function DishRow({
   dish,
   index,
   keeping,
@@ -125,57 +113,76 @@ function DishCard({
   const renderIngredient = (item: MenuIngredient, position: number) => (
     <AvoidIngredient key={position} ingredient={item} settings={settings} onAvoided={onAvoided} />
   );
+  const keepingText = [
+    capitalized(DAY_LABELS[dish.day]),
+    keeping?.fridgeDays == null ? null : `Se garde ${String(keeping.fridgeDays)} j au frigo`,
+    keeping?.toFreeze === true ? "À congeler" : null,
+  ]
+    .filter((part) => part !== null)
+    .join(" · ");
   return (
-    <Paper withBorder p="sm">
-      <Stack gap={6}>
-        <Group justify="space-between" wrap="nowrap" align="flex-start">
-          <Text fw={600} style={{ overflowWrap: "anywhere" }}>
-            {name}
+    <WeekRow
+      day={dish.day}
+      highlighted={pinned}
+      aside={
+        <PinToggle
+          label={`Épinglé : ${name}`}
+          pinned={pinned}
+          disabled={locked}
+          onToggle={() => {
+            session.togglePin(dish.name);
+          }}
+        />
+      }
+    >
+      <div className="fmh-dish-title">
+        <DishMark index={index} day={dish.day} />
+        <Text component="h4" fw={800} fz={17} lh={1.25} style={{ overflowWrap: "anywhere" }}>
+          <span className="fmh-visually-hidden">{dishLetter(index)}.</span> {printable(dish.name)}
+        </Text>
+      </div>
+      <details className="fmh-dish-more">
+        <summary>
+          <Text size="sm" fw={700} component="span">
+            {keepingText}
           </Text>
-          <Checkbox
-            label="Épinglé"
-            aria-label={`Épinglé : ${name}`}
-            checked={pinned}
-            disabled={locked}
-            onChange={() => {
-              session.togglePin(dish.name);
-            }}
-          />
-        </Group>
-        <Group gap="xs">
-          <Badge variant="light" color="gray">
-            {capitalized(DAY_LABELS[dish.day])}
-          </Badge>
-          {keeping?.fridgeDays != null && (
-            <Badge variant="light" color="gray">
-              Se garde {keeping.fridgeDays} j au frigo
-            </Badge>
-          )}
-          {keeping?.toFreeze === true && (
-            <Badge variant="light" color="blue">
-              À congeler
-            </Badge>
-          )}
-        </Group>
+          <span className="fmh-visually-hidden"> · {TEXTS.dishMore}</span>
+          <svg
+            className="fmh-chevron"
+            viewBox="0 0 24 24"
+            width="16"
+            height="16"
+            aria-hidden="true"
+          >
+            <path
+              d="M9 6l6 6-6 6"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </summary>
         {keeping?.toFreeze === true && (
           <Text size="xs" c="dimmed">
             {THAW_INSTRUCTION_FR}
           </Text>
         )}
-        <Text size="xs">Appareils : {appliancesOf(dish)}</Text>
-        <Group gap={4} wrap="wrap">
-          {main.map(renderIngredient)}
-        </Group>
+        <Text size="xs" c="dimmed">
+          Appareils : {appliancesOf(dish)}
+        </Text>
+        <div className="fmh-ingredients">{main.map(renderIngredient)}</div>
         {sameDay.length > 0 && (
-          <Group gap={4} wrap="wrap">
-            <Text size="xs" c="dimmed">
+          <div className="fmh-ingredients">
+            <Text size="xs" c="dimmed" fw={700} component="span">
               {TEXTS.sameDay}
             </Text>
             {sameDay.map(renderIngredient)}
-          </Group>
+          </div>
         )}
-      </Stack>
-    </Paper>
+      </details>
+    </WeekRow>
   );
 }
 
@@ -198,7 +205,7 @@ function FindingList({
           {TEXTS.noFinding}
         </Text>
       ) : (
-        <List spacing="xs" size="sm">
+        <ul className="fmh-findings">
           {sorted.map((finding, position) => {
             const dish = finding.dish === null ? undefined : current.menu.dishes[finding.dish];
             const where =
@@ -206,23 +213,18 @@ function FindingList({
                 ? ""
                 : ` · plat ${dishLetter(finding.dish)} « ${printable(dish.name)} »`;
             return (
-              <List.Item key={position}>
-                <Badge
-                  size="xs"
-                  variant="light"
-                  color={finding.level === "error" ? "red" : "yellow"}
-                  mr={6}
-                >
+              <li key={position} className="fmh-finding" data-level={finding.level}>
+                <span className="fmh-finding-level">
                   {finding.level === "error" ? "erreur" : "avertissement"}
-                </Badge>
+                </span>
                 <span style={{ overflowWrap: "anywhere" }}>
                   {RULE_LABELS[finding.rule]}
                   {where} : {printable(finding.message)}
                 </span>
-              </List.Item>
+              </li>
             );
           })}
-        </List>
+        </ul>
       )}
     </Stack>
   );
@@ -238,47 +240,45 @@ function sessionLine(current: CurrentMenu): string {
   return `Durée calculée : ${durationText(session.minutes)} (objectif 2 h à 2 h 30, ${durationText(MAX_SESSION_MINUTES)} au plus) · appareil d'appoint : ${extras}`;
 }
 
-// Bloc de validation, au pied du menu. Le contrôle est local et gratuit ; un blocage se corrige souvent sans appel.
+// Une mesure contre sa limite : la barre est décorative, le texte dit tout.
+function Gauge({ label, text, ratio }: { label: string; text: string; ratio: number | null }) {
+  const over = ratio !== null && ratio > 1;
+  return (
+    <div className="fmh-gauge" data-over={over || undefined}>
+      <Text size="xs" fw={800} tt="uppercase" c="dimmed" lts="0.04em">
+        {label}
+      </Text>
+      <Text size="sm" fw={700}>
+        {text}
+      </Text>
+      {ratio !== null && (
+        <div className="fmh-gauge-track" aria-hidden="true">
+          <div
+            className="fmh-gauge-fill"
+            style={{ width: `${String(Math.min(ratio, 1) * 100)}%` }}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Pied du menu : le blocage de la validation, et ce qu'elle fait. Le bouton « Valider ce menu » est dans la barre de
+// l'écran (`ValidateAction`), avec le champ de modification.
 function ValidateBlock({
   snapshot,
   current,
-  session,
-  prices,
   field,
   onOpenSettings,
 }: {
   snapshot: SessionSnapshot;
   current: CurrentMenu;
-  session: Session;
-  prices: PriceKeeper;
   field: RefObject<HTMLTextAreaElement | null>;
   onOpenSettings: () => void;
 }) {
-  // Ferme la fenêtre entre un clic et le rendu qui désactive le bouton ; rouverte quand `validate` répond.
-  const validating = useRef(false);
-  const [notice, setNotice] = useState<string | null>(null);
-  const busy = isSessionBusy(snapshot);
   const { blocked } = snapshot;
-  // La fiche garde le coût du clic : la validation attend la première lecture de la table de prix de l'utilisateur et
-  // du résumé Open Prices de la base (une lecture locale ; le téléchargement hebdomadaire n'attend personne).
-  const pricesLoading = !usePriceSnapshot(prices).ready;
-
-  async function validate() {
-    if (validating.current) return;
-    validating.current = true;
-    setNotice(null);
-    try {
-      const outcome = await session.validate();
-      if (!outcome.ok && outcome.reason === "settings") setNotice(VALIDATE_TEXTS.settingsNotReady);
-      if (!outcome.ok && outcome.reason === "prices") setNotice(VALIDATE_TEXTS.pricesNotReady);
-    } finally {
-      validating.current = false;
-    }
-  }
-
   return (
-    <Stack gap="xs">
-      <Divider />
+    <Stack gap="xs" className="fmh-validate">
       {blocked !== null && (
         <Alert color="red" variant="light" title={VALIDATE_TEXTS.blockedTitle}>
           <Stack gap="xs">
@@ -303,7 +303,7 @@ function ValidateBlock({
             <Text size="sm">{VALIDATE_TEXTS.blockedFix}</Text>
             <Group gap="xs">
               <Button
-                variant="light"
+                variant="default"
                 size="xs"
                 onClick={() => {
                   field.current?.focus();
@@ -318,30 +318,7 @@ function ValidateBlock({
           </Stack>
         </Alert>
       )}
-      {notice !== null && (
-        <Alert color="yellow" variant="light">
-          {notice}
-        </Alert>
-      )}
-      <Box>
-        <Button
-          variant="filled"
-          disabled={busy || pricesLoading}
-          onClick={(event) => {
-            // Le second clic d'un double clic ne relance pas la validation.
-            if (event.detail > 1) return;
-            void validate();
-          }}
-        >
-          {VALIDATE_TEXTS.button}
-        </Button>
-      </Box>
-      {pricesLoading && (
-        <Text size="xs" c="dimmed">
-          {VALIDATE_TEXTS.pricesReading}
-        </Text>
-      )}
-      <Text size="xs" c="dimmed">
+      <Text size="sm" c="dimmed">
         {VALIDATE_TEXTS.help}
       </Text>
     </Stack>
@@ -386,20 +363,60 @@ function CurrentMenuView({
     current.stop === "technical-error" ||
     current.stop === "truncated" ||
     current.stop === "refusal";
+  const minutes = check.session?.minutes ?? null;
   return (
     <>
-      <Group justify="space-between">
+      <div className="fmh-section-head">
         <Title order={3}>{TEXTS.menuTitle}</Title>
         <CountBadge findings={shownFindings} />
-      </Group>
-      <Text size="sm">
-        Session le {SESSION_DAY_LABELS[current.sessionDay]} · saison : {monthName(current.month)}
+      </div>
+      {current.menu.dishes.length === 0 ? (
+        <Text size="sm">{TEXTS.noDish}</Text>
+      ) : (
+        <WeekGrid label={TEXTS.menuTitle}>
+          {/* Le menu affiché ne change pas (il est gelé) : la position est une clé correcte. */}
+          {current.menu.dishes.map((dish, index) => (
+            <DishRow
+              key={index}
+              dish={dish}
+              index={index}
+              keeping={check.keeping[index]}
+              pinned={snapshot.pinned.some((pin) => dishKey(pin) === dishKey(dish.name))}
+              locked={isSessionBusy(snapshot)}
+              session={session}
+              settings={settings}
+              onAvoided={setAvoided}
+            />
+          ))}
+        </WeekGrid>
+      )}
+      <Text size="sm" role="status" fw={700}>
+        {avoided !== null &&
+          `« ${printable(avoided)} » ajouté aux aliments à éviter. Il compte à partir du prochain message : demandez une modification pour le retirer de ce menu.`}
       </Text>
-      <Text size="sm">{sessionLine(current)}</Text>
-      <Text size="sm">
-        {totalText(cost)}
-        {budgetRespectedText(cost, shownBudget)}
+      <Text size="xs" c="dimmed">
+        {TEXTS.pinHelp} {TEXTS.avoidHelp}
       </Text>
+      <div className="fmh-gauges">
+        <Gauge
+          label="Durée de la session"
+          text={sessionLine(current)}
+          ratio={minutes === null ? null : minutes / MAX_SESSION_MINUTES}
+        />
+        <Gauge
+          label="Coût"
+          text={`${totalText(cost)}${budgetRespectedText(cost, shownBudget)}`}
+          ratio={shownBudget === null ? null : cost.total / shownBudget}
+        />
+      </div>
+      <Text size="xs" c="dimmed">
+        {MENU_COST_HINT}
+      </Text>
+      {sources !== "" && (
+        <Text size="xs" c="dimmed">
+          {sources}
+        </Text>
+      )}
       {priceSnapshot.manual.status === "error" && (
         <Alert color="yellow" variant="light">
           <Stack gap="xs" align="flex-start">
@@ -410,7 +427,7 @@ function CurrentMenuView({
                 : ` ${printable(priceSnapshot.manual.error)}`}
             </Text>
             <Button
-              variant="light"
+              variant="default"
               size="xs"
               onClick={() => {
                 void prices.load();
@@ -420,14 +437,6 @@ function CurrentMenuView({
             </Button>
           </Stack>
         </Alert>
-      )}
-      <Text size="xs" c="dimmed">
-        {MENU_COST_HINT}
-      </Text>
-      {sources !== "" && (
-        <Text size="xs" c="dimmed">
-          {sources}
-        </Text>
       )}
       {errors > 0 && (
         <Alert color="red" variant="light">
@@ -440,36 +449,6 @@ function CurrentMenuView({
           {TEXTS.interruptedText}
           {current.technicalError !== null && ` ${printable(current.technicalError)}`}
         </Alert>
-      )}
-      <Text size="sm" role="status">
-        {avoided !== null &&
-          `« ${printable(avoided)} » ajouté aux aliments à éviter. Il compte à partir du prochain message : demandez une modification pour le retirer de ce menu.`}
-      </Text>
-      <Text size="xs" c="dimmed">
-        {TEXTS.pinHelp}
-      </Text>
-      <Text size="xs" c="dimmed">
-        {TEXTS.avoidHelp}
-      </Text>
-      {current.menu.dishes.length === 0 ? (
-        <Text size="sm">{TEXTS.noDish}</Text>
-      ) : (
-        <Stack gap="xs">
-          {/* Le menu affiché ne change pas (il est gelé) : la position est une clé correcte. */}
-          {current.menu.dishes.map((dish, index) => (
-            <DishCard
-              key={index}
-              dish={dish}
-              index={index}
-              keeping={check.keeping[index]}
-              pinned={snapshot.pinned.some((pin) => dishKey(pin) === dishKey(dish.name))}
-              locked={isSessionBusy(snapshot)}
-              session={session}
-              settings={settings}
-              onAvoided={setAvoided}
-            />
-          ))}
-        </Stack>
       )}
       <FindingList current={current} findings={shownFindings} />
       {check.seasonUnchecked.length > 0 && (
@@ -489,11 +468,36 @@ function CurrentMenuView({
       <ValidateBlock
         snapshot={snapshot}
         current={current}
-        session={session}
-        prices={prices}
         field={field}
         onOpenSettings={onOpenSettings}
       />
+    </>
+  );
+}
+
+// Avant le premier menu : la grille de la semaine, vide, montre ce qui va arriver.
+function EmptyWeek({ onOpenSettings }: { onOpenSettings: () => void }) {
+  return (
+    <>
+      <div className="fmh-section-head">
+        <Title order={3}>{TEXTS.menuTitle}</Title>
+      </div>
+      <WeekGrid label={TEXTS.menuTitle}>
+        {DAYS.map((day) => (
+          <WeekRow key={day} day={day}>
+            <span className="fmh-empty-line" aria-hidden="true" />
+          </WeekRow>
+        ))}
+      </WeekGrid>
+      <Text fw={700}>{TEXTS.menuEmpty}</Text>
+      <Text size="sm" c="dimmed">
+        {TEXTS.menuSettings}
+      </Text>
+      <div>
+        <Button variant="default" onClick={onOpenSettings}>
+          {TEXTS.openSettings}
+        </Button>
+      </div>
     </>
   );
 }
@@ -516,21 +520,10 @@ export function MenuPanel({
 }) {
   const { current } = snapshot;
   return (
-    <Paper withBorder p="lg">
-      <Stack gap="sm">
+    <section className="fmh-menu">
+      <Stack gap="md">
         {current === null ? (
-          <>
-            <Title order={3}>{TEXTS.menuTitle}</Title>
-            <Text c="dimmed">{TEXTS.menuEmpty}</Text>
-            <Text size="sm" c="dimmed">
-              {TEXTS.menuSettings}
-            </Text>
-            <Box>
-              <Button variant="light" onClick={onOpenSettings}>
-                {TEXTS.openSettings}
-              </Button>
-            </Box>
-          </>
+          <EmptyWeek onOpenSettings={onOpenSettings} />
         ) : (
           // Un nouveau résultat remplace le menu : tout l'affichage est remonté (fenêtre « éviter » ouverte, raison
           // tapée, confirmation), pour qu'aucun état ne passe à un autre plat ou ingrédient de même position.
@@ -546,6 +539,6 @@ export function MenuPanel({
           />
         )}
       </Stack>
-    </Paper>
+    </section>
   );
 }

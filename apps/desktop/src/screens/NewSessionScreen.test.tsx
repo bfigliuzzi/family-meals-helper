@@ -87,6 +87,7 @@ function setup(replies: string[], options: Options = {}) {
       history={history.store}
       prices={prices}
       onOpenSettings={onOpenSettings}
+      onOpenShopping={() => undefined}
     />
   );
   renderWithMantine(
@@ -132,7 +133,7 @@ describe("fixture", () => {
     await ready();
     await say(user, "un bœuf bourguignon");
     expect(model.calls).toHaveLength(1);
-    expect(screen.getByText(FIRST_DISH)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: FIRST_DISH })).toBeTruthy();
   });
 });
 
@@ -140,7 +141,7 @@ describe("état vide", () => {
   it("titres, phrases d'avertissement, nombre de dîners à 5, zone d'état vide", async () => {
     setup([MENU]);
     await ready();
-    expect(screen.getByRole("heading", { name: "Nouvelle session" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Composer" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Votre demande" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Menu courant" })).toBeTruthy();
     expect(screen.getByText(/perdue quand vous quittez l'app/)).toBeTruthy();
@@ -201,7 +202,7 @@ describe("double clic", () => {
       expect(model.calls).toHaveLength(1);
     });
     model.release(0);
-    expect(await screen.findByText(FIRST_DISH)).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: FIRST_DISH })).toBeTruthy();
     expect(model.calls).toHaveLength(1);
   });
 
@@ -235,7 +236,9 @@ describe("pendant l'appel", () => {
     const message = field() as HTMLTextAreaElement;
     expect(message.readOnly).toBe(true);
     expect(message.value).toBe("remplace le plat c");
-    const status = screen.getAllByRole("status")[0]!;
+    const status = screen
+      .getAllByRole("status")
+      .find((zone) => zone.textContent.includes("Essai"))!;
     expect(status.textContent).toContain("Vérification en cours");
     expect(status.textContent).toContain("Essai 1 sur 3");
     expect(screen.getByRole("radio", { name: "Samedi" }).hasAttribute("disabled")).toBe(true);
@@ -247,7 +250,7 @@ describe("pendant l'appel", () => {
     }
     expect(screen.getByRole("button", { name: "Recommencer" }).hasAttribute("disabled")).toBe(true);
     // Le menu précédent reste affiché.
-    expect(screen.getByText(FIRST_DISH)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: FIRST_DISH })).toBeTruthy();
     model.release(0);
     await waitFor(() => {
       expect(sendButton().hasAttribute("data-loading")).toBe(false);
@@ -262,9 +265,9 @@ describe("résultat", () => {
     await say(user, "un bœuf bourguignon");
     expect(screen.getByText("un bœuf bourguignon")).toBeTruthy();
     expect(screen.getByText(NOTE)).toBeTruthy();
-    expect(screen.getByText(FIRST_DISH)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: FIRST_DISH })).toBeTruthy();
     // Le choix du jour de session, et le jour du plat a.
-    expect(screen.getAllByText("Lundi")).toHaveLength(2);
+    expect(screen.getAllByText(/^Lundi( ·|$)/)).toHaveLength(2);
     expect(screen.getAllByText(/Se garde \d j au frigo/).length).toBeGreaterThan(0);
     expect(screen.getByText(/Durée calculée : 2 h 15/)).toBeTruthy();
     expect(screen.getByText("Aucun constat détecté")).toBeTruthy();
@@ -285,7 +288,7 @@ describe("résultat", () => {
     await ready();
     await say(user, "un menu");
     expect(screen.getByText("Menu de saison.")).toBeTruthy();
-    expect(screen.getByText("b. Poulet aux carottes")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "b. Poulet aux carottes" })).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/[\u202e\u200b]/);
   });
 
@@ -352,8 +355,8 @@ describe("échecs", () => {
       within(alert).getByText("Menu inchangé : la réponse retirait un plat épinglé"),
     ).toBeTruthy();
     expect(alert.textContent).toContain("« Cabillaud, fondue de poireaux et riz complet »");
-    expect(screen.getByText(FIRST_DISH)).toBeTruthy();
-    expect(screen.queryByText("a. Pizza maison")).toBeNull();
+    expect(screen.getByRole("heading", { name: FIRST_DISH })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "a. Pizza maison" })).toBeNull();
   });
 
   it("menu inutilisable : trois réponses illisibles, « en 3 essais », aucun menu, message gardé", async () => {
@@ -423,11 +426,11 @@ describe("Recommencer", () => {
     expect(screen.getByText(/Recommencer la session \?/)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Annuler" }));
     expect(screen.queryByText(/Recommencer la session \?/)).toBeNull();
-    expect(screen.getByText(FIRST_DISH)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: FIRST_DISH })).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "Recommencer" }));
     await user.click(screen.getByRole("button", { name: "Effacer" }));
-    expect(screen.queryByText(FIRST_DISH)).toBeNull();
+    expect(screen.queryByRole("heading", { name: FIRST_DISH })).toBeNull();
     expect(screen.queryByText("un bœuf bourguignon")).toBeNull();
     expect(screen.getByRole("heading", { name: "Votre demande" })).toBeTruthy();
     expect(screen.getByRole<HTMLInputElement>("radio", { name: "Samedi" }).checked).toBe(true);
@@ -503,7 +506,9 @@ describe("constats", () => {
     const alert = await screen.findByText("Cycle interrompu");
     const box = alert.closest("[role=alert]")!;
     expect(box.textContent).toContain("Connexion à Mammouth impossible : vérifiez le réseau.");
-    expect(screen.getByText("a. Cabillaud, fondue de poireaux et riz complet")).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { name: "a. Cabillaud, fondue de poireaux et riz complet" }),
+    ).toBeTruthy();
   });
 });
 
@@ -660,7 +665,7 @@ describe("menu courant : coût et budget", () => {
     expect(screen.getByText(totalText(MENU_COST))).toBeTruthy();
     expect(
       screen.getByText(
-        "Placard non compris. Le détail des prix par ligne est dans Ingrédients, après validation.",
+        "Placard non compris. Le détail des prix par ligne est dans Courses, après validation.",
       ),
     ).toBeTruthy();
     expect(screen.getByText(sourcesNotice(MENU_COST))).toBeTruthy();
@@ -850,7 +855,7 @@ describe("champ « Budget max (€) »", () => {
     });
     expect(budgetField().disabled).toBe(true);
     model.release(0);
-    await screen.findByText(FIRST_DISH);
+    await screen.findByRole("heading", { name: FIRST_DISH });
     expect(budgetField().disabled).toBe(false);
   });
 

@@ -300,14 +300,14 @@ Il n'existe pas d'API publique de prix pour les enseignes françaises, et les CG
 
 **D'où vient le prix d'un ingrédient** : de la première source qui en a un, dans cet ordre.
 
-1. **Mon prix**, la table de prix manuelle de l'utilisateur : un prix par ingrédient et par forme, en centimes, avec une unité et une date. Il se saisit depuis l'écran Ingrédients (§9).
+1. **Mon prix**, la table de prix manuelle de l'utilisateur : un prix par ingrédient et par forme, en centimes, avec une unité et une date. Il se saisit depuis l'écran Courses (§9).
 2. **Open Prices** (Open Food Facts), détaillé plus bas.
 3. **L'INSEE**, prix moyens de vente au détail : un fichier CSV de 63 séries, dont 44 produits alimentaires (14 légumes, 8 fruits, 12 viandes, 9 poissons, le pain baguette). 19 ingrédients du référentiel y sont reliés. La table est générée par `pnpm --filter core insee:import` et gardée dans le code (`src/pricing/insee-table.ts`).
 4. Sinon, « prix inconnu », signalé dans le total.
 
 La CLI (`compose`, `batch`) n'emploie que l'INSEE ; elle ne lit ni mon prix ni Open Prices.
 
-**Clé de prix** : `forme|nom canonique` (par exemple `fresh|carotte`), la même clé que les cases cochées de l'écran Ingrédients. La forme distingue le maïs en conserve du maïs frais. Les trois sources emploient cette clé.
+**Clé de prix** : `forme|nom canonique` (par exemple `fresh|carotte`), la même clé que les cases cochées de l'écran Courses. La forme distingue le maïs en conserve du maïs frais. Les trois sources emploient cette clé.
 
 **Règle d'unité** : un prix ne s'applique que si l'unité correspond (g avec €/kg, ml avec €/L, pièce avec €/pièce). Sinon la ligne est « prix inconnu », avec la mention « prix connu seulement en €/kg » si une autre unité a un prix. Pas de conversion ml en g. **Exception : l'œuf**, dont une pièce vaut 50 g (§6.6).
 
@@ -320,7 +320,7 @@ La CLI (`compose`, `batch`) n'emploie que l'INSEE ; elle ne lit ni mon prix ni O
 - La vue web lit les fichiers en flux (`DecompressionStream`), sur le fil principal, par morceaux de 512 Kio, et `core` calcule le résumé.
 - Sont gardés : lieux de France métropolitaine, relevés en euros, 6 derniers mois, sans doublon, prix hors promotion, paquets d'au moins 50 g ou 50 ml. Il faut au moins 3 relevés pour un prix ; le prix est la médiane.
 - La correspondance entre ingrédients et étiquettes Open Prices est écrite à la main (`open-prices-map.ts`) : 16 entrées par catégorie (13 fruits et légumes, l'œuf, le blanc et la cuisse de poulet) et 14 par code-barres. Au banc de mesure, 14 clés de chaque type ont eu assez de relevés. Seuls les ingrédients de cette carte ont un prix Open Prices : beaucoup de lignes restent « prix inconnu ». Le détail de ce qui n'est pas couvert est dans la roadmap (lot 7).
-- Le résumé (512 Kio au plus) est gardé dans la base. Une **garde de format** refuse un résumé qui a l'air d'une lecture ratée (lignes illisibles, trop peu de clés, chute par rapport à la semaine précédente) : les prix de la semaine précédente restent, et l'écran Ingrédients le dit.
+- Le résumé (512 Kio au plus) est gardé dans la base. Une **garde de format** refuse un résumé qui a l'air d'une lecture ratée (lignes illisibles, trop peu de clés, chute par rapport à la semaine précédente) : les prix de la semaine précédente restent, et l'écran Courses le dit.
 - L'app fonctionne aussi sans données Open Prices.
 
 **Comment le coût est utilisé** :
@@ -332,16 +332,16 @@ La CLI (`compose`, `batch`) n'emploie que l'INSEE ; elle ne lit ni mon prix ni O
 
 ## 9. Ce que l'outil produit
 
-**L'interface**, en Mantine, soignée, propre et sobre :
+**L'interface**, en Mantine, pensée d'abord pour le téléphone puis élargie pour l'ordinateur (décision du 2026-11-29). Son style, « menu de cantine » (une couleur franche par soir de la semaine), est décrit dans `apps/desktop/DESIGN.md`. Une barre d'onglets en bas sur téléphone, un rail à gauche sur ordinateur, mènent à quatre écrans :
 
-- **Nouvelle session** : la conversation avec l'IA, et le menu courant affiché à côté, mis à jour à chaque modification. On y règle le jour de la session de cuisine, le nombre de dîners et le budget, et on y épingle des plats. Le menu courant affiche le coût estimé avec ses sources, et l'avertissement `budget` s'il y a dépassement.
-- **Ingrédients** : la liste de courses du dernier menu validé seulement, par ordre alphabétique, sans rayon.
+- **Composer** : la conversation avec l'IA, et le menu courant affiché à côté (dessous sur téléphone), mis à jour à chaque modification. On y règle le jour de la session de cuisine, le nombre de dîners et le budget, et on y épingle des plats. Le menu courant affiche le coût estimé avec ses sources, et l'avertissement `budget` s'il y a dépassement.
+- **Courses** : la liste de courses du dernier menu validé seulement, par ordre alphabétique, sans rayon.
   - Chaque ligne donne le nom, puis la quantité et la répartition entre plats, puis `≈ prix · prix unitaire · source` ou « prix inconnu ».
   - Une case à cocher par ligne, et une seule pour tout le placard. Les cases cochées sont gardées avec le menu dans l'historique.
   - Le total est en tête (« Coût estimé : 41,20 € », ou « au moins … · 3 prix inconnus ») ; le pied dit « Placard non compris » et cite les sources.
   - Un bouton « Mon prix » par ligne ouvre une fenêtre pour saisir son propre prix (de 0,01 à 1 000 €, dans l'unité de la ligne, retirable). Il passe avant Open Prices et l'INSEE, pour ce produit sous cette forme. Le placard n'a ni coût ni bouton.
   - Sous la liste, l'écran dit quel résumé Open Prices est en service, ou qu'il est en cours de téléchargement, ou pourquoi le dernier essai a échoué.
-- **Réglages**, enregistrés immédiatement, en trois sections : « Connexion à Claude » (clé d'API et modèle), « Aliments à éviter » et « Équipement ». La table de prix n'y est pas : elle se modifie depuis l'écran Ingrédients.
+- **Réglages**, enregistrés immédiatement, en trois sections : « Connexion à Claude » (clé d'API et modèle), « Aliments à éviter » et « Équipement ». La table de prix n'y est pas : elle se modifie depuis l'écran Courses.
 - **Historique** : les 5 derniers menus validés. Chaque entrée montre la date, la demande, les plats et un badge d'avertissement, avec « Ouvrir la fiche » (Aperçu) et « Exporter dans Téléchargements ». Les plats de ces 5 menus sont donnés à l'IA pour qu'elle ne les reprenne pas.
 
 **La fiche**, sur le modèle des fiches cuisine-addict : A4 portrait, 1 à 2 feuilles. Contenu :
@@ -355,7 +355,7 @@ La CLI (`compose`, `batch`) n'emploie que l'INSEE ; elle ne lit ni mon prix ni O
 - note de sécurité (§6.2) ;
 - « Dans la semaine » : ce qu'il reste à faire chaque soir.
 
-Il n'y a ni liste par rayon ni boîtes de conservation. Le coût est calculé au clic sur « Valider ce menu », avec les prix du moment, et la fiche le garde : elle ne change plus ensuite, alors que l'écran Ingrédients recalcule.
+Il n'y a ni liste par rayon ni boîtes de conservation. Le coût est calculé au clic sur « Valider ce menu », avec les prix du moment, et la fiche le garde : elle ne change plus ensuite, alors que l'écran Courses recalcule.
 
 ## 10. Architecture
 
@@ -409,7 +409,7 @@ packages/core/src/
   pricing/       sources de prix et coût estimé : coût d'une liste de courses (`cost.ts`), règle `budget`, textes partagés (`cost-text.ts`), table INSEE générée (`insee-table.ts`, `insee-map.ts`), mon prix (`manual.ts`), résumé Open Prices (`open-prices.ts`, `open-prices-map.ts`) et propriétaire des prix (`price-keeper.ts`)
   pdf/           description de la fiche d'un menu validé, sans effet de bord ; le rendu en octets est dans `node/` pour la CLI et dans `apps/desktop/src/platform/pdf-renderer.ts` pour l'app
   session/       conversation, menu courant, épingles et validation
-  history/       entrées de l'historique, cases cochées de l'écran Ingrédients
+  history/       entrées de l'historique, cases cochées de l'écran Courses
   settings/      document de réglages (schéma, validation, versions) et son propriétaire, `createSettingsKeeper`
   ports/         interfaces : stockage, HTTP, horloge, secrets (`SettingsStore` ; `SecretStore`, lecture réservée à l'appel à l'API ; `SecretAdmin`, présence, écriture et suppression sans lecture ; `PriceStore` et `OpenPricesStore`)
   node/          implémentations Node des ports et commandes de développement (seul dossier, avec les tests, où Node est permis)

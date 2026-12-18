@@ -62,6 +62,7 @@ function setup(options: Options = {}) {
       history={history.store}
       prices={prices}
       onOpenSettings={() => undefined}
+      onOpenShopping={() => undefined}
     />,
   );
   return { keeper, model, history, render, session, user: userEvent.setup() };
@@ -226,7 +227,7 @@ describe("vue de validation", () => {
     expect(
       screen.getByText(/Session le dimanche · saison : novembre · validé le 16 novembre 2026/),
     ).toBeTruthy();
-    expect(screen.getByText(/a\. Cabillaud, fondue de poireaux et riz complet — /)).toBeTruthy();
+    expect(screen.getByText("a. Cabillaud, fondue de poireaux et riz complet")).toBeTruthy();
     model.detail.release(0);
     await screen.findByRole("heading", { name: "Menu validé" });
   });
@@ -453,6 +454,7 @@ describe("textes injectés", () => {
         history={history.store}
         prices={prices}
         onOpenSettings={() => undefined}
+        onOpenShopping={() => undefined}
       />,
     );
     const user = userEvent.setup();

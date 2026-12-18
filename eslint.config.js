@@ -41,7 +41,14 @@ const coreTestFiles = ["packages/core/**/*.{test,spec}.{ts,tsx,mts,cts}"];
 const coreNodeFiles = ["packages/core/src/node/**"];
 
 export default defineConfig(
-  globalIgnores(["**/dist/", "**/src-tauri/", "docs/", ".serena/", ".worktrees-buildplan/"]),
+  globalIgnores([
+    "**/dist/",
+    "**/.impeccable/",
+    "**/src-tauri/",
+    "docs/",
+    ".serena/",
+    ".worktrees-buildplan/",
+  ]),
   js.configs.recommended,
   tseslint.configs.recommendedTypeChecked,
   {
