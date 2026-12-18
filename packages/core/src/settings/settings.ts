@@ -22,7 +22,8 @@ export const MAX_DOCUMENT_BYTES = 256 * 1024;
 // Version du document. Tout changement de forme (champ ajouté, renommé ou retypé) la monte d'un cran et ajoute
 // dans `upgrade` une transformation explicite depuis la version précédente.
 // Version 2 : `instructions` (les consignes permanentes, §5.5).
-export const SETTINGS_VERSION = 2;
+// Version 3 : `instructionsBase` (l'empreinte du texte d'origine sous lequel `instructions` a été écrit).
+export const SETTINGS_VERSION = 3;
 
 export const FUTURE_VERSION_ERROR = "Ces réglages viennent d'une version plus récente de l'app.";
 
@@ -109,25 +110,39 @@ const InstructionsSchema = z
   })
   .nullable();
 
-export const SettingsSchema = z.object(
-  {
-    version: z.literal(SETTINGS_VERSION, {
-      error: "La version des réglages est absente ou inconnue.",
-    }),
-    exclusions: ExclusionsSchema,
-    equipment: EquipmentSchema,
-    instructions: InstructionsSchema,
-    model: z
-      .string({ error: "Écrivez l'identifiant d'un modèle." })
-      .trim()
-      .min(1, { error: "Écrivez l'identifiant d'un modèle.", abort: true })
-      .max(MAX_MODEL_LENGTH, { error: `${MAX_MODEL_LENGTH} caractères au plus.`, abort: true })
-      .regex(/^[A-Za-z0-9][A-Za-z0-9._:-]*$/, {
-        error: "Lettres sans accent, chiffres, « . », « - », « _ » ou « : » seulement.",
+// L'empreinte du texte d'origine de l'app au moment où l'utilisateur a modifié ses consignes : `null` tant que
+// `instructions` est `null`. Quand l'app change son texte d'origine, l'empreinte enregistrée ne correspond plus
+// (`originalTextChanged`). Une empreinte plutôt que le texte : le document reste petit.
+const InstructionsBaseSchema = z
+  .string({ error: "Les consignes à l'IA sont illisibles." })
+  .max(40)
+  .nullable();
+
+export const SettingsSchema = z
+  .object(
+    {
+      version: z.literal(SETTINGS_VERSION, {
+        error: "La version des réglages est absente ou inconnue.",
       }),
-  },
-  { error: "Le document des réglages est illisible." },
-);
+      exclusions: ExclusionsSchema,
+      equipment: EquipmentSchema,
+      instructions: InstructionsSchema,
+      instructionsBase: InstructionsBaseSchema,
+      model: z
+        .string({ error: "Écrivez l'identifiant d'un modèle." })
+        .trim()
+        .min(1, { error: "Écrivez l'identifiant d'un modèle.", abort: true })
+        .max(MAX_MODEL_LENGTH, { error: `${MAX_MODEL_LENGTH} caractères au plus.`, abort: true })
+        .regex(/^[A-Za-z0-9][A-Za-z0-9._:-]*$/, {
+          error: "Lettres sans accent, chiffres, « . », « - », « _ » ou « : » seulement.",
+        }),
+    },
+    { error: "Le document des réglages est illisible." },
+  )
+  .refine((data) => data.instructionsBase === null || data.instructions !== null, {
+    error: "Les consignes à l'IA sont illisibles.",
+    path: ["instructionsBase"],
+  });
 
 export type ExclusionSetting = Readonly<z.infer<typeof ExclusionSettingSchema>>;
 export type ApplianceSetting = Readonly<z.infer<typeof ApplianceSettingSchema>>;
@@ -137,6 +152,8 @@ export interface Settings {
   readonly equipment: readonly ApplianceSetting[];
   // Consignes permanentes (§5.5) ; `null` : le texte d'origine de l'app. Voir `instructionsText`.
   readonly instructions: string | null;
+  // Empreinte du texte d'origine sous lequel `instructions` a été écrit ; `null` si `instructions` est `null`.
+  readonly instructionsBase: string | null;
   readonly model: string;
 }
 
@@ -156,6 +173,7 @@ export function defaultSettings(): Settings {
       slots: spec.slots,
     })),
     instructions: null,
+    instructionsBase: null,
     model: DEFAULT_MODEL,
   };
 }
@@ -169,8 +187,15 @@ function completeEquipment(equipment: readonly ApplianceSetting[]): ApplianceSet
 }
 
 function completed(data: z.infer<typeof SettingsSchema>): Settings {
-  const { version, exclusions, equipment, instructions, model } = data;
-  return { version, exclusions, equipment: completeEquipment(equipment), instructions, model };
+  const { version, exclusions, equipment, instructions, instructionsBase, model } = data;
+  return {
+    version,
+    exclusions,
+    equipment: completeEquipment(equipment),
+    instructions,
+    instructionsBase,
+    model,
+  };
 }
 
 export function validateSettings(
@@ -196,12 +221,24 @@ function futureVersion(candidate: unknown): boolean {
   return typeof version === "number" && Number.isInteger(version) && version > SETTINGS_VERSION;
 }
 
-// Amène un document lu à la forme courante : version 1 → 2 ajoute `instructions` (null : texte d'origine).
-// Un document d'une autre forme passe tel quel et échoue à la validation.
+// Amène un document lu à la forme courante : version 1 → 2 ajoute `instructions` (null : texte d'origine) ;
+// version 2 → 3 ajoute `instructionsBase`, l'empreinte du texte d'origine actuel pour un texte déjà modifié (on ne
+// sait pas sous quel texte il a été écrit : pas de signalement). Un document d'une autre forme passe tel quel et
+// échoue à la validation.
 function upgrade(candidate: unknown): unknown {
   if (typeof candidate !== "object" || candidate === null) return candidate;
-  if (!("version" in candidate) || candidate.version !== 1) return candidate;
-  return { ...candidate, version: 2, instructions: null };
+  if (!("version" in candidate)) return candidate;
+  let document: object = candidate;
+  if (candidate.version === 1) document = { ...document, version: 2, instructions: null };
+  if ("version" in document && document.version === 2) {
+    const instructions = "instructions" in document ? document.instructions : null;
+    document = {
+      ...document,
+      version: 3,
+      instructionsBase: instructions === null ? null : originalFingerprint(),
+    };
+  }
+  return document;
 }
 
 const UNREADABLE = "Les réglages enregistrés sont illisibles.";
@@ -251,10 +288,41 @@ export function instructionsText(settings: Settings): string {
   return settings.instructions ?? COMPOSITION_RULES_FR;
 }
 
+// Empreinte FNV-1a 32 bits et longueur du texte d'origine : de quoi voir qu'il a changé, sans le stocker.
+function fingerprint(text: string): string {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < text.length; index += 1) {
+    hash = Math.imul(hash ^ text.charCodeAt(index), 0x01000193) >>> 0;
+  }
+  return `${text.length}-${hash.toString(16)}`;
+}
+
+function originalFingerprint(): string {
+  return fingerprint(COMPOSITION_RULES_FR);
+}
+
 // Enregistre un texte de consignes permanentes. Un texte égal à l'original n'est pas gardé (`null`) : tant que
-// l'utilisateur ne l'a pas changé, il suit le texte de l'app.
+// l'utilisateur ne l'a pas changé, il suit le texte de l'app. Un texte modifié garde l'empreinte sous laquelle il
+// a été écrit pour la première fois : retoucher son texte ne fait pas disparaître le signalement, seul le
+// rétablissement du texte d'origine le fait.
 export function withInstructions(settings: Settings, text: string): Settings {
-  return { ...settings, instructions: text === COMPOSITION_RULES_FR ? null : text };
+  if (text === COMPOSITION_RULES_FR)
+    return { ...settings, instructions: null, instructionsBase: null };
+  const base =
+    settings.instructions !== null && settings.instructionsBase !== null
+      ? settings.instructionsBase
+      : originalFingerprint();
+  return { ...settings, instructions: text, instructionsBase: base };
+}
+
+// Vrai quand les consignes sont celles de l'utilisateur et que le texte d'origine de l'app n'est plus celui sous
+// lequel il les a écrites (§5.5). Des consignes jamais modifiées suivent l'app : jamais de signalement.
+export function originalTextChanged(settings: Settings): boolean {
+  return (
+    settings.instructions !== null &&
+    settings.instructionsBase !== null &&
+    settings.instructionsBase !== originalFingerprint()
+  );
 }
 
 // Ce que la composition lit des réglages : l'équipement réglé, les termes à éviter (dans l'ordre du document) et

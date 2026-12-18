@@ -77,7 +77,7 @@ describe("chargement", () => {
     expect(screen.getByText(/^Détail : /)).toBeTruthy();
   });
   it("3 bis. réglages d'une version future : message, sans bouton « Réessayer »", async () => {
-    setup({ settings: JSON.stringify({ version: 3 }) });
+    setup({ settings: JSON.stringify({ version: 4 }) });
     await screen.findByText("Réglages indisponibles");
     expect(
       screen.getByText("Ces réglages viennent d'une version plus récente de l'app."),
@@ -648,5 +648,48 @@ describe("consignes à l'IA", () => {
       expect(settings.written).toHaveLength(1);
     });
     expect(lastWritten(settings.written).instructions).toBeNull();
+  });
+
+  describe("texte d'origine changé", () => {
+    const notice = () => screen.queryByText(/Le texte d'origine a changé/);
+    const olderDocument = (instructionsBase: string) =>
+      JSON.stringify({ ...defaultSettings(), instructions: "Mon texte.", instructionsBase });
+
+    it("garde le texte de l'utilisateur et signale le changement", async () => {
+      setup({ settings: olderDocument("1-ancien") });
+      await screen.findByDisplayValue("Mon texte.");
+      expect(notice()).toBeTruthy();
+    });
+    it("ne signale rien pour des consignes jamais modifiées", async () => {
+      setup();
+      await ready();
+      expect(notice()).toBeNull();
+    });
+    it("ne signale rien si le texte modifié date du texte d'origine actuel", async () => {
+      const { settings, user } = setup();
+      await ready();
+      await paste(user, "Mon texte.");
+      await user.click(button("Enregistrer les consignes"));
+      await waitFor(() => {
+        expect(settings.written).toHaveLength(1);
+      });
+      expect(notice()).toBeNull();
+    });
+    it("montre le nouveau texte, puis le rétablit : le signalement disparaît", async () => {
+      const { settings, user } = setup({ settings: olderDocument("1-ancien") });
+      await screen.findByDisplayValue("Mon texte.");
+      await user.click(button("Voir le nouveau texte d'origine"));
+      expect(screen.getByLabelText<HTMLTextAreaElement>("Nouveau texte d'origine").value).toBe(
+        COMPOSITION_RULES_FR,
+      );
+      await user.click(button("Rétablir le texte d'origine"));
+      await waitFor(() => {
+        expect(settings.written).toHaveLength(1);
+      });
+      expect(lastWritten(settings.written).instructions).toBeNull();
+      expect(lastWritten(settings.written).instructionsBase).toBeNull();
+      expect(field().value).toBe(COMPOSITION_RULES_FR);
+      expect(notice()).toBeNull();
+    });
   });
 });

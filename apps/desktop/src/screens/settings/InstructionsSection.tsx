@@ -1,8 +1,9 @@
-import { Button, Group, Paper, Text, Textarea, Title } from "@mantine/core";
+import { Alert, Button, Group, Paper, Text, Textarea, Title } from "@mantine/core";
 import {
   COMPOSITION_RULES_FR,
   MAX_INSTRUCTIONS_LENGTH,
   instructionsText,
+  originalTextChanged,
   withInstructions,
 } from "core";
 import type { Settings, SettingsKeeper, SettingsSnapshot } from "core";
@@ -26,6 +27,7 @@ function InstructionsForm({
 }) {
   const [draft, setDraft] = useState(() => instructionsText(settings));
   const [error, setError] = useState<string | undefined>(undefined);
+  const [showOriginal, setShowOriginal] = useState(false);
 
   function save() {
     const result = apply((current) => withInstructions(current, draft));
@@ -47,8 +49,40 @@ function InstructionsForm({
   }
 
   const tooLong = draft.length > MAX_INSTRUCTIONS_LENGTH;
+  const changed = originalTextChanged(settings);
   return (
     <>
+      {changed && (
+        <Alert color="yellow" title="Le texte d'origine a changé" mb="md">
+          <Text size="sm">
+            Une nouvelle version de l'app a modifié le texte d'origine des consignes. Vos consignes
+            sont gardées telles quelles.
+          </Text>
+          <Button
+            variant="default"
+            size="xs"
+            mt="xs"
+            onClick={() => {
+              setShowOriginal((shown) => !shown);
+            }}
+          >
+            {showOriginal
+              ? "Masquer le nouveau texte d'origine"
+              : "Voir le nouveau texte d'origine"}
+          </Button>
+          {showOriginal && (
+            <Textarea
+              mt="xs"
+              label="Nouveau texte d'origine"
+              value={COMPOSITION_RULES_FR}
+              readOnly
+              autosize
+              minRows={6}
+              maxRows={14}
+            />
+          )}
+        </Alert>
+      )}
       <Textarea
         label="Consignes à l'IA"
         value={draft}
