@@ -52,7 +52,7 @@
     },
     {
       "name": "Poulet aux carottes",
-      "day": "tue",
+      "day": "thu",
       "ingredients": [
         {
           "name": "cuisse de poulet",
@@ -158,7 +158,7 @@
     },
     {
       "name": "Dal de lentilles corail au potiron",
-      "day": "thu",
+      "day": "tue",
       "ingredients": [
         {
           "name": "lentilles corail",

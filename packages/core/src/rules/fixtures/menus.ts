@@ -27,8 +27,9 @@ export function phase(
   return { id, description, minutes, appliance, attended, after };
 }
 
-// Menu de référence : novembre, session le dimanche, 5 dîners. Il ne donne aucun constat, et son plat e
-// (vendredi, 4 j au frigo, servi 5 j après la session) est à congeler. Ses phases tiennent en 2 h 15 (135 min)
+// Menu de référence : novembre, session le dimanche, 5 dîners. Il ne donne aucun constat. Tout s'y garde 2 j au
+// frigo : les plats b (jeudi), c (mercredi) et e (vendredi), servis 3 j ou plus après la session, sont à congeler ;
+// le dal (d), qui se congèle mal, est le mardi. Ses phases tiennent en 2 h 15 (135 min)
 // sans appareil d'appoint. Données seulement, utilisées par les tests.
 export function balancedMenu(): Menu {
   return {
@@ -48,7 +49,7 @@ export function balancedMenu(): Menu {
       },
       {
         name: "Poulet aux carottes",
-        day: "tue",
+        day: "thu",
         ingredients: [item("cuisse de poulet", 600), item("carotte", 500), item("oignon", 100)],
         phases: [
           phase("b1", 20, "none", true, [], "Éplucher et couper carottes et oignon"),
@@ -68,7 +69,7 @@ export function balancedMenu(): Menu {
       },
       {
         name: "Dal de lentilles corail au potiron",
-        day: "thu",
+        day: "tue",
         ingredients: [item("lentilles corail", 250, { form: "dry" }), item("potiron", 600)],
         phases: [
           phase("d1", 20, "none", true, [], "Éplucher et couper le potiron (dal et soupe)"),
@@ -114,7 +115,7 @@ export function autumnMenu(): Menu {
       },
       {
         name: "Poulet aux carottes",
-        day: "tue",
+        day: "thu",
         ingredients: [
           item("cuisse de poulet", 600),
           item("carotte", 500),
@@ -139,7 +140,7 @@ export function autumnMenu(): Menu {
       },
       {
         name: "Dal de lentilles corail au potiron",
-        day: "thu",
+        day: "tue",
         ingredients: [
           item("potiron", 600),
           item("lentilles corail", 250, { form: "dry" }),

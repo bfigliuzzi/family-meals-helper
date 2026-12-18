@@ -29,8 +29,8 @@ function oneDish(day: Day, ...ingredients: MenuIngredient[]): Menu {
   return { dishes: [{ name: "Plat", day, ingredients, phases: [] }] };
 }
 
-function rules(menu: Menu, rule: string, level?: string): string[] {
-  return checkConservation(menu, ctx)
+function rules(menu: Menu, rule: string, level?: string, context: CheckContext = ctx): string[] {
+  return checkConservation(menu, context)
     .findings.filter(
       (finding) => finding.rule === rule && (level === undefined || finding.level === level),
     )
@@ -50,7 +50,7 @@ describe("conservation : un aliment non congelable servi trop tard", () => {
     expect(rules(oneDish("thu", yogurt), "conservation", "error")).toHaveLength(1);
     expect(rules(oneDish("thu", { ...yogurt, sameDay: true }), "conservation")).toEqual([]);
   });
-  it("refuse une mayonnaise inconnue dans un plat de 3 j le vendredi", () => {
+  it("refuse une mayonnaise inconnue dans un plat de 2 j le vendredi", () => {
     const menu = oneDish(
       "fri",
       item("cuisse de poulet"),
@@ -90,7 +90,7 @@ describe("conservation : un aliment qui se congèle mal", () => {
     expect(keeping).toEqual([
       {
         dish: 0,
-        fridgeDays: 4,
+        fridgeDays: 2,
         limitedBy: "carotte",
         daysAfterSession: 5,
         toFreeze: true,
@@ -216,14 +216,14 @@ describe("conservation : durée d'un plat", () => {
   it("prend l'ingrédient le plus fragile, le premier à égalité, et ignore le soir même", () => {
     const menu = oneDish(
       "mon",
-      item("carotte"),
-      item("cuisse de poulet"),
-      item("blanc de poulet"),
       item("cabillaud", { form: "frozen", sameDay: true }),
+      item("carotte"),
+      item("champignon de Paris"),
+      item("riz basmati"),
     );
     expect(checkConservation(menu, ctx).keeping[0]).toMatchObject({
-      fridgeDays: 3,
-      limitedBy: "cuisse de poulet",
+      fridgeDays: 1,
+      limitedBy: "champignon de Paris",
       toFreeze: false,
     });
   });
@@ -239,27 +239,30 @@ describe("conservation : durée d'un plat", () => {
     expect(
       checkConservation(oneDish("mon", item("champignon de Paris")), ctx).keeping[0]?.fridgeDays,
     ).toBe(1);
-    expect(
-      checkConservation(oneDish("mon", item("tomate concassée")), ctx).keeping[0]?.fridgeDays,
-    ).toBe(3);
+    expect(checkConservation(oneDish("mon", item("riz complet")), ctx).keeping[0]?.fridgeDays).toBe(
+      1,
+    );
     expect(
       checkConservation(oneDish("mon", item("farine")), ctx).keeping[0]?.fridgeDays,
     ).toBeNull();
   });
-  it("donne le plat e de balancedMenu à congeler, durée 4 j pour le plat a", () => {
+  it("donne les plats b, c et e de balancedMenu à congeler, durée 2 j pour le plat a", () => {
     const { keeping } = checkConservation(balancedMenu(), ctx);
-    expect(keeping[4]?.toFreeze).toBe(true);
-    expect(keeping[0]?.fridgeDays).toBe(4);
-    expect(keeping.filter((entry) => entry.toFreeze)).toHaveLength(1);
+    expect(keeping.filter((entry) => entry.toFreeze).map((entry) => entry.dish)).toEqual([1, 2, 4]);
+    expect(keeping[0]?.fridgeDays).toBe(2);
   });
   it("compte les jours selon le jour de la session", () => {
     const menu = oneDish("mon", item("cuisse de poulet"));
     expect(
       checkConservation(menu, { ...ctx, sessionDay: "mon" }).keeping[0]?.daysAfterSession,
     ).toBe(0);
+    expect(checkConservation(menu, { ...ctx, sessionDay: "sat" }).keeping[0]).toMatchObject({
+      daysAfterSession: 2,
+      toFreeze: false,
+    });
     expect(checkConservation(menu, { ...ctx, sessionDay: "fri" }).keeping[0]).toMatchObject({
       daysAfterSession: 3,
-      toFreeze: false,
+      toFreeze: true,
     });
     expect(
       checkConservation(oneDish("wed", item("cuisse de poulet")), { ...ctx, sessionDay: "fri" })
@@ -388,67 +391,66 @@ describe("réchauffage", () => {
 });
 
 describe("ordre des jours", () => {
-  const swapped = (): Menu => {
-    const menu = balancedMenu();
-    const [c, d] = [menu.dishes[2]!, menu.dishes[3]!];
-    [c.day, d.day] = [d.day, c.day];
-    return menu;
-  };
+  // Session le lundi : lundi 0 j, mardi 1 j, mercredi 2 j, jeudi 3 j.
+  const mondayCtx: CheckContext = { ...ctx, sessionDay: "mon" };
+  // Un plat que rien ne limite (pâte brisée).
+  const tart = { name: "Tarte", day: "mon" as Day, ingredients: [item("pâte brisée")], phases: [] };
 
-  it("propose un meilleur ordre quand c et d de balancedMenu sont échangés", () => {
-    expect(rules(swapped(), "day-order")).toEqual([
-      "Ordre proposé pour moins congeler : lundi « Poulet aux carottes », mardi « Bœuf braisé aux carottes », mercredi « Dal de lentilles corail au potiron », jeudi « Cabillaud, fondue de poireaux et riz complet », vendredi « Soupe de potiron et navet ».",
+  it("propose un meilleur ordre quand un plat sans limite de durée occupe le lundi", () => {
+    const menu: Menu = {
+      dishes: [
+        tart,
+        { name: "Poulet", day: "tue", ingredients: [item("cuisse de poulet")], phases: [] },
+        { name: "Poireaux", day: "wed", ingredients: [item("poireau")], phases: [] },
+      ],
+    };
+    expect(rules(menu, "day-order")).toEqual([
+      "Ordre proposé pour moins congeler : lundi « Poulet », mardi « Poireaux », mercredi « Tarte ».",
     ]);
   });
   it("ne propose rien pour balancedMenu", () => {
     expect(rules(balancedMenu(), "day-order")).toEqual([]);
   });
-  it("met le plat de 1 j le lundi quand des plats de 3 j et 4 j le précèdent", () => {
+  it("met le plat de 1 j le lundi quand des plats de 2 j le précèdent", () => {
     const menu: Menu = {
       dishes: [
         { name: "Poulet", day: "mon", ingredients: [item("cuisse de poulet")], phases: [] },
-        { name: "Poireaux", day: "wed", ingredients: [item("poireau")], phases: [] },
+        { name: "Poireaux", day: "tue", ingredients: [item("poireau")], phases: [] },
         {
           name: "Champignons",
-          day: "thu",
+          day: "wed",
           ingredients: [item("champignon de Paris")],
           phases: [],
         },
       ],
     };
-    expect(rules(menu, "day-order")).toEqual([
-      "Ordre proposé pour moins congeler : lundi « Champignons », mercredi « Poulet », jeudi « Poireaux ».",
+    expect(rules(menu, "day-order", undefined, mondayCtx)).toEqual([
+      "Ordre proposé pour moins congeler : lundi « Champignons », mardi « Poulet », mercredi « Poireaux ».",
     ]);
   });
-  it("met le chou non congelable le jeudi et les légumes le vendredi, jamais le chou le vendredi", () => {
+  it("met le chou non congelable le mercredi et les légumes le jeudi, jamais le chou le jeudi", () => {
     const menu: Menu = {
       dishes: [
-        { name: "Légumes", day: "fri", ingredients: [item("carotte")], phases: [] },
-        { name: "Chou", day: "mon", ingredients: [item("chou vert")], phases: [] },
+        { name: "Légumes", day: "mon", ingredients: [item("carotte")], phases: [] },
+        { name: "Chou", day: "tue", ingredients: [item("chou vert")], phases: [] },
         {
           name: "Champignons 1",
-          day: "tue",
-          ingredients: [item("champignon de Paris")],
-          phases: [],
-        },
-        {
-          name: "Champignons 2",
           day: "wed",
           ingredients: [item("champignon de Paris")],
           phases: [],
         },
         {
-          name: "Champignons 3",
+          name: "Champignons 2",
           day: "thu",
           ingredients: [item("champignon de Paris")],
           phases: [],
         },
       ],
     };
-    const [message] = rules(menu, "day-order");
-    expect(message).toContain("jeudi « Chou »");
-    expect(message).toContain("vendredi « Légumes »");
-    expect(message).not.toContain("vendredi « Chou »");
+    const [message] = rules(menu, "day-order", undefined, mondayCtx);
+    expect(message).toContain("mercredi « Chou »");
+    expect(message).toContain("jeudi « Légumes »");
+    expect(message).not.toContain("jeudi « Chou »");
   });
   it("ne propose pas un ordre qui colle deux plats de poulet à la suite", () => {
     const menu: Menu = {
@@ -459,7 +461,7 @@ describe("ordre des jours", () => {
           ingredients: [item("cuisse de poulet")],
           phases: [],
         },
-        { name: "Légumes", day: "tue", ingredients: [item("carotte")], phases: [] },
+        { ...tart, day: "tue" },
         {
           name: "Poulet deux",
           day: "wed",
@@ -474,7 +476,7 @@ describe("ordre des jours", () => {
         },
       ],
     };
-    // sans la garde sur les protéines, le tri par fragilité proposerait champignons, poulet, poulet, légumes
+    // sans la garde sur les protéines, le tri par fragilité proposerait champignons, poulet, poulet, tarte
     expect(rules(menu, "day-order")).toEqual([]);
     // la même proposition est émise quand les deux plats ne sont pas du même poulet
     const other: Menu = {
@@ -494,8 +496,9 @@ describe("ordre des jours", () => {
     const chicken = item("cuisse de poulet");
     const eggs = item("œuf", { qty: 4, unit: "piece" });
     const potatoes = item("pomme de terre");
-    // P0 (poulet, 3 j) lundi et P1 (poulet et champignons, 1 j) mardi : la paire 0-1 existe. E2 et E3 (œufs, 2 j)
-    // sont séparés par Y (pommes de terre, 2 j). Le tri par fragilité les rapprocherait et séparerait P0 et P1.
+    // P0 (poulet, 2 j) lundi et P1 (poulet et champignons, 1 j) mardi : la paire 0-1 existe. E2 et E3 (œufs, 2 j)
+    // sont séparés par Y (pommes de terre, 2 j, se congèle mal). Le tri par fragilité les rapprocherait et
+    // séparerait P0 et P1.
     const menuWith = (last: MenuIngredient): Menu => ({
       dishes: [
         dishNamed("P0", "mon", chicken),
@@ -520,7 +523,7 @@ describe("ordre des jours", () => {
           dishNamed("F2", "wed", item("champignon de Paris")),
         ],
       };
-      expect(rules(menu, "day-order")).toEqual([
+      expect(rules(menu, "day-order", undefined, mondayCtx)).toEqual([
         "Ordre proposé pour moins congeler : lundi « F2 », mardi « P0 », mercredi « P1 ».",
       ]);
     });
@@ -547,7 +550,8 @@ describe("textes générés", () => {
   it("génère les lignes du prompt à partir des tables", () => {
     const text = conservationPromptLines(REFERENTIAL).join("\n");
     expect(text).toContain("1 j : poisson, poisson gras, fruits de mer");
-    expect(text).toContain("5 j : légumineuse, féculent complet, féculent raffiné");
+    expect(text).toContain("2 j : viande rouge, volaille, porc");
+    expect(text).toContain("1 j : champignon de Paris, riz basmati, riz complet");
     expect(text).toContain("champignon de Paris");
     expect(text).toContain("yaourt");
     expect(text).toContain("`sameDay` ne comptent pas");

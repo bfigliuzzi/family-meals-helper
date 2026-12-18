@@ -383,7 +383,7 @@ describe("composeMenu : constats souples", () => {
     const twoBeef = variant((menu) => {
       menu.dishes[1] = {
         name: "Bœuf bourguignon",
-        day: "tue",
+        day: menu.dishes[1]!.day,
         ingredients: [item("bœuf à braiser", { qty: 1200 }), item("carotte", { qty: 500 })],
         phases: menu.dishes[1]!.phases,
       };

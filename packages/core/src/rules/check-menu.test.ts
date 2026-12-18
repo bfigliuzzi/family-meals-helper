@@ -67,14 +67,14 @@ describe("checkMenu", () => {
     ]);
     expect(result.toConfirm).toEqual([]);
   });
-  it("ne trouve rien à redire à balancedMenu, dont le plat e est à congeler", () => {
+  it("ne trouve rien à redire à balancedMenu, dont les plats b, c et e sont à congeler", () => {
     const result = checkMenu(balancedMenu(), cleanCtx);
     expect(result.findings).toEqual([]);
     expect(result.seasonUnchecked).toEqual([]);
     expect(result.toConfirm).toEqual([]);
     expect(result.keeping).toHaveLength(5);
-    expect(result.keeping[4]?.toFreeze).toBe(true);
-    expect(result.keeping[0]?.fridgeDays).toBe(4);
+    expect(result.keeping.map((entry) => entry.toFreeze)).toEqual([false, true, true, false, true]);
+    expect(result.keeping[0]?.fridgeDays).toBe(2);
     expect(result.session?.minutes).toBe(135);
   });
 

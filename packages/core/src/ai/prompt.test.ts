@@ -76,7 +76,9 @@ describe("buildSystemPrompt : conservation, équilibre et poisson", () => {
   const system = buildSystemPrompt(REFERENTIAL, HOUSEHOLD_EQUIPMENT);
   it("donne les durées au frigo générées depuis les tables", () => {
     expect(system).toContain("1 j : poisson, poisson gras, fruits de mer");
-    expect(system).toContain("4 j : légume, fruit");
+    expect(system).toContain(
+      "2 j : viande rouge, volaille, porc, charcuterie, œuf, légumineuse, légume, fruit",
+    );
     expect(system).toContain("champignon de Paris");
     expect(system).toContain("les ingrédients `sameDay` ne comptent pas");
     expect(system).toContain("Range les plats du plus fragile au moins fragile");

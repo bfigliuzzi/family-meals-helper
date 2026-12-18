@@ -370,16 +370,18 @@ describe("renderComposeResult : texte complet", () => {
       [
         "Menu pour novembre, session le dimanche (essai 2 sur 3)",
         "",
-        "a. Cabillaud, fondue de poireaux et riz complet (lundi · se garde 4 j au frigo)",
+        "a. Cabillaud, fondue de poireaux et riz complet (lundi · se garde 2 j au frigo)",
         "   poireau 600 g",
         "   Le soir même : cabillaud 600 g (frais) · riz complet 300 g",
-        "b. Poulet tandoori (mardi · se garde 3 j au frigo)",
+        "b. Poulet tandoori (jeudi · se garde 2 j au frigo)",
         "   cuisse de poulet 600 g · carotte 500 g · oignon 100 g",
-        "c. Poulet basquaise (mercredi · se garde 3 j au frigo)",
+        "   À congeler : Après refroidissement rapide, congeler dès la fin de la session. La veille au soir, passer au frigo pour décongeler (12 à 24 h). Ne pas recongeler.",
+        "c. Poulet basquaise (mercredi · se garde 2 j au frigo)",
         "   cuisse de poulet 600 g · carotte 600 g",
-        "d. Dal de lentilles corail au potiron (jeudi · se garde 4 j au frigo)",
+        "   À congeler : Après refroidissement rapide, congeler dès la fin de la session. La veille au soir, passer au frigo pour décongeler (12 à 24 h). Ne pas recongeler.",
+        "d. Dal de lentilles corail au potiron (mardi · se garde 2 j au frigo)",
         "   potiron 600 g",
-        "e. Soupe de potiron et navet (vendredi · se garde 4 j au frigo)",
+        "e. Soupe de potiron et navet (vendredi · se garde 2 j au frigo)",
         "   potiron 600 g · navet 400 g",
         "   À congeler : Après refroidissement rapide, congeler dès la fin de la session. La veille au soir, passer au frigo pour décongeler (12 à 24 h). Ne pas recongeler.",
         "",
@@ -402,7 +404,7 @@ describe("renderComposeResult : texte complet", () => {
         "Constats :",
         "[error] poisson · plat a « Cabillaud, fondue de poireaux et riz complet » : Le poisson doit être surgelé ou en conserve (reçu : frais) : « cabillaud ».",
         "[warning] légumes secs · Aucun plat de légumes secs : mets-en dans au moins 1 plat.",
-        "[warning] même protéine · plat c « Poulet basquaise » : deux soirs de suite avec la même protéine principale (volaille) : « Poulet tandoori » (mardi) et « Poulet basquaise » (mercredi) ; change-en un. Si la demande nomme un de ces plats, garde-le et ajuste les autres.",
+        "[warning] même protéine · plat b « Poulet tandoori » : deux soirs de suite avec la même protéine principale (volaille) : « Poulet basquaise » (mercredi) et « Poulet tandoori » (jeudi) ; change-en un. Si la demande nomme un de ces plats, garde-le et ajuste les autres.",
         "Appels à l'IA : 1 · jetons d'entrée : 3100 (hors cache 900, lus en cache 1100, écrits en cache 1100) · jetons de sortie : 1830",
         "Coût estimé : au moins 4,61 € · 5 prix inconnus · placard non compris.",
         "Prix inconnus : cabillaud, cuisse de poulet, navet, potiron, riz complet.",
@@ -447,6 +449,8 @@ describe("renderComposeResult : texte complet", () => {
 describe("de la composition au rendu, sans réseau", () => {
   it("rend la soupe à congeler et le warning des pâtes", async () => {
     const menu = balancedMenu();
+    // Les pâtes (2 j, ne se congèlent pas) prennent le mardi ; le dal passe au jeudi.
+    menu.dishes[3]!.day = "thu";
     menu.dishes[1] = {
       name: "Pâtes à la bolognaise",
       day: "tue",
@@ -487,7 +491,8 @@ describe("de la composition au rendu, sans réseau", () => {
     );
     expect(soup).toBeGreaterThan(-1);
     expect(lines[soup + 2]).toMatch(/^ {3}À congeler : Après refroidissement rapide/);
-    expect(lines.filter((line) => line.includes("À congeler"))).toHaveLength(1);
+    // Seuls les plats c (mercredi), d (jeudi) et e (vendredi) sont à congeler.
+    expect(lines.filter((line) => line.includes("À congeler"))).toHaveLength(3);
     expect(text).toContain(
       "[warning] réchauffage · plat b « Pâtes à la bolognaise » : les pâtes se cuisent le soir même",
     );

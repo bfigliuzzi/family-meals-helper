@@ -1,38 +1,35 @@
 import { CATEGORIES, CATEGORY_LABELS } from "../domain/ingredient.ts";
 import type { Category, Form, IngredientRef } from "../domain/ingredient.ts";
 
-// Données de conservation et de congélation (conception §6.1, §6.2). Sources : `docs/research/cuisine-addict-regles.md`
-// (CA ci-dessous, avec la section ou la ligne). Principe : frigo = borne basse de la fourchette (« à minima »,
-// CA §3.1 : des enfants mangent ces plats) et, quand deux pages se contredisent, la valeur la plus courte
-// (CA §3.9, conception §6.1).
+// Données de conservation et de congélation (conception §6.1, §6.2). Durées au frigo : sources officielles
+// françaises et européennes (`docs/research/conservation-sources-officielles.md`, OFF ci-dessous), qui l'emportent
+// sur `docs/research/cuisine-addict-regles.md` (CA ci-dessous, avec la section ou la ligne), un blog. Plafond : 2 j
+// pour tout ce qui est préparé d'avance (ANSES, « une durée inférieure à 3 jours est fréquemment recommandée » ;
+// ministère de l'Agriculture, « maximum 48 heures »), plus court quand une source ou CA le dit. Congélation : CA.
 
 // yes : se congèle ; poor : « +/- » ou « déconseillé » (CA §3.4) ; no : ne se congèle pas.
 export type Freeze = "yes" | "poor" | "no";
 
 export const FRIDGE_DAYS_BY_CATEGORY: Readonly<Record<Category, number | null>> = {
-  // CA §3.2 plat cuisiné à base de poisson, crustacés cuits 1 à 2 j
+  // CA §3.2 plat cuisiné à base de poisson, crustacés cuits 1 à 2 j (sous le plafond OFF)
   fish: 1,
   "oily-fish": 1,
   seafood: 1,
-  // CA §3.2 préparations œufs/crème 2 à 3 j ; §3.9 quiche 2 à 3 j
+  // Plafond OFF de 2 j (CA disait 2 à 5 j selon la famille). Aucune source officielle ne donne de durée par
+  // famille pour un plat cuit maison : la règle générale s'applique (OFF §2).
   egg: 2,
-  dairy: 2, // CA §3.9 soupe avec crème 2 j
-  // CA ligne 186 pommes de terre sautées ou en purée 2 j ; §3.9 gratin 2 à 3 j (valeur validée par l'utilisateur)
+  dairy: 2,
   potato: 2,
-  // CA §3.2 gratin avec pâtes et/ou viande 3 à 4 j
-  cheese: 3,
-  // CA §3.2 mijotés 3 à 4 j, viande hachée cuite 3 j, volaille cuite 3 à 4 j
-  "red-meat": 3,
-  pork: 3,
-  "cured-meat": 3,
-  poultry: 3,
-  // CA §3.3 légumes seuls 4/5 j contre §3.2 légumes poêlés 5 j : le plus court
-  vegetable: 4,
-  fruit: 4,
-  // CA §3.2 légumineuses cuites 5 à 7 j ; riz 5 j, pâtes 5 j
-  pulse: 5,
-  "whole-starch": 5,
-  "refined-starch": 5,
+  cheese: 2,
+  "red-meat": 2,
+  pork: 2,
+  "cured-meat": 2,
+  poultry: 2,
+  vegetable: 2,
+  fruit: 2,
+  pulse: 2,
+  "whole-starch": 2,
+  "refined-starch": 2,
   // Ne limitent pas la conservation d'un plat.
   fat: null,
   "herb-spice": null,
@@ -93,16 +90,19 @@ export const KEEPING_BY_NAME: Readonly<Record<string, Keeping>> = {
   // CA ligne 245 « choux à feuilles : non » (lecture prudente : chou vert, frisé, de Milan, chou rouge)
   "chou vert": { freeze: "no" },
   "chou rouge": { freeze: "no" },
-  // CA §3.2 sauce tomate cuisinée 3 à 4 j ; §3.4 sauce tomate oui
-  "tomate concassée": { fridgeDays: 3, freeze: "yes" },
-  // CA ligne 272 fromages frais
-  mozzarella: { fridgeDays: 3, freeze: "no" },
-  ricotta: { fridgeDays: 3, freeze: "no" },
-  "fromage de chèvre": { fridgeDays: 3, freeze: "no" },
-  feta: { fridgeDays: 3, freeze: "no" },
-  // CA §3.4 quinoa, boulgour +/-
-  quinoa: { fridgeDays: 5, freeze: "poor" },
-  boulgour: { fridgeDays: 5, freeze: "poor" },
+  // §3.4 sauce tomate oui (durée : plafond OFF, CA disait 3 à 4 j)
+  "tomate concassée": { freeze: "yes" },
+  // CA ligne 272 fromages frais (durée : plafond OFF, CA disait 3 j)
+  mozzarella: { freeze: "no" },
+  ricotta: { freeze: "no" },
+  "fromage de chèvre": { freeze: "no" },
+  feta: { freeze: "no" },
+  // CA §3.4 quinoa, boulgour +/- (durée : plafond OFF, CA disait 5 j)
+  quinoa: { freeze: "poor" },
+  boulgour: { freeze: "poor" },
+  // OFF §2 : NHS, riz cuit « within 24 hours » (Bacillus cereus) ; CA disait 5 j
+  "riz basmati": { fridgeDays: 1 },
+  "riz complet": { fridgeDays: 1 },
   // Ne limitent pas (CA §3.4 quiches et tartes oui)
   farine: { fridgeDays: null, freeze: "yes" },
   pain: { fridgeDays: null, freeze: "yes" },

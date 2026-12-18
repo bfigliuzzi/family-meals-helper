@@ -143,9 +143,14 @@ describe("buildSheetDocument : menu", () => {
   });
   it("donne (V), les appareils des étapes du plat, le frigo et « à congeler »", () => {
     const text = allText(menuTable).join("|");
-    expect(text).toContain("Dal de lentilles corail au potiron (V)|jeudi|plaque induction|4 j|mal");
-    expect(text).toContain("Bœuf braisé aux carottes|mercredi|four + plaque induction|3 j|oui");
-    expect(text).toContain("Soupe de potiron et navet (V)|vendredi|Thermomix TM5|4 j|à congeler");
+    expect(text).toContain("Dal de lentilles corail au potiron (V)|mardi|plaque induction|2 j|mal");
+    expect(text).toContain(
+      "Cabillaud, fondue de poireaux et riz complet|lundi|plaque induction|2 j|oui",
+    );
+    expect(text).toContain(
+      "Bœuf braisé aux carottes|mercredi|four + plaque induction|2 j|à congeler",
+    );
+    expect(text).toContain("Soupe de potiron et navet (V)|vendredi|Thermomix TM5|2 j|à congeler");
     expect(allNodes(menuTable)).toContainEqual({ text: "à congeler", bold: true });
   });
   it("dit « soir » et « — » pour un plat du soir", () => {
@@ -205,7 +210,9 @@ describe("buildSheetDocument : ingrédients", () => {
     expect(text).toContain("Appareils\n : plaque induction · Thermomix TM5 · four");
     expect(text).not.toContain("four (appoint)");
     const braise = allText(allNodes(buildSheetDocument(input).content)).join("|");
-    expect(braise).toContain("Bœuf braisé aux carottes|mercredi|plaque induction + four|3 j|oui");
+    expect(braise).toContain(
+      "Bœuf braisé aux carottes|mercredi|plaque induction + four|2 j|à congeler",
+    );
     expect(textOf(detailInput(menu, detail))).toContain("four + plaque induction");
   });
   it("note l'appareil d'appoint, et un ingrédient à confirmer", () => {
@@ -323,10 +330,13 @@ describe("buildSheetDocument : déroulé", () => {
     const kept = rows.filter((row) => row.includes("dès que c'est prêt"));
     expect(kept).toHaveLength(5);
     expect(rows[3]).toContain(
-      "(four, tourne seul) — dès que c'est prêt : refroidir vite, 2 h max à température ambiante, puis frigo 3 j, congelable",
+      "(four, tourne seul) — dès que c'est prêt : refroidir vite, 2 h max à température ambiante, puis congeler dès qu'il est froid",
+    );
+    expect(rows[10]).toContain(
+      "(plaque induction, tourne seul) — dès que c'est prêt : refroidir vite, 2 h max à température ambiante, puis frigo 2 j, congelable",
     );
     expect(rows[13]).toContain("puis congeler dès qu'il est froid");
-    expect(rows[8]).toContain("puis frigo 4 j, se congèle mal");
+    expect(rows[8]).toContain("puis frigo 2 j, se congèle mal");
   });
   it("met la mention complète sur l'étape qui finit le plus tard, et « au frais » sur une préparation terminée tôt", () => {
     // Une garniture du plat c, sans successeur, qui finit bien avant la braise.
@@ -345,8 +355,10 @@ describe("buildSheetDocument : déroulé", () => {
     );
     const garnishRow = withGarnish.find((row) => row.includes("Glacer"))!;
     expect(garnishRow).toContain("— au frais dès que prêt (2 h max à température ambiante)");
-    expect(garnishRow).not.toContain("frigo 3 j");
-    expect(withGarnish.find((row) => row.includes("Couvrir et enfourner"))).toContain("frigo 3 j");
+    expect(garnishRow).not.toContain("congeler dès qu'il est froid");
+    expect(withGarnish.find((row) => row.includes("Couvrir et enfourner"))).toContain(
+      "congeler dès qu'il est froid",
+    );
   });
   it("dit pour quel plat vaut la conservation d'une étape partagée qui n'en finit qu'un", () => {
     // La fondue sert aussi le plat c, qui finit plus tard (braise) : seule la fondue (a) se range ici.
@@ -358,7 +370,7 @@ describe("buildSheetDocument : déroulé", () => {
     };
     const row = stepRows(detailInput(menu, shared)).find((text) => text.includes("Poêle"))!;
     expect(row).toContain(
-      "— (a) dès que c'est prêt : refroidir vite, 2 h max à température ambiante, puis frigo 4 j, congelable ; (c) au frais dès que prêt",
+      "— (a) dès que c'est prêt : refroidir vite, 2 h max à température ambiante, puis frigo 2 j, congelable ; (c) au frais dès que prêt",
     );
   });
   it("ne donne pas de consigne à une préparation reprise moins de 60 min plus tard", () => {
@@ -386,7 +398,7 @@ describe("buildSheetDocument : déroulé", () => {
   it("finit par l'étape de rangement, après l'étape qui finit le plus tard (la braise)", () => {
     expect(rows[3]).toMatch(/^\(c\) Couvrir et enfourner/);
     expect(rows[14]).toBe(
-      "Quand tout est fini (après l'étape 4) : vérifier que tout est rangé : jamais un plat chaud au frigo (le refroidir sur une grille ou la casserole dans l'eau froide), fermer hermétiquement. Au congélateur : e. Soupe de potiron et navet.",
+      "Quand tout est fini (après l'étape 4) : vérifier que tout est rangé : jamais un plat chaud au frigo (le refroidir sur une grille ou la casserole dans l'eau froide), fermer hermétiquement. Au congélateur : b. Poulet aux carottes, c. Bœuf braisé aux carottes, e. Soupe de potiron et navet.",
     );
   });
   it("imprime les avertissements du détail dans « À vérifier »", () => {
@@ -800,7 +812,12 @@ describe("buildSheetDocument : repli", () => {
   });
   it("met la conservation sur la dernière phase de chaque plat, puis l'étape de rangement", () => {
     expect(fallbackRows.filter((row) => row.includes("dès que c'est prêt"))).toHaveLength(5);
-    expect(fallbackRows.find((row) => row.includes("Braiser au four"))).toContain("frigo 3 j");
+    expect(fallbackRows.find((row) => row.includes("Braiser au four"))).toContain(
+      "puis congeler dès qu'il est froid",
+    );
+    expect(fallbackRows.find((row) => row.includes("Fondue de poireaux"))).toContain(
+      "puis frigo 2 j, congelable",
+    );
     expect(fallbackRows.at(-1)).toMatch(
       /^Quand tout est fini \(après l'étape 3\) : vérifier que tout est rangé/,
     );
