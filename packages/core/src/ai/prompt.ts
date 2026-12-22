@@ -4,10 +4,13 @@ import type { Finding } from "../domain/finding.ts";
 import {
   DAYS,
   DAY_LABELS,
+  EXPRESS_MAX_ATTENDED_MINUTES,
+  EXPRESS_MAX_MINUTES,
   MEAL_TIMES,
   MEAL_TIME_LABELS,
   daysAfterSession,
   dishLetter,
+  isExpressMeal,
   mealKey,
   mealLabel,
   sortMeals,
@@ -122,6 +125,9 @@ export function conversationLines(messages: readonly string[]): string[] {
   });
 }
 
+// Ajoutée à la demande dès qu'un repas est express : le code recalcule les deux durées depuis les `phases`.
+export const EXPRESS_PROMPT_LINE = `Repas express : ${EXPRESS_MAX_ATTENDED_MINUTES} min de travail à la main au plus, à table en ${EXPRESS_MAX_MINUTES} min au plus, cuisson comprise. Le code les calcule depuis les \`phases\` du plat : le travail à la main est la somme des phases \`attended\`.`;
+
 export function buildUserPrompt(input: {
   request: string;
   exclusions: readonly string[];
@@ -157,9 +163,10 @@ export function buildUserPrompt(input: {
         ];
   const meals = sortMeals(input.meals, input.sessionDay);
   lines.push(
-    `Repas à couvrir (${meals.length}), un plat chacun : ${meals.map((meal) => `${mealLabel(meal)} (${meal.day}, ${meal.time}${meal.mode === "minute" ? ", repas minute" : ""}) : ${meal.portions} portions`).join(" ; ")}.`,
+    `Repas à couvrir (${meals.length}), un plat chacun : ${meals.map((meal) => `${mealLabel(meal)} (${meal.day}, ${meal.time}${meal.mode === "minute" ? `, repas minute${isExpressMeal(meal) ? " express" : ""}` : ""}) : ${meal.portions} portions`).join(" ; ")}.`,
     "Cette liste l'emporte sur les consignes, la demande et les messages : un autre nombre de repas ou d'autres jours écrits ne comptent pas.",
   );
+  if (meals.some(isExpressMeal)) lines.push(EXPRESS_PROMPT_LINE);
   if (revision !== undefined && !sameMeals(revision.current, meals)) {
     lines.push(
       "Le menu courant ne couvre pas ces repas-là : ajoute, retire ou déplace des plats pour suivre la liste, en gardant les épinglés.",

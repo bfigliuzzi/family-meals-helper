@@ -26,6 +26,7 @@ export function MealGrid({
   onToggle,
   onMode,
   onPortions,
+  onExpress,
 }: {
   firstDay: Day;
   meals: readonly Meal[];
@@ -33,6 +34,7 @@ export function MealGrid({
   onToggle: (day: Day, time: MealTime) => void;
   onMode: (day: Day, time: MealTime, mode: CookingMode) => void;
   onPortions: (day: Day, time: MealTime, portions: number) => void;
+  onExpress: (day: Day, time: MealTime, express: boolean) => void;
 }) {
   const labelId = useId();
   const hintId = useId();
@@ -98,6 +100,19 @@ export function MealGrid({
                       }}
                     />
                   )}
+                  {meal?.mode === "minute" && (
+                    <Checkbox
+                      size="xs"
+                      color="ink"
+                      label="Express"
+                      aria-label={`Express, ${mealLabel(slot)}`}
+                      checked={meal.express === true}
+                      disabled={disabled}
+                      onChange={(event) => {
+                        onExpress(slot.day, slot.time, event.currentTarget.checked);
+                      }}
+                    />
+                  )}
                   {meal !== undefined && (
                     <PortionsSelect
                       label={`Portions du ${mealLabel(slot)}`}
@@ -114,6 +129,11 @@ export function MealGrid({
           </li>
         ))}
       </ul>
+      {meals.some((meal) => meal.mode === "minute") && (
+        <Text size="xs" c="dimmed">
+          {TEXTS.gridExpress}
+        </Text>
+      )}
       <Text size="sm" fw={700}>
         {status}
       </Text>

@@ -60,8 +60,30 @@ export const MealSchema = z.object({
   portions: z.number().refine((portions) => Number.isInteger(portions) && portions > 0, {
     error: "Le nombre de portions d'un repas est illisible.",
   }),
+  // Repas minute vite fait et vite servi. Absent sinon, et toujours absent d'un repas batch cook.
+  express: z.literal(true).optional(),
 });
 export type Meal = z.infer<typeof MealSchema>;
+
+// Les limites d'un repas express : le travail à la main, et le temps avant de manger, cuisson comprise.
+export const EXPRESS_MAX_ATTENDED_MINUTES = 15;
+export const EXPRESS_MAX_MINUTES = 30;
+
+export function isExpressMeal(meal: Meal): boolean {
+  return meal.mode === "minute" && meal.express === true;
+}
+
+// Le repas avec ou sans l'option express. Sans elle, le champ disparaît.
+export function withExpress(meal: Meal, express: boolean): Meal {
+  const plain: Meal = { ...meal };
+  delete plain.express;
+  return express && meal.mode === "minute" ? { ...plain, express: true } : plain;
+}
+
+// « · express » derrière le nom d'un plat express ; rien sinon.
+export function expressNote(dish: Dish): string {
+  return isExpressMeal(dish.meals[0]) ? " · express" : "";
+}
 
 // Un repas en batch cook à 4 portions : le mode par défaut, et le seul que la CLI compose.
 export function batchMeal(day: Day, time: MealTime = "dinner"): Meal {

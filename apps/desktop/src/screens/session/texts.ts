@@ -1,4 +1,4 @@
-import { printable } from "core";
+import { printable, EXPRESS_MAX_ATTENDED_MINUTES, EXPRESS_MAX_MINUTES } from "core";
 import type { SessionFailure } from "core";
 
 export function capitalized(text: string): string {
@@ -87,6 +87,7 @@ export const TEXTS = {
   gridLabel: "Repas à couvrir",
   gridHint:
     "De 1 à 10 repas, chacun avec son plat : de 1 à 5 en batch cook, les autres en minute, cuisinés juste avant de manger. Le déjeuner du premier jour n'est possible qu'en minute. Seule cette grille fixe les repas : un nombre ou un jour écrit dans la demande ne compte pas.",
+  gridExpress: `Express : ${String(EXPRESS_MAX_ATTENDED_MINUTES)} min de préparation au plus, à table en ${String(EXPRESS_MAX_MINUTES)} min au plus.`,
   gridFull: "10 repas cochés : décochez-en un pour en choisir un autre.",
   gridBatchFull: "5 repas en batch cook : un repas de plus sera en minute.",
   gridNoBatch: "Gardez au moins un repas en batch cook.",

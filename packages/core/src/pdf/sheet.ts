@@ -15,6 +15,8 @@ import {
   MEAL_TIME_LABELS,
   dishLetter,
   dishPortions,
+  expressNote,
+  isExpressMeal,
   isMinuteDish,
   mealKey,
   portionsNote,
@@ -515,7 +517,7 @@ function menuPart(
     const evening = isEveningDish(dish) || recipe !== undefined;
     const cooking =
       recipe !== undefined
-        ? `minute : ${appliancesText(
+        ? `${isExpressMeal(dish.meals[0]) ? "minute express" : "minute"} : ${appliancesText(
             recipe.map((step) => step.appliance),
             input.equipment,
           )}`
@@ -719,7 +721,7 @@ function minutePart(
       });
       return [
         heading(
-          `${capitalized(DAY_LABELS[day])}, ${MEAL_TIME_LABELS[time]} — (${letter}) ${dish.name}${portionsNote(dish)}`,
+          `${capitalized(DAY_LABELS[day])}, ${MEAL_TIME_LABELS[time]} — (${letter}) ${dish.name}${expressNote(dish)}${portionsNote(dish)}`,
           "phase",
         ),
         { text: ["Ingrédients : ", ...ingredients], margin: [0, 0, 0, 1] },
