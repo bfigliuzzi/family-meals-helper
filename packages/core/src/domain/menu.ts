@@ -135,6 +135,11 @@ export function daysAfterSession(session: Day, day: Day): number {
   return (DAYS.indexOf(day) - DAYS.indexOf(session) + DAYS.length) % DAYS.length;
 }
 
+// Le jour qui tombe `count` jours après `day`, sur la semaine.
+export function dayAfter(day: Day, count: number): Day {
+  return DAYS[(DAYS.indexOf(day) + count) % DAYS.length]!;
+}
+
 // Tous les repas de la période, dans l'ordre.
 export function periodMeals(firstDay: Day): MealSlot[] {
   const start = DAYS.indexOf(firstDay);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Detail } from "../domain/detail.ts";
-import { minuteMeal } from "../domain/menu.ts";
+import { minuteMeal, withPortions } from "../domain/menu.ts";
 import type { Menu } from "../domain/menu.ts";
 import { HOUSEHOLD_EQUIPMENT } from "../equipment/household.ts";
 import { buildIngredientIndex } from "../ingredients/index-lookup.ts";
@@ -117,25 +117,25 @@ describe("fiche avec des repas minute", () => {
 
 describe("fiche sans repas batch cook", () => {
   const only: Menu = { dishes: [omeletteDish()] };
-  const sheet = (): SheetInput => {
-    const check = checkMenu(only, {
+  const sheet = (menu: Menu = only): SheetInput => {
+    const check = checkMenu(menu, {
       request: "",
       exclusions: [],
       month: 11,
       sessionDay: "sun",
-      meals: only.dishes.flatMap((dish) => dish.meals),
+      meals: menu.dishes.flatMap((dish) => dish.meals),
       index,
       seasonTable: SEASON_TABLE,
       equipment: HOUSEHOLD_EQUIPMENT,
     });
     return {
       sessionDay: "sun",
-      menu: only,
+      menu,
       keeping: check.keeping,
       steps: { kind: "phases", plan: check.session!, reason: "essai" },
       index,
       equipment: HOUSEHOLD_EQUIPMENT,
-      cost: { cost: menuCost(only, index, []), pricedOn: "2026-11-16" },
+      cost: { cost: menuCost(menu, index, []), pricedOn: "2026-11-16" },
     };
   };
 
@@ -153,5 +153,14 @@ describe("fiche sans repas batch cook", () => {
     expect(text).toContain("Cuire l'omelette");
     expect(text).not.toMatch(/session|batch|durée calculée|Dans la semaine|Quand tout est fini/i);
     expect(text).not.toContain("jour même");
+  });
+
+  it("garde sa partie « Restes » pour un repas boosté, toujours sans session", () => {
+    const boosted = withPortions(only, [{ ...only.dishes[0]!.meals[0], portions: 8 }]);
+    const text = textOf(sheet(boosted));
+    expect(text).toContain(
+      "Restes\nDimanche, déjeuner — (a) Omelette aux poireaux. \nAu frigo, à finir au plus tard mardi.",
+    );
+    expect(text).not.toMatch(/session/i);
   });
 });

@@ -10,6 +10,9 @@ import type { Category, Form, IngredientRef } from "../domain/ingredient.ts";
 // yes : se congèle ; poor : « +/- » ou « déconseillé » (CA §3.4) ; no : ne se congèle pas.
 export type Freeze = "yes" | "poor" | "no";
 
+// Le plafond ci-dessus, pour les restes d'un plat qu'aucun ingrédient ne limite.
+export const MAX_FRIDGE_DAYS = 2;
+
 export const FRIDGE_DAYS_BY_CATEGORY: Readonly<Record<Category, number | null>> = {
   // CA §3.2 plat cuisiné à base de poisson, crustacés cuits 1 à 2 j (sous le plafond OFF)
   fish: 1,

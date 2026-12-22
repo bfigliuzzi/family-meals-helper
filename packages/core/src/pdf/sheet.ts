@@ -338,6 +338,9 @@ function finalStep(input: SheetInput, rows: readonly SheetStep[]): TextRun[] {
   for (const [i, row] of rows.entries()) {
     if (last === -1 || row.entry.end >= rows[last]!.entry.end) last = i;
   }
+  const surplus = input.keeping
+    .filter((entry) => entry.leftovers.some((leftovers) => leftovers.how === "freeze"))
+    .map((entry) => `${dishLetter(entry.dish)}. ${input.menu.dishes[entry.dish]?.name ?? ""}`);
   return [
     {
       text:
@@ -348,7 +351,7 @@ function finalStep(input: SheetInput, rows: readonly SheetStep[]): TextRun[] {
     },
     {
       text: clean(
-        `vérifier que tout est rangé : jamais un plat chaud au frigo (le refroidir sur une grille ou la casserole dans l'eau froide), fermer hermétiquement.${frozen.length === 0 ? "" : ` Au congélateur : ${frozen.join(", ")}.`}`,
+        `vérifier que tout est rangé : jamais un plat chaud au frigo (le refroidir sur une grille ou la casserole dans l'eau froide), fermer hermétiquement.${frozen.length === 0 ? "" : ` Au congélateur : ${frozen.join(", ")}.`}${surplus.length === 0 ? "" : ` Surplus à mettre à part et à congeler : ${surplus.join(", ")}.`}`,
       ),
       bold: false,
     },
@@ -697,6 +700,34 @@ function minutePart(
   ];
 }
 
+// Ce que devient le surplus de chaque repas boosté, dans l'ordre des repas.
+function leftoversPart(input: SheetInput): Content[] {
+  const boosted = input.keeping.flatMap((entry) =>
+    entry.leftovers.map((leftovers) => ({ ...leftovers.meal, leftovers, i: entry.dish })),
+  );
+  if (boosted.length === 0) return [];
+  return [
+    heading("Restes"),
+    ...sortMeals(boosted, input.sessionDay).map(({ day, time, leftovers, i }): Content => {
+      const name = input.menu.dishes[i]!.name;
+      return {
+        text: [
+          {
+            text: clean(
+              `${capitalized(DAY_LABELS[day])}, ${MEAL_TIME_LABELS[time]} — (${dishLetter(i)}) ${name}. `,
+            ),
+            bold: true,
+          },
+          leftovers.how === "freeze"
+            ? "Surplus : le mettre à part et le congeler dès la fin de la session, une fois refroidi."
+            : `Au frigo, à finir au plus tard ${DAY_LABELS[leftovers.lastDay]}.`,
+        ],
+        margin: [0, 0, 0, 1],
+      };
+    }),
+  ];
+}
+
 // Les avertissements du détail (ingrédient non cité, quantité écrite à la main), tels quels.
 function checksPart(steps: SheetSteps): Content[] {
   if (steps.kind !== "detail") return [];
@@ -771,6 +802,7 @@ export function buildSheetDocument(input: SheetInput): TDocumentDefinitions {
       { text: SAFETY_NOTE_FR, style: "note" },
       ...(session ? weekPart(input) : []),
       ...minutePart(input, recipes),
+      ...leftoversPart(input),
     ],
   };
 }
