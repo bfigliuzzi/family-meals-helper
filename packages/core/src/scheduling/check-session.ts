@@ -1,6 +1,11 @@
 import { isBlankWhenPrinted } from "../ai/printable.ts";
 import type { Finding } from "../domain/finding.ts";
-import { isMinuteDish } from "../domain/menu.ts";
+import {
+  EXPRESS_MAX_ATTENDED_MINUTES,
+  EXPRESS_MAX_MINUTES,
+  isExpressMeal,
+  isMinuteDish,
+} from "../domain/menu.ts";
 import type { Dish, Menu } from "../domain/menu.ts";
 import { APPLIANCE_LABELS } from "../equipment/household.ts";
 import type { Equipment } from "../equipment/household.ts";
@@ -202,6 +207,10 @@ export function checkSession(
       );
     }
   }
+  for (const recipe of recipes) {
+    const finding = expressFinding(menu, recipe, equipment);
+    if (finding !== null) findings.push(finding);
+  }
   if (plan.minutes > MAX_SESSION_MINUTES) {
     const last = lastDish(plan, menu);
     findings.push(
@@ -213,6 +222,36 @@ export function checkSession(
     );
   }
   return { findings, plan };
+}
+
+// La recette d'un repas express, d'après ses étapes : le travail à la main est la somme des étapes `attended`, le
+// temps avant de manger celui de leur planning (ce qui tourne en même temps ne compte qu'une fois). Toujours un
+// `warning` : il repart une fois vers l'IA et ne bloque rien.
+function expressFinding(
+  menu: Menu,
+  recipe: readonly SessionPhase[],
+  equipment: Equipment,
+): Finding | null {
+  const dish = recipe[0]?.dish;
+  if (dish === undefined || !isExpressMeal(menu.dishes[dish]!.meals[0])) return null;
+  const attended = recipe.reduce(
+    (total, { phase }) => total + (phase.attended ? phase.minutes : 0),
+    0,
+  );
+  const total = planSession(recipe, equipment).minutes;
+  const excess: string[] = [];
+  if (attended > EXPRESS_MAX_ATTENDED_MINUTES) {
+    excess.push(
+      `Ce repas express demande ${durationText(attended)} de travail à la main ; ${durationText(EXPRESS_MAX_ATTENDED_MINUTES)} au plus.`,
+    );
+  }
+  if (total > EXPRESS_MAX_MINUTES) {
+    excess.push(
+      `Ce repas express est à table en ${durationText(total)} ; ${durationText(EXPRESS_MAX_MINUTES)} au plus, cuisson comprise.`,
+    );
+  }
+  if (excess.length === 0) return null;
+  return { level: "warning", rule: "express", dish, ingredient: null, message: excess.join(" ") };
 }
 
 // Phases restantes après un tri topologique de Kahn : celles qui ne peuvent jamais commencer, dans l'ordre du menu.

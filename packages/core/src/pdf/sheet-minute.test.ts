@@ -164,3 +164,22 @@ describe("fiche sans repas batch cook", () => {
     expect(text).not.toMatch(/session/i);
   });
 });
+
+describe("fiche avec un repas express", () => {
+  const express: Menu = {
+    dishes: [
+      ...autumnMenu().dishes,
+      soup(),
+      { ...omeletteDish(), meals: [{ ...minuteMeal("sun", "lunch"), express: true }] },
+    ],
+  };
+
+  it("le signale au menu et sur sa recette, et lui seul", () => {
+    const text = textOf({ ...fallback, menu: express });
+    expect(text).toContain("minute express : ");
+    expect(text).toContain("(g) Omelette aux poireaux · express");
+    expect(text).not.toContain("(f) Soupe express · express");
+    expect(textOf(fallback)).not.toContain("express : ");
+    expect(textOf(fallback)).not.toContain("· express");
+  });
+});

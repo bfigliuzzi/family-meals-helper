@@ -7,6 +7,8 @@ import {
   INSEE_TABLE,
   MenuReplySchema,
   REFERENTIAL,
+  batchMeal,
+  minuteMeal,
   buildIngredientIndex,
   checkBudget,
   createPriceKeeper,
@@ -1110,5 +1112,37 @@ describe("consignes de la conversation", () => {
     await user.click(sendButton());
     expect(await screen.findByText(/consignes de la conversation sont vides/)).toBeTruthy();
     expect(model.calls).toHaveLength(0);
+  });
+});
+
+describe("repas express", () => {
+  const box = (meal: string) =>
+    screen.queryByRole<HTMLInputElement>("checkbox", { name: `Express, ${meal}` });
+  const LIMITS = "Express : 15 min de préparation au plus, à table en 30 min au plus.";
+
+  it("l'option n'est proposée que sur un repas minute, et disparaît quand il repasse en batch cook", async () => {
+    const { user, session } = setup([MENU]);
+    await ready();
+    expect(box("dîner de lundi")).toBeNull();
+    expect(screen.queryByText(LIMITS)).toBeNull();
+    await user.selectOptions(modeOf("dîner de lundi"), "minute");
+    expect(screen.getByText(LIMITS)).toBeTruthy();
+    expect(box("dîner de lundi")?.checked).toBe(false);
+    await user.click(box("dîner de lundi")!);
+    expect(box("dîner de lundi")?.checked).toBe(true);
+    expect(session.snapshot().meals[0]).toEqual({ ...minuteMeal("mon"), express: true });
+    await user.selectOptions(modeOf("dîner de lundi"), "batch");
+    expect(box("dîner de lundi")).toBeNull();
+    expect(session.snapshot().meals[0]).toEqual(batchMeal("mon"));
+  });
+
+  it("le menu affiché signale un repas express", async () => {
+    const { user, session } = setup([MENU]);
+    await ready();
+    await user.selectOptions(modeOf("dîner de lundi"), "minute");
+    await user.click(box("dîner de lundi")!);
+    await say(user, "un menu");
+    expect(session.snapshot().current?.menu.dishes[0]?.meals[0]).toMatchObject({ express: true });
+    expect(screen.getByText(/Dîner de lundi · Repas minute express/)).toBeTruthy();
   });
 });

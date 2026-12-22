@@ -46,6 +46,7 @@ export const RULE_LABELS: Record<RuleId, string> = {
   phases: "phases",
   equipment: "équipement",
   "extra-appliance": "appareil d'appoint",
+  express: "repas express",
   "session-length": "durée de session",
   detail: "détail",
   pinned: "plat épinglé",

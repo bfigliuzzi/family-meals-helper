@@ -7,7 +7,7 @@ import {
   equipmentCapacityLines,
 } from "../equipment/household.ts";
 import { balancedDetail } from "../rules/fixtures/detail.ts";
-import { balancedMenu } from "../rules/fixtures/menus.ts";
+import { balancedMenu, omeletteDish } from "../rules/fixtures/menus.ts";
 import { buildDetailSystemPrompt, buildDetailUserPrompt } from "./detail-prompt.ts";
 
 describe("buildDetailSystemPrompt", () => {
@@ -207,5 +207,28 @@ describe("buildDetailSystemPrompt : équipement réglé", () => {
     expect(buildDetailSystemPrompt(reduced)).toContain(
       "`appliance` : none (à la main, ou attente), oven, induction, thermomix, kenwood, cookeo, steamer.",
     );
+  });
+});
+
+describe("buildDetailUserPrompt avec un repas express", () => {
+  const omelette = omeletteDish();
+  const prompt = (express: boolean): string =>
+    buildDetailUserPrompt({
+      menu: {
+        dishes: [
+          { ...omelette, meals: [{ ...omelette.meals[0], ...(express ? { express: true } : {}) }] },
+        ],
+      },
+      sessionDay: "sun",
+      composedMinutes: 0,
+      exclusions: [],
+    });
+
+  it("donne les deux limites de la recette", () => {
+    expect(prompt(true)).toContain("(déjeuner de dimanche, repas minute express)");
+    expect(prompt(true)).toContain(
+      "15 min de travail à la main au plus, à table en 30 min au plus",
+    );
+    expect(prompt(false)).not.toContain("express");
   });
 });

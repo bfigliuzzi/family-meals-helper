@@ -1,8 +1,8 @@
 import { MantineProvider } from "@mantine/core";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { serializeHistoryEntry, minuteMeal } from "core";
-import type { HistoryEntry, HistoryRow, HistoryStore } from "core";
+import { minuteMeal, serializeHistoryEntry } from "core";
+import type { HistoryEntry, HistoryRow, HistoryStore, Meal } from "core";
 import { describe, expect, it, vi } from "vitest";
 import { PDF_GONE, fakeHistoryStore } from "../test/fakes.ts";
 import menuReply from "../test/fixtures/menu-reply.json";
@@ -477,5 +477,20 @@ describe("HistoryScreen : gardes de relecture", () => {
     history.release();
     expect(await screen.findByText("lundi 16 novembre 2026")).toBeTruthy();
     expect(history.lists.count).toBe(2);
+  });
+});
+
+describe("repas express", () => {
+  it("l'entrée le signale sur son plat, et sur lui seul", async () => {
+    const [first, ...others] = MENU.dishes;
+    const menu = {
+      dishes: [
+        { ...first!, meals: [{ ...minuteMeal("mon"), express: true as const }] as [Meal] },
+        ...others,
+      ],
+    };
+    setup([rowOf(1, { menu })]);
+    expect(await screen.findByText(`${FIRST_DISH} · express`)).toBeTruthy();
+    expect(screen.getAllByText(/· express/)).toHaveLength(1);
   });
 });

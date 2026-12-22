@@ -83,6 +83,16 @@ describe("buildSheetDocument : restes des repas boostés", () => {
     );
   });
 
+  it("garde la consigne du frigo à un repas minute express boosté", () => {
+    const boosted = menu();
+    const omelette = boosted.dishes[5]!;
+    omelette.meals = [{ ...omelette.meals[0], express: true }];
+    const resized = withPortions(boosted, [{ ...omelette.meals[0], portions: 8 }]);
+    expect(textOf(resized)).toContain(
+      "Dimanche, déjeuner — (f) Omelette aux poireaux. Au frigo, à finir au plus tard mardi.",
+    );
+  });
+
   it("rappelle au rangement de la session le surplus à congeler", () => {
     expect(text).toContain("Surplus à mettre à part et à congeler : b. Poulet aux carottes.");
   });

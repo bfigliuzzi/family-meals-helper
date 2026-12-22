@@ -265,6 +265,9 @@ export function NewSessionScreen({
                   onPortions={(day, time, portions) => {
                     session.setPortions(day, time, portions);
                   }}
+                  onExpress={(day, time, express) => {
+                    session.setExpress(day, time, express);
+                  }}
                 />
               </div>
               <NumberInput

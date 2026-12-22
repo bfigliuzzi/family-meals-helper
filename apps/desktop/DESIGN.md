@@ -343,7 +343,7 @@ Un cadre d'encre de 2 px aux coins de 12 px ; une ligne par repas, séparée par
 
 ### Grille des repas
 
-Dans le bloc des réglages de Composer : une ligne par jour de la période, à partir du premier jour, ouverte par la bande du jour, puis deux cases « Déjeuner » et « Dîner ». Même cadre d'encre que la grille de la semaine. Le déjeuner du premier jour est désactivé, comme les cases vides quand 5 repas sont cochés.
+Dans le bloc des réglages de Composer : une ligne par jour de la période, à partir du premier jour, ouverte par la bande du jour, puis deux cases « Déjeuner » et « Dîner ». Sous un repas minute, une petite case « Express », dont les deux limites sont rappelées sous la grille. Même cadre d'encre que la grille de la semaine. Le déjeuner du premier jour est désactivé, comme les cases vides quand 5 repas sont cochés.
 
 ### Pastille de plat
 

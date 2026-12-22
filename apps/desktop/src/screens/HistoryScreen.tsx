@@ -1,5 +1,5 @@
 import { Alert, Badge, Button, Group, Loader, Paper, Stack, Text, Title } from "@mantine/core";
-import { dishLetter, portionsNote, printable, readHistory } from "core";
+import { dishLetter, expressNote, portionsNote, printable, readHistory } from "core";
 import type { HistoryItem, HistoryStore } from "core";
 import { PdfActions } from "./history/PdfActions.tsx";
 import { useLatestRead } from "../useLatestRead.ts";
@@ -68,6 +68,7 @@ function EntryCard({
             >
               <Text size="sm" fw={700}>
                 {dishLetter(index)}. {printable(dish.name)}
+                {expressNote(dish)}
                 {portionsNote(dish)}
               </Text>
             </WeekRow>

@@ -1,4 +1,4 @@
-import { dinnersAfter, minuteMeal } from "../domain/menu.ts";
+import { batchMeal, dinnersAfter, minuteMeal } from "../domain/menu.ts";
 import { describe, expect, it, vi } from "vitest";
 import type { Model, ModelReply } from "../ai/model.ts";
 import type { Menu, MenuIngredient } from "../domain/menu.ts";
@@ -1096,5 +1096,99 @@ describe("portions boostées (§5.3)", () => {
     h.session.toggleMeal("mon", "dinner");
     h.session.toggleMeal("mon", "dinner");
     expect(snapshotOf(h).meals[0]?.portions).toBe(8);
+  });
+});
+
+describe("repas express (§3.1)", () => {
+  // Le menu d'automne et une omelette minute le dimanche midi : 28 min à la main, 28 min en tout.
+  const mixed = (): string => asReply({ dishes: [...autumnMenu().dishes, omeletteDish()] });
+  const lunch = minuteMeal("sun", "lunch");
+  const express = { ...lunch, express: true };
+  const gridLunch = (h: Harness) => snapshotOf(h).meals[0];
+  const shownLunch = (h: Harness) => snapshotOf(h).current!.menu.dishes[5]!.meals[0];
+  const rules = (h: Harness): string[] =>
+    snapshotOf(h).current!.check.findings.map((finding) => finding.rule);
+
+  it("se choisit sur un repas minute seulement", async () => {
+    const h = await harness([valid()]);
+    h.session.setExpress("mon", "dinner", true);
+    expect(snapshotOf(h).meals).toEqual(dinnersAfter("sun", 5));
+    h.session.toggleMeal("sun", "lunch");
+    h.session.setExpress("sun", "lunch", true);
+    expect(gridLunch(h)).toEqual(express);
+    h.session.setExpress("sun", "lunch", false);
+    expect(gridLunch(h)).toStrictEqual(lunch);
+  });
+
+  it("reste quand les portions changent, disparaît quand le repas repasse en batch cook", async () => {
+    const h = await harness([valid()]);
+    h.session.setMealMode("mon", "dinner", "minute");
+    h.session.setExpress("mon", "dinner", true);
+    h.session.setPortions("mon", "dinner", 6);
+    expect(gridLunch(h)).toEqual({ ...minuteMeal("mon"), portions: 6, express: true });
+    h.session.setMealMode("mon", "dinner", "batch");
+    expect(gridLunch(h)).toStrictEqual({ ...batchMeal("mon"), portions: 6 });
+    h.session.setMealMode("mon", "dinner", "minute");
+    expect(gridLunch(h)).toStrictEqual({ ...minuteMeal("mon"), portions: 6 });
+  });
+
+  it("l'IA reçoit les deux limites, et un dépassement lui repart une fois sans bloquer", async () => {
+    const h = await harness([mixed(), mixed(), mixed()]);
+    h.session.toggleMeal("sun", "lunch");
+    h.session.setExpress("sun", "lunch", true);
+    await h.say(FIRST);
+    expect(h.calls[0]?.user).toContain("(sun, lunch, repas minute express) : 4 portions");
+    expect(h.calls[0]?.user).toContain(
+      "Repas express : 15 min de travail à la main au plus, à table en 30 min au plus, cuisson comprise.",
+    );
+    expect(h.calls).toHaveLength(2);
+    expect(h.calls[1]?.user).toContain("[warning] [express] plat f");
+    expect(shownLunch(h)).toEqual(express);
+    expect(rules(h)).toContain("express");
+    expect(await h.session.validate()).toEqual({ ok: true });
+  });
+
+  it("sans repas express, l'IA ne reçoit aucune limite", async () => {
+    const h = await harness([mixed()]);
+    h.session.toggleMeal("sun", "lunch");
+    await h.say(FIRST);
+    expect(h.calls[0]?.user).not.toContain("express");
+    expect(rules(h)).not.toContain("express");
+  });
+
+  it("choisie ou retirée après la composition, elle vaut tout de suite pour le menu affiché, sans appel", async () => {
+    const h = await harness([mixed()]);
+    h.session.toggleMeal("sun", "lunch");
+    await h.say(FIRST);
+    const calls = h.calls.length;
+    h.session.setExpress("sun", "lunch", true);
+    expect(shownLunch(h)).toEqual(express);
+    expect(snapshotOf(h).current!.meals[0]).toEqual(express);
+    expect(rules(h)).toContain("express");
+    // Un recalcul des portions repart du menu de l'IA : il garde l'option.
+    h.session.setPortions("sun", "lunch", 8);
+    expect(shownLunch(h)).toEqual({ ...express, portions: 8 });
+    h.session.setExpress("sun", "lunch", false);
+    expect(shownLunch(h)).toStrictEqual({ ...lunch, portions: 8 });
+    expect(rules(h)).not.toContain("express");
+    expect(h.calls).toHaveLength(calls);
+  });
+
+  it("le menu affiché suit la grille au retour en minute, et un repas recoché retrouve l'option", async () => {
+    const omelette = omeletteDish();
+    omelette.meals = [minuteMeal("tue", "lunch")];
+    const h = await harness([asReply({ dishes: [...autumnMenu().dishes, omelette] })]);
+    h.session.toggleMeal("tue", "lunch");
+    await h.say(FIRST);
+    h.session.setExpress("tue", "lunch", true);
+    h.session.toggleMeal("tue", "lunch");
+    h.session.toggleMeal("tue", "lunch");
+    expect(snapshotOf(h).meals).toContainEqual({ ...minuteMeal("tue", "lunch"), express: true });
+    // Une place batch cook libérée, le déjeuner du mardi y passe puis en revient.
+    h.session.toggleMeal("mon", "dinner");
+    h.session.setMealMode("tue", "lunch", "batch");
+    h.session.setMealMode("tue", "lunch", "minute");
+    expect(shownLunch(h)).toStrictEqual(minuteMeal("tue", "lunch"));
+    expect(rules(h)).not.toContain("express");
   });
 });
