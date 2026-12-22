@@ -95,6 +95,7 @@ describe("conservation : un aliment qui se congèle mal", () => {
         limitedBy: "carotte",
         daysAfterSession: 5,
         toFreeze: true,
+        leftovers: [],
         freeze: "yes",
       },
     ]);

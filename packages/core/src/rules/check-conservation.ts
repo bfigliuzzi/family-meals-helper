@@ -2,6 +2,8 @@ import { CATEGORY_LABELS, FORM_LABELS } from "../domain/ingredient.ts";
 import type { Category } from "../domain/ingredient.ts";
 import type { Finding } from "../domain/finding.ts";
 import {
+  DEFAULT_PORTIONS,
+  dayAfter,
   daysAfterSession,
   followingMeals,
   isMinuteDish,
@@ -18,6 +20,7 @@ import {
   FRESH_FISH_CATEGORIES,
   FRIDGE_DAYS_BY_CATEGORY,
   KEEPING_BY_NAME,
+  MAX_FRIDGE_DAYS,
   NOT_FREEZABLE_WORDS,
   PASTA_DISH_FREEZE,
   PASTA_DISH_WORDS,
@@ -42,7 +45,13 @@ export interface DishKeeping {
   toFreeze: boolean;
   // Congélation de la partie préparée d'avance ; null : le plat n'a aucun ingrédient préparé d'avance.
   freeze: Freeze | null;
+  // Une entrée par repas boosté du plat : ce que devient son surplus.
+  leftovers: Leftovers[];
 }
+
+// `freeze` : surplus mis à part et congelé dès la fin de la session. `fridge` : au frigo, à finir au plus tard
+// `lastDay`. Un surplus au frigo n'est jamais congelé ensuite.
+export type Leftovers = { meal: Meal } & ({ how: "freeze" } | { how: "fridge"; lastDay: Day });
 
 const FREEZE_RANK: Record<Freeze, number> = { yes: 0, poor: 1, no: 2 };
 
@@ -112,7 +121,11 @@ function keepingOf(
   return { fridgeDays, freeze };
 }
 
-function traitsOf(dish: Dish, ctx: CheckContext): DishTraits {
+function traitsOf(
+  dish: Dish,
+  ingredients: readonly MenuIngredient[],
+  ctx: CheckContext,
+): DishTraits {
   const traits: DishTraits = {
     fridgeDays: null,
     limitedBy: null,
@@ -120,8 +133,7 @@ function traitsOf(dish: Dish, ctx: CheckContext): DishTraits {
     freezeBlocker: null,
     prepared: false,
   };
-  for (const ingredient of dish.ingredients) {
-    if (ingredient.sameDay) continue;
+  for (const ingredient of ingredients) {
     traits.prepared = true;
     const { fridgeDays, freeze } = keepingOf(ingredient, dish, ctx);
     if (fridgeDays !== null && (traits.fridgeDays === null || fridgeDays < traits.fridgeDays)) {
@@ -134,6 +146,30 @@ function traitsOf(dish: Dish, ctx: CheckContext): DishTraits {
     }
   }
   return traits;
+}
+
+const preparedAhead = (dish: Dish): MenuIngredient[] =>
+  dish.ingredients.filter((ingredient) => !ingredient.sameDay);
+
+// Ce que devient le surplus d'un repas boosté (§6.2). `prepared` : la partie préparée d'avance ; `whole` : le plat
+// entier, tel qu'on le mange.
+function leftoversOf(
+  meal: Meal,
+  dish: Dish,
+  prepared: DishTraits,
+  whole: DishTraits,
+  sessionDay: Day,
+): Leftovers {
+  const keptDays = (traits: DishTraits): number =>
+    Math.min(traits.fridgeDays ?? MAX_FRIDGE_DAYS, MAX_FRIDGE_DAYS);
+  const served = daysAfterSession(sessionDay, meal.day);
+  let lastDay = served + keptDays(whole);
+  // Un plat minute, ou dont rien n'est préparé pendant la session, se compte depuis ce repas.
+  if (!isMinuteDish(dish) && prepared.prepared) {
+    if (prepared.freeze !== "no") return { meal, how: "freeze" };
+    lastDay = Math.min(lastDay, keptDays(prepared));
+  }
+  return { meal, how: "fridge", lastDay: dayAfter(sessionDay, lastDay) };
 }
 
 // Un plat servi plus de `fridgeDays` jours après la session se congèle ; impossible si `freeze` vaut « no ».
@@ -199,6 +235,11 @@ function conservationFindings(
       daysAfterSession: served,
       toFreeze: verdict.toFreeze,
       freeze: trait.prepared ? trait.freeze : null,
+      leftovers: dish.meals
+        .filter((meal) => meal.portions > DEFAULT_PORTIONS)
+        .map((meal) =>
+          leftoversOf(meal, dish, trait, traitsOf(dish, dish.ingredients, ctx), ctx.sessionDay),
+        ),
     });
     if (verdict.error) {
       findings.push({
@@ -334,7 +375,7 @@ export function checkConservation(
   menu: Menu,
   ctx: CheckContext,
 ): { findings: Finding[]; keeping: DishKeeping[] } {
-  const traits = menu.dishes.map((dish) => traitsOf(dish, ctx));
+  const traits = menu.dishes.map((dish) => traitsOf(dish, preparedAhead(dish), ctx));
   const { findings, keeping } = conservationFindings(menu, ctx, traits);
   const order = orderFinding(menu, ctx, traits);
   return {

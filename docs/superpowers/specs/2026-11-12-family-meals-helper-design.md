@@ -2,7 +2,7 @@
 
 Source de vérité du produit : ce document décrit ce que fait l'outil aujourd'hui. Validé par l'utilisateur le 12/11/2026, puis tenu à jour. L'histoire des changements, lot par lot, est dans `docs/roadmap.md` et dans git. Les mots du domaine sont définis dans `GLOSSARY.md`.
 
-> **Pas encore dans le code** (décidé par l'utilisateur le 2026-12-22) : un menu fait seulement de repas minute, un plat servi à deux repas, et la conservation des restes d'un repas boosté sur la fiche (§6.2 et §9). Les sections 3.1, 5, 6, 7 et 9 décrivent déjà ces règles. Jusqu'à leur livraison, un menu garde au moins un repas batch cook, et chaque repas a son propre plat : 5 repas batch cook au plus. Retirer cette note à la livraison.
+> **Pas encore dans le code** (décidé par l'utilisateur le 2026-12-22) : un menu fait seulement de repas minute et un plat servi à deux repas. Les sections 3.1, 5, 6, 7 et 9 décrivent déjà ces règles. Jusqu'à leur livraison, un menu garde au moins un repas batch cook, et chaque repas a son propre plat : 5 repas batch cook au plus. Retirer cette note à la livraison.
 
 ## 1. Intention
 
@@ -190,7 +190,7 @@ Le risotto, le riz et le reste de §6.1 passent seulement par le prompt.
 - Les ingrédients préparés le jour même (`sameDay`) ne comptent pas pour la conservation. L'IA les marque elle-même ; le code la croit.
 - Si un plat est prévu après la fin de sa conservation au frigo, il est **à congeler** dès la fin de la session, avec sa consigne de décongélation. C'est le code qui le calcule, jamais l'IA qui le déclare.
 - S'il ne se congèle pas du tout, c'est un constat `error`. S'il se congèle mal (pomme de terre, légumes secs, fromage…), c'est un `warning`.
-- **Restes d'un repas boosté** : la fiche dit comment les garder, d'après un calcul du code. En batch cook, le surplus est mis à part et congelé dès la fin de la session ; si le plat ne se congèle pas, la fiche donne le dernier jour pour le finir. Pour un repas minute, les restes vont au frigo pour la durée du plat, 2 jours au plus, comptée depuis ce repas.
+- **Restes d'un repas boosté** : la fiche dit comment les garder, d'après un calcul du code. En batch cook, le surplus est mis à part et congelé dès la fin de la session ; si le plat ne se congèle pas, la fiche donne le dernier jour pour le finir. Pour un repas minute, les restes vont au frigo pour la durée du plat, 2 jours au plus, comptée depuis ce repas. La durée se calcule alors sur tous les ingrédients, ceux du jour même compris. Un ajout du jour même plus fragile que la préparation raccourcit aussi le dernier jour d'un plat batch cook. Un repas batch cook dont tout se prépare le jour même suit la règle du repas minute. Un surplus gardé au frigo n'est jamais congelé ensuite.
 - **L'ordre des repas** suit la fragilité (poisson et viande en début de semaine, plats 100 % légumes en fin de semaine), mais ce n'est pas une règle bloquante. Le code propose, en `warning` (règle `day-order`), un ordre du plus fragile au moins fragile quand il fait congeler moins de plats. Il ne déplace que des plats batch cook, entre repas batch cook. Il ne propose jamais un ordre qui ajoute une `error`, mais il ne trouve pas toujours le meilleur.
 - La fiche porte une note de sécurité : 2 h maximum à température ambiante, refroidir avant de mettre au frigo, ne pas recongeler.
 
@@ -370,7 +370,7 @@ La CLI (`compose`, `batch`) n'emploie que l'INSEE ; elle ne lit ni mon prix ni O
 - note de sécurité (§6.2) ;
 - « Dans la semaine » : ce qu'il reste à faire à chaque repas batch cook ;
 - « Repas minute » : la recette complète de chaque repas minute, rangée par jour ;
-- la conservation des restes des repas boostés (§6.2).
+- « Restes » : la conservation des restes des repas boostés (§6.2), une ligne par repas. L'étape de rangement rappelle le surplus à congeler. Une fiche déjà très chargée peut alors prendre une page de plus.
 
 Il n'y a ni liste par rayon ni boîtes de conservation. Le coût est calculé au clic sur « Valider ce menu », avec les prix du moment, et la fiche le garde : elle ne change plus ensuite, alors que l'écran Courses recalcule.
 
