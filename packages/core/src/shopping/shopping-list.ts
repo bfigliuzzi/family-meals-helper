@@ -152,7 +152,7 @@ function flagsOf(line: ShoppingLine): string[] {
   return [...(line.evening ? ["jour même"] : []), ...(line.toConfirm ? ["à confirmer"] : [])];
 }
 
-// Forme, soir même, à confirmer : ce que la ligne doit dire en plus de sa quantité.
+// Forme, jour même, à confirmer : ce que la ligne doit dire en plus de sa quantité.
 function notesOf(line: ShoppingLine): string[] {
   const form = formSuffix(line.form, line.showForm);
   return [...(form === "" ? [] : [form]), ...flagsOf(line)];

@@ -1,9 +1,9 @@
 import { Alert, Badge, Button, Group, Loader, Paper, Stack, Text, Title } from "@mantine/core";
-import { dishLetter, orderedMeals, expressNote, portionsNote, printable, readHistory } from "core";
+import { printable, readHistory, menuMeals } from "core";
 import type { HistoryItem, HistoryStore } from "core";
 import { PdfActions } from "./history/PdfActions.tsx";
 import { useLatestRead } from "../useLatestRead.ts";
-import { WeekGrid, WeekRow } from "../ui/week.tsx";
+import { WeekGrid, DishRow } from "../ui/week.tsx";
 import {
   HISTORY_TEXTS,
   firstDayText,
@@ -53,30 +53,20 @@ function EntryCard({
           </Group>
         </Group>
         <Text size="sm" c="dimmed">
-          {firstDayText(entry.sessionDay, entry.menu)} ·{" "}
-          {mealsText(entry.menu.dishes.flatMap((dish) => dish.meals).length)}
+          {firstDayText(entry.sessionDay, entry.menu)} · {mealsText(menuMeals(entry.menu).length)}
         </Text>
         <Text size="sm" lineClamp={2} title={request}>
           Demande : « {request} »
         </Text>
         <WeekGrid label={`Plats du ${fullDate(entry.date)}`} dense>
-          {entry.menu.dishes.map((dish, index) => {
-            const [first, ...also] = orderedMeals(dish, entry.sessionDay);
-            return (
-              <WeekRow
-                key={`${String(index)}-${dish.name}`}
-                day={first.day}
-                time={first.time}
-                also={also}
-              >
-                <Text size="sm" fw={700}>
-                  {dishLetter(index)}. {printable(dish.name)}
-                  {expressNote(dish)}
-                  {portionsNote(dish)}
-                </Text>
-              </WeekRow>
-            );
-          })}
+          {entry.menu.dishes.map((dish, index) => (
+            <DishRow
+              key={`${String(index)}-${dish.name}`}
+              dish={dish}
+              index={index}
+              firstDay={entry.sessionDay}
+            />
+          ))}
         </WeekGrid>
         <PdfActions
           dateText={longDate(entry.date)}

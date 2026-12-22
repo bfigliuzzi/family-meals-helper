@@ -43,9 +43,8 @@ export interface DishKeeping {
   limitedBy: string | null;
   // Du repas le plus tardif du plat.
   daysAfterSession: number;
-  // Au moins une part du plat est à congeler.
-  toFreeze: boolean;
-  // Les repas dont la part est à congeler, dans l'ordre : un plat à deux repas est jugé pour chacun.
+  // Les repas dont la part est à congeler, dans l'ordre : un plat à deux repas est jugé pour chacun. Vide : rien à
+  // congeler.
   frozen: Meal[];
   // Congélation de la partie préparée d'avance ; null : le plat n'a aucun ingrédient préparé d'avance.
   freeze: Freeze | null;
@@ -61,9 +60,12 @@ export function frozenShare(dish: Dish, keeping: DishKeeping | undefined): strin
   return frozen.map((meal) => `la part du ${mealLabel(meal)}`).join(" et ");
 }
 
-// `freeze` : surplus mis à part et congelé dès la fin de la session. `fridge` : au frigo, à finir au plus tard
-// `lastDay`. Un surplus au frigo n'est jamais congelé ensuite.
-export type Leftovers = { meal: Meal } & ({ how: "freeze" } | { how: "fridge"; lastDay: Day });
+// `freeze` : surplus mis à part et congelé dès la fin de la session ; avec des ajouts du jour même, ce qui reste après
+// le repas (ajouts compris) va au frigo, à finir au plus tard `restLastDay`. `fridge` : au frigo, à finir au plus tard
+// `lastDay`. Un reste au frigo n'est jamais congelé ensuite.
+export type Leftovers = { meal: Meal } & (
+  { how: "freeze"; restLastDay?: Day } | { how: "fridge"; lastDay: Day }
+);
 
 const FREEZE_RANK: Record<Freeze, number> = { yes: 0, poor: 1, no: 2 };
 
@@ -178,7 +180,14 @@ function leftoversOf(
   let lastDay = served + keptDays(whole);
   // Un plat minute, ou dont rien n'est préparé pendant la session, se compte depuis ce repas.
   if (!isMinuteDish(dish) && prepared.prepared) {
-    if (prepared.freeze !== "no") return { meal, how: "freeze" };
+    if (prepared.freeze !== "no") {
+      if (!dish.ingredients.some((ingredient) => ingredient.sameDay))
+        return { meal, how: "freeze" };
+      // La part de ce repas a attendu au frigo depuis la session, sauf si elle a été congelée.
+      const waited = prepared.fridgeDays !== null && !judge(prepared, served).toFreeze;
+      if (waited) lastDay = Math.min(lastDay, keptDays(prepared));
+      return { meal, how: "freeze", restLastDay: dayAfter(sessionDay, lastDay) };
+    }
     lastDay = Math.min(lastDay, keptDays(prepared));
   }
   return { meal, how: "fridge", lastDay: dayAfter(sessionDay, lastDay) };
@@ -264,7 +273,6 @@ function conservationFindings(
       fridgeDays: trait.fridgeDays,
       limitedBy: trait.limitedBy,
       daysAfterSession: served,
-      toFreeze: frozen.length > 0,
       frozen,
       freeze: trait.prepared ? trait.freeze : null,
       leftovers: dish.meals

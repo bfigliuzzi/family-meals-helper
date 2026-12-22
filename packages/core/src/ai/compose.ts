@@ -1,7 +1,14 @@
 import type { Finding, RuleId } from "../domain/finding.ts";
 import type { IngredientRef } from "../domain/ingredient.ts";
 import type { Equipment } from "../equipment/household.ts";
-import { MAX_MEALS, canBatchCook, dinnersAfter, isInPeriod, mealKey } from "../domain/menu.ts";
+import {
+  MAX_MEALS,
+  canBatchCook,
+  dinnersAfter,
+  isInPeriod,
+  mealKey,
+  menuMeals,
+} from "../domain/menu.ts";
 import type { Day, Meal, Menu } from "../domain/menu.ts";
 import { buildIngredientIndex } from "../ingredients/index-lookup.ts";
 import { checkMenu } from "../rules/check-menu.ts";
@@ -439,7 +446,7 @@ export async function composeMenu(input: ComposeInput, deps: ComposeDeps): Promi
 // lisible ne garde toutes les épingles (par exemple un premier essai illisible, puis des essais qui en perdent une).
 // `pinnedRemoved` peut aussi être rempli avec "refusal", "truncated" ou "technical-error" (voir `ComposeResult`).
 export async function reviseMenu(input: ReviseInput, deps: ComposeDeps): Promise<ComposeResult> {
-  const meals = input.meals ?? input.current.dishes.flatMap((dish) => dish.meals);
+  const meals = input.meals ?? menuMeals(input.current);
   checkMeals(meals, input.sessionDay);
   checkBudgetInput(input.budget);
   const inSeason = inSeasonNames(input.month, deps.refs, deps.seasonTable);

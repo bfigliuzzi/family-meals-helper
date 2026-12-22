@@ -17,6 +17,7 @@ import {
   mealKey,
   mealLabel,
   sortMeals,
+  menuMeals,
 } from "../domain/menu.ts";
 import type { Day, Meal, Menu } from "../domain/menu.ts";
 import type { Equipment } from "../equipment/household.ts";
@@ -93,15 +94,13 @@ function replyMenuJson(menu: Menu): string {
 // Un repas du menu courant dont la grille a changé le mode.
 function modeChanged(menu: Menu, meals: readonly Meal[]): boolean {
   const modes = new Map(meals.map((meal) => [mealKey(meal), meal.mode]));
-  return menu.dishes
-    .flatMap((dish) => dish.meals)
-    .some((meal) => (modes.get(mealKey(meal)) ?? meal.mode) !== meal.mode);
+  return menuMeals(menu).some((meal) => (modes.get(mealKey(meal)) ?? meal.mode) !== meal.mode);
 }
 
 // Le menu couvre les repas de la grille, ni plus ni moins.
-function sameMeals(menu: Menu, meals: readonly Meal[]): boolean {
+function coversMeals(menu: Menu, meals: readonly Meal[]): boolean {
   const keys = (list: readonly Meal[]): string => list.map(mealKey).sort().join(" ");
-  return keys(menu.dishes.flatMap((dish) => dish.meals)) === keys(meals);
+  return keys(menuMeals(menu)) === keys(meals);
 }
 
 export function findingLine(finding: Finding, menu: Menu | null): string {
@@ -166,18 +165,18 @@ export function buildUserPrompt(input: {
         ];
   const meals = sortMeals(input.meals, input.sessionDay);
   const batch = meals.filter((meal) => meal.mode === "batch");
-  const resold = batch.length - MAX_BATCH_MEALS;
+  const minSharedDishes = batch.length - MAX_BATCH_MEALS;
   lines.push(
-    `Repas à couvrir (${meals.length}), ${resold > 0 ? "certains servis par le même plat" : "un plat chacun"} : ${meals.map((meal) => `${mealLabel(meal)} (${meal.day}, ${meal.time}${meal.mode === "minute" ? `, repas minute${isExpressMeal(meal) ? " express" : ""}` : ""}) : ${meal.portions} portions`).join(" ; ")}.`,
+    `Repas à couvrir (${meals.length}), ${minSharedDishes > 0 ? "certains servis par le même plat" : "un plat chacun"} : ${meals.map((meal) => `${mealLabel(meal)} (${meal.day}, ${meal.time}${meal.mode === "minute" ? `, repas minute${isExpressMeal(meal) ? " express" : ""}` : ""}) : ${meal.portions} portions`).join(" ; ")}.`,
     "Cette liste l'emporte sur les consignes, la demande et les messages : un autre nombre de repas ou d'autres jours écrits ne comptent pas.",
   );
-  if (resold > 0) {
+  if (minSharedDishes > 0) {
     lines.push(
-      `${batch.length} repas en batch cook pour ${MAX_BATCH_MEALS} plats au plus : sers au moins ${resold} ${resold > 1 ? "plats" : "plat"} à deux repas.`,
+      `${batch.length} repas en batch cook pour ${MAX_BATCH_MEALS} plats au plus : sers au moins ${minSharedDishes} ${minSharedDishes > 1 ? "plats" : "plat"} à deux repas.`,
     );
   }
   if (meals.some(isExpressMeal)) lines.push(EXPRESS_PROMPT_LINE);
-  if (revision !== undefined && !sameMeals(revision.current, meals)) {
+  if (revision !== undefined && !coversMeals(revision.current, meals)) {
     lines.push(
       "Le menu courant ne couvre pas ces repas-là : ajoute, retire ou déplace des plats pour suivre la liste, en gardant les épinglés.",
     );

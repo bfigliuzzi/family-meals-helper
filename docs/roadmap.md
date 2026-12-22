@@ -20,6 +20,7 @@ Comment le lire :
 | 5 bis | Signature stable de l'app                     | 5                          | `livré` (2026-11-16, `8bcf097`)                                                                                                                                                |
 | 6     | App desktop : session, ingrédients, historique | 5 bis                     | `livré` (2026-11-17, `2319dc9`) ; démonstration payée le 2026-11-20, correctifs `e1c7e9e` et `6ac1331`                                                                         |
 | 7     | Prix                                          | 4 (affichage dans l'app : 6) | `livré` (2026-11-21, `823029b`, `03d37d2`, `f3e68db`, `0e2ee43` et `4a210d4`) ; démonstration faite le 2026-11-23, avec les deux preuves du vrai `.app` (« Démonstration (faite le 2026-11-23) », lot 7) |
+| 8     | Grille des repas | 7 | écrit sur `feat/grille-repas` (tickets #5 à #12, 2026-12-22 et 2026-12-23), corrections de revue comprises ; pas encore fusionné dans `main`, pas démontré avec l'IA réelle |
 
 ## Dettes ouvertes
 
@@ -64,6 +65,12 @@ Relevé du 2026-11-23, revérifié dans le code le 2026-11-29 : toutes existent 
 - Le nom accessible des cases de l'écran Ingrédients est long.
 - Le texte « Prix personnel indisponible… » n'a pas de largeur maximale.
 - `open-prices-real.test.ts` n'est pas lancé par la CI ; commande dans `docs/cli-core.md`.
+
+**Grille des repas** (lot 8, relevé du 2026-12-23)
+
+- Les nouveaux prompts (grille, portions, repas minute et express, plat à deux repas) n'ont jamais été essayés avec l'IA réelle.
+- La réponse à un menu de 10 repas est peut-être coupée par `DEFAULT_MAX_TOKENS` (non mesuré).
+- La version d'essai ne valide que sa grille d'exemple.
 
 **Assumé, jugé en relecture** (lot 0) : contournements délibérés de la garde ESLint (`as`, `Reflect.get`) et lectures implicites résiduelles (`Math.random()`, fuseau par défaut d'`Intl`).
 
@@ -620,6 +627,29 @@ _Choix du décideur, l'utilisateur étant absent_ :
 6. **Appels et jetons non relevés** (console non ouverte) : d'après les durées et l'absence de constat, probablement 2 appels.
 
 - **Forcer un nouvel essai de téléchargement** : `docs/donnees-app.md`, « Forcer un essai ».
+
+---
+
+## Lot 8 : grille des repas
+
+**Statut** : écrit sur la branche `feat/grille-repas` (tickets #5 à #12, 2026-12-22 et 2026-12-23), pas encore fusionné dans `main`. Pas de démonstration avec l'IA réelle.
+
+**Objectif** : choisir les repas à couvrir au lieu d'un nombre de dîners.
+
+**Contenu** (conception, `GLOSSARY.md`)
+
+- Grille des repas : déjeuners et dîners de six jours à partir d'un premier jour libre, 10 repas au plus.
+- Repas batch cook ou minute, option express, portions boostées (6 à 12) avec la consigne pour les restes.
+- Menu sans batch cook, sans session de cuisine ; plat batch cook servi à deux repas.
+- Entrée d'historique en version 3 : un plat porte ses repas, et non plus un jour.
+
+**Corrections de la revue** (2026-12-23)
+
+- La fiche imprime l'avertissement `express` d'une recette rédigée à la validation, sans appel de plus.
+- Un déjeuner batch cook devenu celui du premier jour reste coché et passe en minute.
+- Un surplus congelé avec des ajouts du jour même : la fiche dit aussi jusqu'à quand garder au frigo ce qui reste après le repas.
+- La fiche de repli dit que la durée n'a pas été recalculée après un changement de portions.
+- Cibles de 44 px pour les listes de la grille et des portions ; une seule ligne de plat pour l'Historique, les Courses et le menu validé ; doublons et noms repris dans `core`.
 
 ---
 

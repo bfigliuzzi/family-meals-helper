@@ -186,7 +186,6 @@ describe("conservation : un plat jugé à chacun de ses repas", () => {
   it("ne congèle que la part servie trop tard", () => {
     const [keeping] = keep(chicken([batchMeal("mon"), batchMeal("thu")])).keeping;
     expect(keeping).toMatchObject({
-      toFreeze: true,
       daysAfterSession: 4,
       frozen: [batchMeal("thu")],
     });

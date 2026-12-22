@@ -1,4 +1,9 @@
-import { printable, EXPRESS_MAX_ATTENDED_MINUTES, EXPRESS_MAX_MINUTES } from "core";
+import {
+  printable,
+  EXPRESS_MAX_ATTENDED_MINUTES,
+  EXPRESS_MAX_MINUTES,
+  DURATION_NOT_RECALCULATED_FR,
+} from "core";
 import type { SessionFailure } from "core";
 
 export function capitalized(text: string): string {
@@ -139,7 +144,7 @@ export const TEXTS = {
     "Un plat épinglé ne peut pas être retiré par Claude. Quand Claude reconnaît un plat nommé dans votre demande, il l'épingle ; vérifiez les cases. Décochez « Épinglé » pour pouvoir retirer un plat.",
   avoidHelp: "Cliquez sur un ingrédient pour l'ajouter aux aliments à éviter.",
   sameDay: "Le jour même :",
-  durationNotRecalculated: "Portions changées : la durée affichée n'a pas été recalculée.",
+  durationNotRecalculated: DURATION_NOT_RECALCULATED_FR,
   dishMore: "Ingrédients et appareils",
   findings: "Constats",
   noFinding: "Aucun constat détecté.",

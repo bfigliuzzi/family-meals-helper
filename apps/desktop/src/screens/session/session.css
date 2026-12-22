@@ -329,7 +329,6 @@
 
 @media (min-width: 560px) {
   .fmh-settings {
-    grid-template-columns: auto 1fr 1fr;
     align-items: start;
   }
 
@@ -496,4 +495,10 @@
 
 .fmh-portions {
   width: max-content;
+}
+
+/* Les listes de la grille des repas et des portions : des cibles de 44 px. */
+.fmh-meal-cell .mantine-NativeSelect-input,
+.fmh-portions .mantine-NativeSelect-input {
+  min-height: 44px;
 }

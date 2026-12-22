@@ -14,13 +14,12 @@ import {
   REFERENTIAL,
   buildIngredientIndex,
   checklistCost,
-  dishLetter,
-  orderedMeals,
   isValidManualKey,
   printable,
   readChecked,
   readHistory,
   shoppingChecklist,
+  menuMeals,
 } from "core";
 import type {
   CheckKeeper,
@@ -34,7 +33,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { useCheckSnapshot } from "../useCheckSnapshot.ts";
 import { useLatestRead } from "../useLatestRead.ts";
-import { WeekGrid, WeekRow } from "../ui/week.tsx";
+import { WeekGrid, DishRow } from "../ui/week.tsx";
 import "./ingredients/ingredients.css";
 import { usePriceSnapshot } from "../usePriceSnapshot.ts";
 import { firstDayText, mealsText, fullDate } from "./history/texts.ts";
@@ -167,28 +166,20 @@ function ChecklistView({
             {fullDate(entry.date)}
           </Title>
           <Text size="sm" c="dimmed">
-            {firstDayText(entry.sessionDay, entry.menu)} ·{" "}
-            {mealsText(entry.menu.dishes.flatMap((dish) => dish.meals).length)}
+            {firstDayText(entry.sessionDay, entry.menu)} · {mealsText(menuMeals(entry.menu).length)}
           </Text>
           <Text size="sm" lineClamp={2} title={request}>
             Demande : « {request} »
           </Text>
           <WeekGrid label={TEXTS.menuOfList} dense>
-            {entry.menu.dishes.map((dish, at) => {
-              const [first, ...also] = orderedMeals(dish, entry.sessionDay);
-              return (
-                <WeekRow
-                  key={`${String(at)}-${dish.name}`}
-                  day={first.day}
-                  time={first.time}
-                  also={also}
-                >
-                  <Text size="sm" fw={700}>
-                    {dishLetter(at)}. {printable(dish.name)}
-                  </Text>
-                </WeekRow>
-              );
-            })}
+            {entry.menu.dishes.map((dish, at) => (
+              <DishRow
+                key={`${String(at)}-${dish.name}`}
+                dish={dish}
+                index={at}
+                firstDay={entry.sessionDay}
+              />
+            ))}
           </WeekGrid>
         </Stack>
       </Paper>

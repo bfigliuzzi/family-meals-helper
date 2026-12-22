@@ -93,6 +93,24 @@ describe("buildSheetDocument : restes des repas boostés", () => {
     );
   });
 
+  it("dit quoi faire de ce qui reste après le repas quand le surplus est congelé et qu'il y a des ajouts", () => {
+    const base = menu();
+    const chicken = base.dishes[1]!;
+    chicken.ingredients.push({
+      name: "riz complet",
+      qty: 300,
+      unit: "g",
+      form: "dry",
+      category: null,
+      sameDay: true,
+    });
+    const resized = withPortions(base, [{ ...chicken.meals[0], portions: 8 }]);
+    const printed = textOf(resized);
+    expect(printed).toContain(
+      "(b) Poulet aux carottes. Surplus : le mettre à part et le congeler dès la fin de la session, une fois refroidi. Ce qui reste après le repas, ajouts compris : au frigo, à finir au plus tard vendredi.",
+    );
+  });
+
   it("rappelle au rangement de la session le surplus à congeler", () => {
     expect(text).toContain("Surplus à mettre à part et à congeler : b. Poulet aux carottes.");
   });

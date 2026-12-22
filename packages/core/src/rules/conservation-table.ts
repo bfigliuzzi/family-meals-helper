@@ -129,7 +129,7 @@ export const NOT_FREEZABLE_WORDS: readonly string[] = [
   "faisselle",
 ];
 
-// Pâtes (CA §1.5) : cuites le soir même, sauf dans un gratin, des lasagnes ou des cannelloni.
+// Pâtes (CA §1.5) : cuites le jour même, sauf dans un gratin, des lasagnes ou des cannelloni.
 // Pâte identifiée : une de ces entrées du référentiel, ou un nom qui contient un mot de `PASTA_WORDS`.
 export const PASTA_REF_NAMES: readonly string[] = ["pâtes", "pâtes complètes"];
 export const PASTA_WORDS: readonly string[] = [

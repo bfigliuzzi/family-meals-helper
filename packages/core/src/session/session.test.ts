@@ -847,11 +847,12 @@ describe("champs", () => {
     const h = await harness([valid()]);
     h.session.toggleMeal("fri", "dinner");
     h.session.toggleMeal("tue", "lunch");
-    // Premier jour mardi : lundi est hors période, et le déjeuner du premier jour n'est pas possible.
+    // Premier jour mardi : lundi est hors période ; le déjeuner du mardi reste, en minute.
     h.session.setSessionDay("tue");
-    expect(grid(h)).toEqual(["tue dinner", "wed dinner", "thu dinner"]);
+    expect(grid(h)).toEqual(["tue lunch", "tue dinner", "wed dinner", "thu dinner"]);
+    expect(snapshotOf(h).meals[0]).toEqual(minuteMeal("tue", "lunch"));
     h.session.setSessionDay("sun");
-    expect(grid(h)).toEqual(["tue dinner", "wed dinner", "thu dinner"]);
+    expect(grid(h)).toEqual(["tue lunch", "tue dinner", "wed dinner", "thu dinner"]);
   });
 
   it("sans aucun repas coché, rien ne part", async () => {

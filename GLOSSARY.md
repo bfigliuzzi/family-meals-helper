@@ -24,6 +24,10 @@ _Éviter_ : jour de cuisine
 Un déjeuner ou un dîner d'un jour donné, que l'utilisateur a choisi de faire couvrir par le menu.
 _Éviter_ : créneau, soir
 
+**Grille des repas** :
+Les cases, une par déjeuner et dîner de la période, où l'utilisateur choisit les repas à couvrir et, pour chacun, le mode et les portions.
+_Éviter_ : planning, calendrier
+
 **Premier jour** :
 Le jour, choisi par l'utilisateur, où commence la période que le menu peut couvrir ; elle va jusqu'au dîner du cinquième jour suivant. C'est aussi le jour de session dès qu'un repas est en batch cook.
 _Éviter_ : jour de départ, date de début

@@ -25,6 +25,10 @@ export function isEveningDish(dish: Dish): boolean {
   return dish.ingredients.length > 0 && dish.ingredients.every((ingredient) => ingredient.sameDay);
 }
 
+export function tooManyPhasesMessage(count: number): string {
+  return `Le menu a ${count} phases ; ${MAX_SESSION_PHASES} au plus. Donne seulement les grandes phases de chaque plat.`;
+}
+
 function error(rule: Finding["rule"], dish: number | null, message: string): Finding {
   return { level: "error", rule, dish, ingredient: null, message };
 }
@@ -78,13 +82,7 @@ export function checkSession(
 
   // Avant tout calcul de graphe : un menu énorme ne doit ni faire déborder la pile ni ralentir le contrôle.
   if (sessionPhases.length > MAX_SESSION_PHASES) {
-    findings.push(
-      error(
-        "phases",
-        null,
-        `Le menu a ${sessionPhases.length} phases ; ${MAX_SESSION_PHASES} au plus. Donne seulement les grandes phases de chaque plat.`,
-      ),
-    );
+    findings.push(error("phases", null, tooManyPhasesMessage(sessionPhases.length)));
     return { findings, plan: null };
   }
   const groups = [sessionPhases, ...recipes];

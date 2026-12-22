@@ -1,5 +1,15 @@
-import { DAY_LABELS, MEAL_TIME_LABELS, dishLetter } from "core";
-import type { Day, MealTime } from "core";
+import { Text } from "@mantine/core";
+import {
+  DAY_LABELS,
+  MEAL_TIME_LABELS,
+  MEAL_TIME_SHORT_LABELS,
+  dishLetter,
+  expressNote,
+  orderedMeals,
+  portionsNote,
+  printable,
+} from "core";
+import type { Day, Dish, MealTime } from "core";
 import type { ReactNode } from "react";
 import { DAY_COLORS } from "../theme.ts";
 import "./week.css";
@@ -15,7 +25,7 @@ export function DayBand({ day, time }: { day: Day; time?: MealTime }) {
       {time !== undefined && (
         <>
           <span className="fmh-band-time" aria-hidden="true">
-            {time === "lunch" ? "déj." : "dîner"}
+            {MEAL_TIME_SHORT_LABELS[time]}
           </span>
           <span className="fmh-visually-hidden">, {MEAL_TIME_LABELS[time]}</span>
         </>
@@ -130,5 +140,20 @@ export function WeekGrid({
     <ul className="fmh-grid" aria-label={label} data-dense={dense || undefined}>
       {children}
     </ul>
+  );
+}
+
+// La ligne d'un plat d'un menu validé (Historique, Courses, validation) : les bandes de ses repas, sa lettre, son nom,
+// puis « express » et les portions d'un repas boosté.
+export function DishRow({ dish, index, firstDay }: { dish: Dish; index: number; firstDay: Day }) {
+  const [first, ...also] = orderedMeals(dish, firstDay);
+  return (
+    <WeekRow day={first.day} time={first.time} also={also}>
+      <Text size="sm" fw={700}>
+        {dishLetter(index)}. {printable(dish.name)}
+        {expressNote(dish)}
+        {portionsNote(dish)}
+      </Text>
+    </WeekRow>
   );
 }

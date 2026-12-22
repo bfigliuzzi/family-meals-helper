@@ -18,7 +18,7 @@ import "./session/session.css";
 const DAY_OPTIONS = DAYS.map((day) => ({ value: day, label: capitalized(DAY_LABELS[day]) }));
 
 // Deux grilles sont les mêmes quand elles ont les mêmes repas, chacun dans le même mode.
-function sameMeals(a: SessionSnapshot["meals"], b: SessionSnapshot["meals"]): boolean {
+function sameGrid(a: SessionSnapshot["meals"], b: SessionSnapshot["meals"]): boolean {
   const keys = (meals: SessionSnapshot["meals"]): string =>
     meals
       .map((meal) => `${mealKey(meal)} ${meal.mode}`)
@@ -305,7 +305,7 @@ export function NewSessionScreen({
               {TEXTS.dayChanged}
             </Text>
           )}
-          {current !== null && !sameMeals(current.meals, snapshot.meals) && (
+          {current !== null && !sameGrid(current.meals, snapshot.meals) && (
             <Text size="sm" fw={700}>
               {TEXTS.gridChanged}
             </Text>

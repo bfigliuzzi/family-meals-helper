@@ -49,6 +49,8 @@ const CurrentEntrySchema = z.object(
   {
     version: z.literal(3),
     ...entryFields,
+    // Le premier jour de la grille ; ce n'est un jour de session que si un repas est en batch cook. Le nom date d'avant
+    // la grille et reste : il est écrit dans les entrées enregistrées.
     sessionDay: z.enum(DAYS, { error: SESSION_DAY_ERROR }),
     menu: MenuSchema,
     instructions: instructionsField.optional(),

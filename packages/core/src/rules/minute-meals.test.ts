@@ -63,7 +63,7 @@ describe("contrôle d'un menu avec un repas minute", () => {
     const menu = mixedMenu();
     const check = checkMenu(menu, context(menu));
     expect(check.findings).toEqual([]);
-    expect(check.keeping[5]).toMatchObject({ fridgeDays: null, toFreeze: false, freeze: null });
+    expect(check.keeping[5]).toMatchObject({ fridgeDays: null, frozen: [], freeze: null });
   });
 
   it("ne compte que les plats batch cook dans la session", () => {
@@ -125,9 +125,13 @@ describe("contrôle d'un menu avec un repas minute", () => {
 });
 
 describe("repas gardés quand le premier jour change", () => {
-  it("garde un déjeuner minute devenu celui du premier jour, pas un déjeuner batch cook", () => {
-    const meals = [minuteMeal("mon", "lunch"), batchMeal("tue", "lunch"), batchMeal("wed")];
+  it("passe en minute, avec ses portions, un déjeuner batch cook devenu celui du premier jour", () => {
+    const lunch = { ...batchMeal("tue", "lunch"), portions: 8 };
+    const meals = [minuteMeal("mon", "lunch"), lunch, batchMeal("wed")];
     expect(keepMealsInPeriod(meals, "mon")).toEqual(meals);
-    expect(keepMealsInPeriod(meals, "tue")).toEqual([batchMeal("wed")]);
+    expect(keepMealsInPeriod(meals, "tue")).toEqual([
+      { ...minuteMeal("tue", "lunch"), portions: 8 },
+      batchMeal("wed"),
+    ]);
   });
 });

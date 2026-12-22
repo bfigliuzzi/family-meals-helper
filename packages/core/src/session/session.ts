@@ -28,6 +28,7 @@ import {
   isExpressMeal,
   keepMealsInPeriod,
   mealKey,
+  menuMeals,
   minuteMeal,
   sortMeals,
   withExpress,
@@ -324,6 +325,8 @@ function differingInstructions(conversation: string | null, settings: Settings):
 // l'atteint pas.
 interface Frozen {
   readonly menu: Menu;
+  // Vrai quand des portions ont changé depuis la composition (`CurrentMenu.rescaled`), au clic.
+  readonly rescaled: boolean;
   readonly check: MenuCheck;
   readonly settings: Settings;
   readonly sessionDay: Day;
@@ -594,6 +597,7 @@ export function createSession(deps: SessionDeps): Session {
           sessionDay: fixed.sessionDay,
           menu: fixed.menu,
           keeping: fixed.check.keeping,
+          rescaled: fixed.rescaled,
           steps: keep.steps,
           index: (index ??= buildIngredientIndex(REFERENTIAL)),
           equipment: fixed.equipment,
@@ -710,6 +714,7 @@ export function createSession(deps: SessionDeps): Session {
       plan = check.session;
       fixed = {
         menu,
+        rescaled: current.current?.rescaled === true,
         check,
         settings: snapshot.settings,
         sessionDay: current.sessionDay,
@@ -860,19 +865,16 @@ export function createSession(deps: SessionDeps): Session {
     const resized = (other: Meal): Meal =>
       mealKey(other) === mealKey(meal) ? { ...other, portions: meal.portions } : other;
     const meals = shown.meals.map(resized);
-    const menu = withPortions(
-      composed.menu,
-      shown.menu.dishes.flatMap((dish) => dish.meals).map(resized),
-    );
-    const given = composed.menu.dishes.flatMap((dish) => dish.meals);
+    const menu = withPortions(composed.menu, menuMeals(shown.menu).map(resized));
+    const given = menuMeals(composed.menu);
     return {
       ...shown,
       menu,
       meals,
       check: checkMenu(menu, { ...composed.ctx, meals }),
-      rescaled: menu.dishes
-        .flatMap((dish) => dish.meals)
-        .some((other, position) => other.portions !== given[position]!.portions),
+      rescaled: menuMeals(menu).some(
+        (other, position) => other.portions !== given[position]!.portions,
+      ),
     };
   }
 
@@ -884,9 +886,9 @@ export function createSession(deps: SessionDeps): Session {
       mealKey(meal) === key ? { ...meal, portions } : meal,
     );
     const shown = current.current;
-    const served = shown?.menu.dishes
-      .flatMap((dish) => dish.meals)
-      .find((meal) => mealKey(meal) === key);
+    const served = (shown === null ? [] : menuMeals(shown.menu)).find(
+      (meal) => mealKey(meal) === key,
+    );
     if (shown === null || served === undefined || served.portions === portions) {
       publish({ meals });
       return;
@@ -1003,9 +1005,9 @@ export function createSession(deps: SessionDeps): Session {
       } else if (meals.length < MAX_MEALS && isInPeriod(sessionDay, { day, time })) {
         // Un repas que le menu affiché sert déjà retrouve son mode et ses portions : la grille et le menu disent la
         // même chose.
-        const served = current.current?.menu.dishes
-          .flatMap((dish) => dish.meals)
-          .find((meal) => mealKey(meal) === key);
+        const served = (current.current === null ? [] : menuMeals(current.current.menu)).find(
+          (meal) => mealKey(meal) === key,
+        );
         const batch = served?.mode !== "minute" && canBatchCook(sessionDay, { day, time });
         const added = withExpress(
           {

@@ -77,7 +77,7 @@ describe("conservation : un aliment qui se congèle mal", () => {
     expect(rules(menu, "conservation", "warning")).toEqual([
       "sera congelé, mais « pomme de terre » se congèle mal : avance-le dans la semaine.",
     ]);
-    expect(checkConservation(menu, ctx).keeping[0]?.toFreeze).toBe(true);
+    expect(checkConservation(menu, ctx).keeping[0]?.frozen).not.toEqual([]);
   });
   it("ne dit rien pour une pomme de terre du soir même ou un plat le mardi", () => {
     expect(
@@ -94,7 +94,6 @@ describe("conservation : un aliment qui se congèle mal", () => {
         fridgeDays: 2,
         limitedBy: "carotte",
         daysAfterSession: 5,
-        toFreeze: true,
         frozen: [batchMeal("fri")],
         leftovers: [],
         freeze: "yes",
@@ -127,7 +126,7 @@ describe("conservation : lasagnes, tomate et salade", () => {
       item("tomate concassée", { form: "canned" }),
     );
     const { findings, keeping } = checkConservation(menu, ctx);
-    expect(keeping[0]?.toFreeze).toBe(true);
+    expect(keeping[0]?.frozen).not.toEqual([]);
     expect(findings.filter((finding) => finding.level === "error")).toEqual([]);
     expect(rules(menu, "conservation", "warning")).toEqual([
       "sera congelé, mais « pâtes » se congèle mal : avance-le dans la semaine.",
@@ -144,7 +143,7 @@ describe("conservation : lasagnes, tomate et salade", () => {
     expect(rules(menu, "conservation", "warning")).toEqual([
       "sera congelé, mais « feuilles de lasagne » se congèle mal : avance-le dans la semaine.",
     ]);
-    expect(checkConservation(menu, ctx).keeping[0]?.toFreeze).toBe(true);
+    expect(checkConservation(menu, ctx).keeping[0]?.frozen).not.toEqual([]);
   });
   it("congèle un gratin de macaronis (macaroni inconnu) avec un avertissement, sans erreur", () => {
     const menu = dishNamed(
@@ -204,7 +203,7 @@ describe("conservation : lasagnes, tomate et salade", () => {
     ]);
     expect(checkConservation(menu, ctx).keeping[0]).toMatchObject({
       fridgeDays: 2,
-      toFreeze: true,
+      frozen: [expect.anything()],
     });
   });
   it("refuse la laitue le mercredi (2 j, ne se congèle pas), pas le mardi", () => {
@@ -227,7 +226,7 @@ describe("conservation : durée d'un plat", () => {
     expect(checkConservation(menu, ctx).keeping[0]).toMatchObject({
       fridgeDays: 1,
       limitedBy: "champignon de Paris",
-      toFreeze: false,
+      frozen: [],
     });
   });
   it("ne limite pas un plat sans ingrédient préparé d'avance", () => {
@@ -235,7 +234,7 @@ describe("conservation : durée d'un plat", () => {
     expect(checkConservation(menu, ctx).keeping[0]).toMatchObject({
       fridgeDays: null,
       limitedBy: null,
-      toFreeze: false,
+      frozen: [],
     });
   });
   it("applique les exceptions par nom avant la catégorie", () => {
@@ -251,7 +250,9 @@ describe("conservation : durée d'un plat", () => {
   });
   it("donne les plats b, c et e de balancedMenu à congeler, durée 2 j pour le plat a", () => {
     const { keeping } = checkConservation(balancedMenu(), ctx);
-    expect(keeping.filter((entry) => entry.toFreeze).map((entry) => entry.dish)).toEqual([1, 2, 4]);
+    expect(keeping.filter((entry) => entry.frozen.length > 0).map((entry) => entry.dish)).toEqual([
+      1, 2, 4,
+    ]);
     expect(keeping[0]?.fridgeDays).toBe(2);
   });
   it("compte les jours selon le jour de la session", () => {
@@ -261,18 +262,18 @@ describe("conservation : durée d'un plat", () => {
     ).toBe(0);
     expect(checkConservation(menu, { ...ctx, sessionDay: "sat" }).keeping[0]).toMatchObject({
       daysAfterSession: 2,
-      toFreeze: false,
+      frozen: [],
     });
     expect(checkConservation(menu, { ...ctx, sessionDay: "fri" }).keeping[0]).toMatchObject({
       daysAfterSession: 3,
-      toFreeze: true,
+      frozen: [batchMeal("mon")],
     });
     expect(
       checkConservation(oneDish("wed", item("cuisse de poulet")), { ...ctx, sessionDay: "fri" })
         .keeping[0],
     ).toMatchObject({
       daysAfterSession: 5,
-      toFreeze: true,
+      frozen: [batchMeal("wed")],
     });
   });
 });
@@ -303,11 +304,11 @@ describe("poisson", () => {
     const fish = item("cabillaud", { form: "frozen" });
     expect(checkConservation(oneDish("mon", fish), ctx).keeping[0]).toMatchObject({
       fridgeDays: 1,
-      toFreeze: false,
+      frozen: [],
     });
     expect(checkConservation(oneDish("tue", fish), ctx).keeping[0]).toMatchObject({
       fridgeDays: 1,
-      toFreeze: true,
+      frozen: [batchMeal("tue")],
     });
     expect(rules(oneDish("tue", fish), "conservation")).toEqual([]);
   });
@@ -363,7 +364,7 @@ describe("réchauffage", () => {
         },
       ],
     };
-    expect(checkConservation(menu, ctx).keeping[0]?.toFreeze).toBe(true);
+    expect(checkConservation(menu, ctx).keeping[0]?.frozen).not.toEqual([]);
     expect(rules(menu, "conservation")).toEqual([]);
   });
   it("ne dit rien des cannelloni inconnus d'un plat de cannelloni le jeudi", () => {

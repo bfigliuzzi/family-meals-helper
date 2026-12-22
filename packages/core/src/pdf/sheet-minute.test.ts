@@ -115,6 +115,33 @@ describe("fiche avec des repas minute", () => {
   });
 });
 
+describe("repas express dépassé dans la recette rédigée", () => {
+  it("imprime l'avertissement sur la fiche, avec la lettre et le nom du plat", () => {
+    const omelette = omeletteDish();
+    omelette.meals = [{ ...omelette.meals[0], express: true }];
+    const only: Menu = { dishes: [omelette] };
+    const detail: Detail = {
+      steps: omeletteSteps().map((s) => ({
+        ...s,
+        dishes: ["a"],
+        text: s.text.replaceAll("{f.", "{a."),
+      })),
+      evenings: [],
+    };
+    const check = checkDetail(only, detail, HOUSEHOLD_EQUIPMENT, index, []);
+    const text = textOf({
+      sessionDay: "sun",
+      menu: only,
+      keeping: [],
+      steps: { kind: "detail", detail, plan: check.plan!, findings: check.findings },
+      index,
+      equipment: HOUSEHOLD_EQUIPMENT,
+      cost: null,
+    });
+    expect(text).toContain("À vérifier : (a) Omelette aux poireaux : Ce repas express demande");
+  });
+});
+
 describe("fiche sans repas batch cook", () => {
   const only: Menu = { dishes: [omeletteDish()] };
   const sheet = (menu: Menu = only): SheetInput => {

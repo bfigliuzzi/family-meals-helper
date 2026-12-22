@@ -85,7 +85,7 @@ function describeMenu(menu: Menu, keeping: readonly DishKeeping[], sessionDay: D
     if (sameDay.length > 0) {
       lines.push(`   Le jour même : ${sameDay.map(describeIngredient).join(" · ")}`);
     }
-    if (keeping[i]?.toFreeze === true) {
+    if ((keeping[i]?.frozen.length ?? 0) > 0) {
       const share = frozenShare(dish, keeping[i]);
       lines.push(`   À congeler${share === null ? "" : ` (${share})`} : ${THAW_INSTRUCTION_FR}`);
     }

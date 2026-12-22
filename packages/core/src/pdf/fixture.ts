@@ -1,6 +1,7 @@
 import { HOUSEHOLD_EQUIPMENT } from "../equipment/household.ts";
 import { buildIngredientIndex } from "../ingredients/index-lookup.ts";
 import { REFERENTIAL } from "../ingredients/referential.ts";
+import { menuMeals } from "../domain/menu.ts";
 import { menuCost } from "../pricing/cost.ts";
 import { inseeLookup } from "../pricing/insee.ts";
 import { INSEE_TABLE } from "../pricing/insee-table.ts";
@@ -21,7 +22,7 @@ export function fixtureSheetInput(mode: "detail" | "phases"): SheetInput {
     exclusions: [],
     month: 11,
     sessionDay: "sun",
-    meals: menu.dishes.flatMap((dish) => dish.meals),
+    meals: menuMeals(menu),
     index,
     seasonTable: SEASON_TABLE,
     equipment: HOUSEHOLD_EQUIPMENT,

@@ -170,10 +170,10 @@ describe("la période", () => {
     expect(short(sortMeals(meals, "fri"))).toEqual(["sat lunch", "sat dinner", "mon dinner"]);
   });
 
-  it("garde les repas encore dans la période, sans le déjeuner du premier jour", () => {
+  it("garde les repas encore dans la période", () => {
     const meals = [batchMeal("mon"), batchMeal("tue", "lunch"), batchMeal("fri")];
-    // Premier jour mardi : lundi est le septième jour, et le déjeuner de mardi n'est pas possible en batch cook.
-    expect(short(keepMealsInPeriod(meals, "tue"))).toEqual(["fri dinner"]);
+    // Premier jour mardi : lundi est le septième jour ; le déjeuner de mardi reste coché.
+    expect(short(keepMealsInPeriod(meals, "tue"))).toEqual(["tue lunch", "fri dinner"]);
     expect(short(keepMealsInPeriod(meals, "mon"))).toEqual([
       "mon dinner",
       "tue lunch",

@@ -130,6 +130,9 @@ export const DAY_LABELS: Record<Day, string> = {
 
 export const MEAL_TIME_LABELS: Record<MealTime, string> = { lunch: "déjeuner", dinner: "dîner" };
 
+// Dans les places étroites : la colonne « Repas » de la fiche, la bande d'un jour à l'écran.
+export const MEAL_TIME_SHORT_LABELS: Record<MealTime, string> = { lunch: "déj.", dinner: "dîner" };
+
 export function mealLabel(meal: { day: Day; time: MealTime }): string {
   return `${MEAL_TIME_LABELS[meal.time]} de ${DAY_LABELS[meal.day]}`;
 }
@@ -214,13 +217,15 @@ export function followingMeals(meals: readonly MealSlot[], firstDay: Day): [numb
   });
 }
 
-// Les repas qui restent cochés quand le premier jour change. Un repas batch cook devenu le déjeuner du premier jour
-// est retiré : le code ne change pas son mode à la place de l'utilisateur.
+// Les repas qui restent cochés quand le premier jour change : ceux de la période. Un repas batch cook devenu le
+// déjeuner du premier jour passe en minute, avec ses portions.
 export function keepMealsInPeriod(meals: readonly Meal[], firstDay: Day): Meal[] {
   return sortMeals(
-    meals.filter((meal) =>
-      meal.mode === "minute" ? isInPeriod(firstDay, meal) : canBatchCook(firstDay, meal),
-    ),
+    meals
+      .filter((meal) => isInPeriod(firstDay, meal))
+      .map((meal): Meal =>
+        meal.mode === "batch" && !canBatchCook(firstDay, meal) ? { ...meal, mode: "minute" } : meal,
+      ),
     firstDay,
   );
 }
@@ -250,6 +255,23 @@ export function portionsNote(dish: Dish): string {
   return boosted ? ` · ${dishPortions(dish)} portions` : "";
 }
 
+// Les repas que le menu sert, plat après plat.
+export function menuMeals(menu: Menu): Meal[] {
+  return menu.dishes.flatMap((dish) => dish.meals);
+}
+
+// Les quantités multipliées par `factor` ; les pièces sont arrondies au-dessus.
+export function scaleIngredients(
+  ingredients: readonly MenuIngredient[],
+  factor: number,
+): MenuIngredient[] {
+  return ingredients.map((ingredient) => {
+    const qty = ingredient.qty * factor;
+    // La tolérance absorbe l'erreur des flottants (6 × 1,5 ne donne pas 10 pièces).
+    return { ...ingredient, qty: ingredient.unit === "piece" ? Math.ceil(qty - 1e-6) : qty };
+  });
+}
+
 // Une copie de `composed` (le menu tel que l'IA l'a donné) où chaque repas prend les portions de `meals`, et les
 // quantités suivent en proportion ; les pièces sont arrondies au-dessus. Toujours partir du menu de l'IA, jamais d'un
 // résultat déjà recalculé : les arrondis ne s'accumulent pas. Les durées des phases ne changent pas.
@@ -265,14 +287,7 @@ export function withPortions(composed: Menu, meals: readonly Meal[]): Menu {
       const scaled: Dish = { ...dish, meals: [resized(first), ...others.map(resized)] };
       const factor = dishPortions(scaled) / dishPortions(dish);
       if (factor === 1) return scaled;
-      return {
-        ...scaled,
-        ingredients: dish.ingredients.map((ingredient) => {
-          const qty = ingredient.qty * factor;
-          // La tolérance absorbe l'erreur des flottants (6 × 1,5 ne donne pas 10 pièces).
-          return { ...ingredient, qty: ingredient.unit === "piece" ? Math.ceil(qty - 1e-6) : qty };
-        }),
-      };
+      return { ...scaled, ingredients: scaleIngredients(dish.ingredients, factor) };
     }),
   };
 }

@@ -129,7 +129,11 @@ function DishRow({
         ? "Repas minute express"
         : "Repas minute",
     keeping?.fridgeDays == null ? null : `Se garde ${String(keeping.fridgeDays)} j au frigo`,
-    keeping?.toFreeze !== true ? null : share === null ? "À congeler" : `À congeler : ${share}`,
+    keeping === undefined || keeping.frozen.length === 0
+      ? null
+      : share === null
+        ? "À congeler"
+        : `À congeler : ${share}`,
   ]
     .filter((part) => part !== null)
     .join(" · ");
@@ -190,7 +194,7 @@ function DishRow({
             />
           </svg>
         </summary>
-        {keeping?.toFreeze === true && (
+        {keeping !== undefined && keeping.frozen.length > 0 && (
           <Text size="xs" c="dimmed">
             {THAW_INSTRUCTION_FR}
           </Text>

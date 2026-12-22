@@ -13,6 +13,7 @@ import {
   DAY_LABELS,
   DEFAULT_PORTIONS,
   MEAL_TIME_LABELS,
+  MEAL_TIME_SHORT_LABELS,
   dishLetter,
   dishPortions,
   hasSession,
@@ -21,6 +22,7 @@ import {
   isMinuteDish,
   mealKey,
   portionsNote,
+  scaleIngredients,
   sortMeals,
 } from "../domain/menu.ts";
 import type { ApplianceId, Day, Dish, Meal, Menu } from "../domain/menu.ts";
@@ -30,7 +32,7 @@ import type { IngredientIndex } from "../ingredients/index-lookup.ts";
 import { sheetCostText, sheetPricesNotice } from "../pricing/cost-text.ts";
 import type { MenuCost } from "../pricing/cost.ts";
 import { frozenShare } from "../rules/check-conservation.ts";
-import type { DishKeeping } from "../rules/check-conservation.ts";
+import type { DishKeeping, Leftovers } from "../rules/check-conservation.ts";
 import { SAFETY_NOTE_FR } from "../rules/conservation-table.ts";
 import { isVegetarian } from "../rules/dish-profile.ts";
 import { isEveningDish, lastDish } from "../scheduling/check-session.ts";
@@ -39,6 +41,10 @@ import type { ScheduledPhase, SessionPlan } from "../scheduling/plan-session.ts"
 import { buildShoppingList, pantryLineText, shoppingLineText } from "../shopping/shopping-list.ts";
 import { renderStepText } from "./step-text.ts";
 import type { TextRun } from "./step-text.ts";
+
+// Sur le menu affiché et sur la fiche de repli, après un changement de portions.
+export const DURATION_NOT_RECALCULATED_FR =
+  "Portions changées : la durée affichée n'a pas été recalculée.";
 
 // Ce que le déroulé imprime : le détail s'il est admissible, sinon les grandes phases de la composition.
 export type SheetSteps =
@@ -52,6 +58,8 @@ export interface SheetInput {
   steps: SheetSteps;
   index: IngredientIndex;
   equipment: Equipment;
+  // Vrai quand des portions ont changé depuis la composition : sans détail, les durées sont celles d'avant.
+  rescaled?: boolean;
   // Le coût estimé, avec le jour où les prix ont été lus ; `null` : pas de ligne de coût.
   cost: { cost: MenuCost; pricedOn: string } | null;
 }
@@ -214,7 +222,7 @@ function fridgeText(dish: Dish, keeping: DishKeeping | undefined): string {
   if (share !== null) {
     return `mettre à part ${share} et la congeler dès qu'elle est froide ; le reste au frigo ${keeping?.fridgeDays} j`;
   }
-  if (keeping?.toFreeze === true) return "congeler dès qu'il est froid";
+  if (keeping !== undefined && keeping.frozen.length > 0) return "congeler dès qu'il est froid";
   const days = keeping?.fridgeDays ?? null;
   const freeze = keeping?.freeze == null ? "" : FREEZE_AFTER[keeping.freeze];
   return `${days === null ? "frigo" : `frigo ${days} j`}${freeze}`;
@@ -341,7 +349,7 @@ function lead(rows: readonly SheetStep[], position: number): string {
 // Le rangement final se fait quand l'étape qui finit le plus tard dans le planning est finie.
 function finalStep(input: SheetInput, rows: readonly SheetStep[]): TextRun[] {
   const frozen = input.keeping
-    .filter((entry) => entry.toFreeze)
+    .filter((entry) => entry.frozen.length > 0)
     .map((entry) => {
       const dish = input.menu.dishes[entry.dish]!;
       const share = frozenShare(dish, entry);
@@ -501,7 +509,7 @@ function appliancesOf(rows: readonly SheetStep[], letter: string, equipment: Equ
 
 // « lun. dîner », « sam. déj. » : la colonne « Repas » tient sur une ligne, la fiche sur deux pages.
 function shortMealLabel(meal: Meal): string {
-  return `${DAY_LABELS[meal.day].slice(0, 3)}. ${meal.time === "lunch" ? "déj." : "dîner"}`;
+  return `${DAY_LABELS[meal.day].slice(0, 3)}. ${MEAL_TIME_SHORT_LABELS[meal.time]}`;
 }
 
 function menuPart(
@@ -518,21 +526,21 @@ function menuPart(
     const keep = keeping.find((entry) => entry.dish === i);
     const recipe = recipes.get(i);
     // Ni conservation ni congélation : le plat se prépare le jour même (ou juste avant de manger).
-    const evening = isEveningDish(dish) || recipe !== undefined;
+    const cookedThatDay = isEveningDish(dish) || recipe !== undefined;
     const cooking =
       recipe !== undefined
         ? `${isExpressMeal(dish.meals[0]) ? "minute express" : "minute"} : ${appliancesText(
             recipe.map((step) => step.appliance),
             input.equipment,
           )}`
-        : evening
+        : cookedThatDay
           ? "jour même"
           : appliancesOf(rows, dishLetter(i), input.equipment);
     const meals = sortMeals(dish.meals, input.sessionDay);
     const share = frozenShare(dish, keep);
-    const freeze: TableCell = evening
+    const freeze: TableCell = cookedThatDay
       ? "—"
-      : keep?.toFreeze === true
+      : keep !== undefined && keep.frozen.length > 0
         ? {
             text:
               share === null
@@ -548,7 +556,7 @@ function menuPart(
       clean(`${dish.name}${isVegetarian(dish, index) ? " (V)" : ""}${portionsNote(dish)}`),
       meals.map(shortMealLabel).join("\n"),
       cooking,
-      evening ? "—" : keep?.fridgeDays == null ? "non calculé" : `${keep.fridgeDays} j`,
+      cookedThatDay ? "—" : keep?.fridgeDays == null ? "non calculé" : `${keep.fridgeDays} j`,
       freeze,
     ];
   });
@@ -625,10 +633,7 @@ function mealShare(menu: Menu, i: number, meal: Meal): Menu {
   const dish = menu.dishes[i]!;
   const factor = meal.portions / dishPortions(dish);
   if (factor === 1) return menu;
-  const ingredients = dish.ingredients.map((ingredient) => {
-    const qty = ingredient.qty * factor;
-    return { ...ingredient, qty: ingredient.unit === "piece" ? Math.ceil(qty - 1e-6) : qty };
-  });
+  const ingredients = scaleIngredients(dish.ingredients, factor);
   return { dishes: menu.dishes.with(i, { ...dish, ingredients }) };
 }
 
@@ -739,6 +744,16 @@ function minutePart(
   ];
 }
 
+function leftoversText(leftovers: Leftovers): string {
+  const fridge = (lastDay: Day): string => `au frigo, à finir au plus tard ${DAY_LABELS[lastDay]}.`;
+  if (leftovers.how === "fridge") return capitalized(fridge(leftovers.lastDay));
+  const surplus =
+    "Surplus : le mettre à part et le congeler dès la fin de la session, une fois refroidi.";
+  return leftovers.restLastDay === undefined
+    ? surplus
+    : `${surplus} Ce qui reste après le repas, ajouts compris : ${fridge(leftovers.restLastDay)}`;
+}
+
 // Ce que devient le surplus de chaque repas boosté, dans l'ordre des repas.
 function leftoversPart(input: SheetInput): Content[] {
   const boosted = input.keeping.flatMap((entry) =>
@@ -757,9 +772,7 @@ function leftoversPart(input: SheetInput): Content[] {
             ),
             bold: true,
           },
-          leftovers.how === "freeze"
-            ? "Surplus : le mettre à part et le congeler dès la fin de la session, une fois refroidi."
-            : `Au frigo, à finir au plus tard ${DAY_LABELS[leftovers.lastDay]}.`,
+          leftoversText(leftovers),
         ],
         margin: [0, 0, 0, 1],
       };
@@ -767,14 +780,18 @@ function leftoversPart(input: SheetInput): Content[] {
   ];
 }
 
-// Les avertissements du détail (ingrédient non cité, quantité écrite à la main), tels quels.
-function checksPart(steps: SheetSteps): Content[] {
+// Les avertissements de la recette rédigée : ceux du détail (ingrédient non cité, quantité écrite à la main), tels
+// quels, et ceux d'un repas express dépassé, qui nomment leur plat.
+function checksPart(steps: SheetSteps, menu: Menu): Content[] {
   if (steps.kind !== "detail") return [];
   const messages = [
     ...new Set(
-      steps.findings
-        .filter((finding) => finding.level === "warning" && finding.rule === "detail")
-        .map((finding) => finding.message),
+      steps.findings.flatMap(({ level, rule, dish, message }) => {
+        if (level !== "warning") return [];
+        if (rule === "detail") return [message];
+        if (rule !== "express" || dish === null) return [];
+        return [`(${dishLetter(dish)}) ${menu.dishes[dish]!.name} : ${message}`];
+      }),
     ),
   ];
   return messages.length === 0
@@ -834,10 +851,13 @@ export function buildSheetDocument(input: SheetInput): TDocumentDefinitions {
           : `Premier jour : ${DAY_LABELS[sessionDay]} · ${summary}`,
         style: "subtitle",
       },
+      ...(session && steps.kind === "phases" && input.rescaled === true
+        ? [{ text: DURATION_NOT_RECALCULATED_FR, bold: true }]
+        : []),
       ...menuPart(input, rows, recipes),
       ...ingredientsPart(input, recipes),
       ...(session ? stepsPart(input) : []),
-      ...checksPart(steps),
+      ...checksPart(steps, menu),
       { text: SAFETY_NOTE_FR, style: "note" },
       ...(session ? weekPart(input) : []),
       ...minutePart(input, recipes),

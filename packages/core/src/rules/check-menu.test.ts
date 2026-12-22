@@ -74,7 +74,13 @@ describe("checkMenu", () => {
     expect(result.seasonUnchecked).toEqual([]);
     expect(result.toConfirm).toEqual([]);
     expect(result.keeping).toHaveLength(5);
-    expect(result.keeping.map((entry) => entry.toFreeze)).toEqual([false, true, true, false, true]);
+    expect(result.keeping.map((entry) => entry.frozen.length > 0)).toEqual([
+      false,
+      true,
+      true,
+      false,
+      true,
+    ]);
     expect(result.keeping[0]?.fridgeDays).toBe(2);
     expect(result.session?.minutes).toBe(135);
   });

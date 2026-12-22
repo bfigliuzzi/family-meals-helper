@@ -55,7 +55,7 @@ export function MealGrid({
   }
   return (
     <Stack gap={4} role="group" aria-labelledby={labelId} aria-describedby={hintId}>
-      <Text size="sm" fw={700} id={labelId}>
+      <Text size="sm" fw={800} id={labelId}>
         {TEXTS.gridLabel}
       </Text>
       <Text size="xs" c="dimmed" id={hintId}>

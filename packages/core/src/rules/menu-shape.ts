@@ -13,6 +13,7 @@ import {
 import type { Day, Dish, Meal, Menu } from "../domain/menu.ts";
 import { lightNormalize } from "../ingredients/normalize.ts";
 import type { CheckContext } from "./context.ts";
+import { tooManyPhasesMessage } from "../scheduling/check-session.ts";
 import { MAX_SESSION_PHASES } from "../scheduling/plan-session.ts";
 import { categoryOf } from "./dish-profile.ts";
 
@@ -70,13 +71,7 @@ function sizeFindings(menu: Menu): Finding[] {
     dishes.reduce((total, dish) => total + dish.phases.length, 0);
   const all = count(menu.dishes);
   if (all > MAX_SESSION_PHASES && count(batch) <= MAX_SESSION_PHASES) {
-    findings.push(
-      error(
-        null,
-        null,
-        `Le menu a ${all} phases ; ${MAX_SESSION_PHASES} au plus. Donne seulement les grandes phases de chaque plat.`,
-      ),
-    );
+    findings.push(error(null, null, tooManyPhasesMessage(all)));
   }
   return findings;
 }

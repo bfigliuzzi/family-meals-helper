@@ -646,6 +646,20 @@ describe("détail inutilisable", () => {
     expect(h.validation()).toMatchObject({ step: "saved", warning: "fallback" });
   });
 
+  it("des portions changées sur le menu : la fiche de repli dit que la durée n'a pas été recalculée", async () => {
+    const note = "Portions changées : la durée affichée n'a pas été recalculée.";
+    const h = await harness({ detailReplies: ["un", "deux", "trois"] });
+    await h.showMenu();
+    await h.session.validate();
+    await h.session.keepSheet();
+    expect(sheetText(h)).not.toContain(note);
+    h.session.backToMenu();
+    h.session.setPortions("mon", "dinner", 8);
+    await h.session.validate();
+    await h.session.keepSheet();
+    expect(sheetText(h, 1)).toContain(note);
+  });
+
   it("`createModel` qui rejette : `decide` `fallback`, « Erreur inattendue », 0 essai ; la session n'est plus occupée", async () => {
     const h = await harness();
     await h.showMenu();

@@ -64,6 +64,29 @@ describe("restes d'un repas batch cook boosté", () => {
     ]);
   });
 
+  it("dit aussi jusqu'à quand garder ce qui reste après le repas quand le plat a des ajouts du jour même", () => {
+    // Vendredi : la part du repas a été congelée puis décongelée, on compte depuis le repas.
+    const meal = boosted(batchMeal("fri"));
+    const leek = item("poireau", { sameDay: true });
+    expect(leftoversOf(meal, item("cuisse de poulet"), leek)).toEqual([
+      { meal, how: "freeze", restLastDay: "sun" },
+    ]);
+    // Le poisson ajouté ne tient qu'un jour après le repas.
+    const fish = item("cabillaud", { form: "frozen", sameDay: true });
+    expect(leftoversOf(meal, item("cuisse de poulet"), fish)).toEqual([
+      { meal, how: "freeze", restLastDay: "sat" },
+    ]);
+  });
+
+  it("compte depuis la session la préparation qui a attendu au frigo jusqu'au repas", () => {
+    // Lundi : le poulet préparé dimanche tient jusqu'à mardi au plus, malgré le poireau ajouté lundi.
+    const meal = boosted(batchMeal("mon"));
+    const leek = item("poireau", { sameDay: true });
+    expect(leftoversOf(meal, item("cuisse de poulet"), leek)).toEqual([
+      { meal, how: "freeze", restLastDay: "tue" },
+    ]);
+  });
+
   it("n'a aucune consigne pour un repas à 4 portions", () => {
     expect(leftoversOf(batchMeal("mon"), item("cuisse de poulet"))).toEqual([]);
     expect(leftoversOf(minuteMeal("mon"), item("cuisse de poulet"))).toEqual([]);
