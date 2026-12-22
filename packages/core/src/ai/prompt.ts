@@ -169,12 +169,14 @@ export function buildUserPrompt(input: {
     lines.push("Le mode de certains repas a changé : réécris leur plat pour ce mode.");
   }
   if (input.budget !== undefined) lines.push(budgetPromptLine(input.budget));
+  const batch = meals.filter((meal) => meal.mode === "batch");
   lines.push(
     `Mois : ${monthName(input.month)}`,
-    `Session de cuisine : ${DAY_LABELS[input.sessionDay]}. Jours écoulés à chaque repas : ${meals
-      .filter((meal) => meal.mode === "batch")
-      .map((meal) => `${mealLabel(meal)} ${daysAfterSession(input.sessionDay, meal.day)}`)
-      .join(", ")}.`,
+    batch.length === 0
+      ? "Pas de session de cuisine : tous les repas sont des repas minute. N'en parle pas dans `note`."
+      : `Session de cuisine : ${DAY_LABELS[input.sessionDay]}. Jours écoulés à chaque repas : ${batch
+          .map((meal) => `${mealLabel(meal)} ${daysAfterSession(input.sessionDay, meal.day)}`)
+          .join(", ")}.`,
     `De saison ce mois-ci (fruits et légumes frais) : ${input.inSeason.join(", ")}`,
     `Ingrédients exclus : ${input.exclusions.length === 0 ? "aucun" : input.exclusions.join(", ")}`,
   );

@@ -40,7 +40,7 @@ export interface ComposeInput {
   maxAttempts: 1 | 2 | 3;
   pinned: readonly string[];
   history: readonly PastMenu[];
-  // La grille : les repas à couvrir (1 à 10, dont 1 à 5 en batch cook). Absente (CLI) : autant de dîners que la demande en écrit (5 par défaut), à
+  // La grille : les repas à couvrir (1 à 10, dont 5 au plus en batch cook). Absente (CLI) : autant de dîners que la demande en écrit (5 par défaut), à
   // partir du lendemain de la session. Donnée, rien n'est lu dans la demande.
   meals?: readonly Meal[];
   // Plafond en euros pour toute la liste de courses (placard non compris), donné à l'IA dans le prompt ; absent : pas de
@@ -215,21 +215,20 @@ function pinnedOf(
   return result;
 }
 
-// Un menu garde au moins un repas batch cook, et un plat ne sert qu'un repas : de 1 à `MAX_BATCH_MEALS` repas en batch
-// cook.
+// Un plat ne sert qu'un repas : `MAX_BATCH_MEALS` repas en batch cook au plus, aucun s'ils sont tous en minute.
 function checkMeals(meals: readonly Meal[], firstDay: Day): void {
   const distinct = new Set(meals.map(mealKey)).size === meals.length;
   const batch = meals.filter((meal) => meal.mode === "batch");
   if (
+    meals.length < 1 ||
     meals.length > MAX_MEALS ||
-    batch.length < 1 ||
     batch.length > MAX_BATCH_MEALS ||
     !distinct ||
     !batch.every((meal) => canBatchCook(firstDay, meal)) ||
     !meals.every((meal) => isInPeriod(firstDay, meal))
   ) {
     throw new Error(
-      `Il faut de 1 à ${MAX_MEALS} repas différents, dans la période, dont 1 à ${MAX_BATCH_MEALS} en batch cook, jamais le déjeuner du premier jour.`,
+      `Il faut de 1 à ${MAX_MEALS} repas différents, dans la période, dont ${MAX_BATCH_MEALS} au plus en batch cook ; le déjeuner du premier jour est toujours en minute.`,
     );
   }
 }

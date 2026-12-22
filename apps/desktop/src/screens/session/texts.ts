@@ -71,25 +71,24 @@ export const TEXTS = {
   budgetChipNone: "Sans budget",
   budgetChipInvalid: "Budget à corriger",
   intro:
-    "Décrivez le menu de la semaine : Claude le compose, puis l'app le vérifie (conservation, équilibre, saison, durée de la session). Demandez ensuite des modifications, une à la fois.",
-  lost: "La session (conversation, menu et épingles) n'est pas enregistrée : elle est perdue quand vous quittez l'app.",
+    "Décrivez le menu de la semaine : Claude le compose, puis l'app le vérifie (conservation, équilibre, saison, temps en cuisine). Demandez ensuite des modifications, une à la fois.",
+  lost: "La conversation, le menu et les épingles ne sont pas enregistrés : ils sont perdus quand vous quittez l'app.",
   restart: "Recommencer",
   restartAsk:
-    "Recommencer la session ? La conversation, le menu courant et les épingles seront effacés. Les réglages ne changent pas.",
+    "Recommencer ? La conversation, le menu courant et les épingles seront effacés. Les réglages ne changent pas.",
   restartAskValidation:
-    "Recommencer la session ? La conversation, le menu courant, les épingles et la validation en cours seront effacés. Les réglages et l'historique ne changent pas.",
+    "Recommencer ? La conversation, le menu courant, les épingles et la validation en cours seront effacés. Les réglages et l'historique ne changent pas.",
   erase: "Effacer",
   cancel: "Annuler",
   dayLabel: "Premier jour",
-  dayHint:
-    "C'est le jour de la session de cuisine. La période va jusqu'au dîner du cinquième jour suivant.",
+  dayHint: "La période commence ce jour-là et va jusqu'au dîner du cinquième jour suivant.",
+  daySessionHint: "C'est le jour de la session de cuisine.",
   dayChanged: "Premier jour changé : pris en compte au prochain message et à la validation.",
   gridLabel: "Repas à couvrir",
   gridHint:
-    "De 1 à 10 repas, chacun avec son plat : de 1 à 5 en batch cook, les autres en minute, cuisinés juste avant de manger. Le déjeuner du premier jour n'est possible qu'en minute. Seule cette grille fixe les repas : un nombre ou un jour écrit dans la demande ne compte pas.",
+    "De 1 à 10 repas, chacun avec son plat : 5 au plus en batch cook, les autres en minute, cuisinés juste avant de manger. Le déjeuner du premier jour n'est possible qu'en minute. Seule cette grille fixe les repas : un nombre ou un jour écrit dans la demande ne compte pas.",
   gridFull: "10 repas cochés : décochez-en un pour en choisir un autre.",
   gridBatchFull: "5 repas en batch cook : un repas de plus sera en minute.",
-  gridNoBatch: "Gardez au moins un repas en batch cook.",
   gridEmpty: "Cochez au moins un repas.",
   budgetLabel: "Budget max (€)",
   budgetHint: "Facultatif. Vide : pas de plafond.",
@@ -172,6 +171,7 @@ export const VALIDATE_TEXTS = {
   writing: "Rédaction du détail",
   writingFirst:
     "Claude rédige les étapes de la session et ce qu'il reste à faire à chaque repas, puis l'app recalcule le planning.",
+  writingRecipes: "Claude rédige les recettes, puis l'app les vérifie.",
   writingNext: "Claude corrige les étapes de l'essai précédent.",
   detailPatience:
     "Cela peut prendre plusieurs minutes, sans annulation possible. Vous pouvez changer d'écran : le résultat s'affichera ici.",
@@ -181,7 +181,7 @@ export const VALIDATE_TEXTS = {
   keepPhases: "Garder la fiche des grandes phases",
   back: "Revenir au menu",
   retry: "Réessayer",
-  newSession: "Commencer une nouvelle session",
+  newSession: "Commencer un nouveau menu",
   toShopping: "Voir la liste de courses",
   keepFree: "gratuit. La fiche porte un avertissement.",
   keepPhasesFree: "gratuit.",
@@ -191,6 +191,8 @@ export const VALIDATE_TEXTS = {
     "gratuit tout de suite ; la prochaine validation fera rédiger le détail de nouveau (1 à 3 appels payés).",
   fallbackExplain:
     "La fiche peut quand même être produite avec les grandes phases du menu, sans quantités à chaque étape ni consigne du jour même rédigée.",
+  fallbackExplainRecipes:
+    "La fiche peut quand même être produite avec les étapes prévues à la composition, sans quantités à chaque étape.",
   saveFailedKept:
     "Le détail rédigé par Claude est gardé : « Réessayer » refait seulement la fiche et son enregistrement, sans nouvel appel.",
   saveFailedBack: "Revenir au menu abandonne le détail rédigé.",
@@ -202,8 +204,9 @@ export const VALIDATE_TEXTS = {
     "La fiche porte un avertissement : grandes phases seulement, sans détail des étapes.",
 } as const;
 
-export function detailAttemptText(attempt: number): string {
-  return `Essai ${String(attempt)} sur 3 : ${attempt === 1 ? VALIDATE_TEXTS.writingFirst : VALIDATE_TEXTS.writingNext}`;
+export function detailAttemptText(attempt: number, session: boolean): string {
+  const first = session ? VALIDATE_TEXTS.writingFirst : VALIDATE_TEXTS.writingRecipes;
+  return `Essai ${String(attempt)} sur 3 : ${attempt === 1 ? first : VALIDATE_TEXTS.writingNext}`;
 }
 
 // Le texte sans espaces autour, avec un point final s'il n'en a pas déjà un (`.`, `!`, `?` ou `…`, même suivi de

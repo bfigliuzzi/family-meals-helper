@@ -90,8 +90,9 @@ export function applianceChoiceLines(equipment: Equipment): string[] {
 }
 
 // Lignes de capacité du prompt, générées depuis la constante pour que le prompt et les contrôles ne divergent pas.
-// Le détail de la session les reprend seules : sa consigne de durée n'est pas celle de la composition.
-export function equipmentCapacityLines(equipment: Equipment): string[] {
+// Le détail de la session les reprend seules : sa consigne de durée n'est pas celle de la composition. `session` faux :
+// le détail de recettes seules, sans un mot sur la session.
+export function equipmentCapacityLines(equipment: Equipment, session = true): string[] {
   const always = equipment.filter((spec) => !spec.extra);
   const extras = equipment.filter((spec) => spec.extra);
   const utensils = `Ustensiles : ${UTENSILS_FR.join(", ")}.`;
@@ -101,9 +102,9 @@ export function equipmentCapacityLines(equipment: Equipment): string[] {
       : `Équipement toujours disponible, avec le nombre de cuissons en même temps au plus : ${describeSpecs(always)}. ${utensils}`,
     extras.length === 0
       ? "Aucun appareil d'appoint."
-      : `Appareils d'appoint, un seul par session au plus, et seulement s'il fait gagner du temps, avec le nombre de cuissons en même temps au plus : ${describeSpecs(extras)}. Une session sans appareil d'appoint est normale : la place en cuisine est limitée.`,
+      : `Appareils d'appoint, un seul par ${session ? "session" : "recette"} au plus, et seulement s'il fait gagner du temps, avec le nombre de cuissons en même temps au plus : ${describeSpecs(extras)}.${session ? " Une session sans appareil d'appoint est normale : la place en cuisine est limitée." : ""}`,
     "Ces nombres sont des maximums, pas un objectif : au-delà, les cuissons attendent leur tour. Utilise seulement les appareils dont le menu a besoin.",
-    "La session est faite par une seule personne, qui ne fait qu'une tâche à la main à la fois ; pendant qu'un appareil tourne seul, elle peut faire autre chose.",
+    `${session ? "La session" : "Chaque recette"} est faite par une seule personne, qui ne fait qu'une tâche à la main à la fois ; pendant qu'un appareil tourne seul, elle peut faire autre chose.`,
     ...applianceChoiceLines(equipment),
   ];
 }

@@ -837,14 +837,6 @@ describe("champs", () => {
     expect(snapshotOf(h).meals[0]).toEqual({ ...minuteMeal("sun", "lunch"), portions: 8 });
   });
 
-  it("sans repas batch cook, rien ne part", async () => {
-    const h = await harness([valid()]);
-    for (const meal of snapshotOf(h).meals) h.session.setMealMode(meal.day, meal.time, "minute");
-    h.session.setDraft(FIRST);
-    expect(await h.session.send()).toEqual({ ok: false, reason: "no-batch" });
-    expect(h.calls).toHaveLength(0);
-  });
-
   it("`toggleMeal` ignore le déjeuner du premier jour en batch cook et un repas hors de la période", async () => {
     const h = await harness([valid()]);
     h.session.toggleMeal("fri", "dinner");

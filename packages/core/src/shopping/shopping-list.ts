@@ -1,6 +1,6 @@
 import { FORM_LABELS } from "../domain/ingredient.ts";
 import type { Category, Form } from "../domain/ingredient.ts";
-import { UNITS, dishLetter } from "../domain/menu.ts";
+import { UNITS, dishLetter, hasSession } from "../domain/menu.ts";
 import type { Menu, MenuIngredient, Unit } from "../domain/menu.ts";
 import type { IngredientIndex } from "../ingredients/index-lookup.ts";
 import { normalizeName } from "../ingredients/normalize.ts";
@@ -21,7 +21,8 @@ export interface ShoppingLine {
   toConfirm: boolean;
   // Le même nom figure en plusieurs formes dans la liste : chaque ligne dit alors sa forme, « frais » et « sec » compris.
   showForm: boolean;
-  // Toutes les utilisations sont du jour même : rien à sortir pendant la session.
+  // Toutes les utilisations sont du jour même : rien à sortir pendant la session. Toujours faux pour un menu sans
+  // session, où la distinction n'a pas de sens.
   evening: boolean;
 }
 
@@ -78,6 +79,7 @@ export function buildShoppingList(menu: Menu, index: IngredientIndex): ShoppingL
     pantry: boolean;
   }
   const entries = new Map<string, Entry>();
+  const session = hasSession(menu);
   for (const [dish, { ingredients }] of menu.dishes.entries()) {
     for (const ingredient of ingredients) {
       const key = ingredientKey(ingredient, index);
@@ -94,7 +96,7 @@ export function buildShoppingList(menu: Menu, index: IngredientIndex): ShoppingL
             category: ref?.category ?? ingredient.category,
             toConfirm: ref === undefined,
             showForm: false,
-            evening: true,
+            evening: session,
           },
           key: key.name,
           // Un ingrédient inconnu ne va jamais au placard.

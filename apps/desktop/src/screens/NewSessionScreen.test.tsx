@@ -34,7 +34,7 @@ import {
 import menuReply from "../test/fixtures/menu-reply.json";
 import { renderWithMantine } from "../test/render.tsx";
 import { NewSessionScreen } from "./NewSessionScreen.tsx";
-import { menuFromReply } from "../test/menu.ts";
+import { menuFromReply, minuteOnlyReply } from "../test/menu.ts";
 
 const MENU = JSON.stringify(menuReply);
 const FIRST_DISH = "a. Cabillaud, fondue de poireaux et riz complet";
@@ -151,7 +151,7 @@ describe("état vide", () => {
     expect(screen.getByRole("heading", { name: "Composer" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Votre demande" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Menu courant" })).toBeTruthy();
-    expect(screen.getByText(/perdue quand vous quittez l'app/)).toBeTruthy();
+    expect(screen.getByText(/perdus quand vous quittez l'app/)).toBeTruthy();
     expect(screen.getByText(/plusieurs minutes/)).toBeTruthy();
     expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Premier jour" }).value).toBe(
       "sun",
@@ -360,21 +360,24 @@ describe("grille des repas", () => {
     expect(model.calls).toHaveLength(0);
   });
 
-  it("choisit le mode de chaque repas ; sans batch cook, l'envoi est refusé", async () => {
-    const { user, model } = setup([MENU]);
+  it("sans batch cook, compose et modifie sans un mot sur une session", async () => {
+    const { user, model } = setup([minuteOnlyReply(menuReply)]);
     await ready();
+    expect(screen.getByText(/C'est le jour de la session de cuisine/)).toBeTruthy();
+    for (const day of ["lundi", "mardi", "mercredi", "jeudi", "vendredi"]) {
+      await user.click(mealBox(`Dîner de ${day}`));
+    }
     await user.click(mealBox("Déjeuner de dimanche"));
     expect(modeOf("déjeuner de dimanche").value).toBe("minute");
-    expect(modeOf("dîner de lundi").value).toBe("batch");
-    for (const day of ["lundi", "mardi", "mercredi", "jeudi", "vendredi"]) {
-      await user.selectOptions(modeOf(`dîner de ${day}`), "Minute");
-    }
-    await type(user, "un menu");
-    await user.click(sendButton());
-    expect(await screen.findAllByText("Gardez au moins un repas en batch cook.")).not.toHaveLength(
-      0,
-    );
-    expect(model.calls).toHaveLength(0);
+    expect(document.body.textContent).not.toMatch(/session/i);
+
+    await say(user, "une poêlée");
+    await say(user, "plus de poireaux");
+
+    expect(model.calls).toHaveLength(2);
+    expect(screen.getByRole("heading", { name: FIRST_DISH })).toBeTruthy();
+    expect(screen.queryByText("Durée de la session")).toBeNull();
+    expect(document.body.textContent).not.toMatch(/session|Durée/i);
   });
 
   it("signale qu'un mode changé compte au prochain message", async () => {
@@ -535,9 +538,9 @@ describe("Recommencer", () => {
     await say(user, "un bœuf bourguignon");
 
     await user.click(screen.getByRole("button", { name: "Recommencer" }));
-    expect(screen.getByText(/Recommencer la session \?/)).toBeTruthy();
+    expect(screen.getByText(/Recommencer \?/)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Annuler" }));
-    expect(screen.queryByText(/Recommencer la session \?/)).toBeNull();
+    expect(screen.queryByText(/Recommencer \?/)).toBeNull();
     expect(screen.getByRole("heading", { name: FIRST_DISH })).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "Recommencer" }));

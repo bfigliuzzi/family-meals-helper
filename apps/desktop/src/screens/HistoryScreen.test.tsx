@@ -1,7 +1,7 @@
 import { MantineProvider } from "@mantine/core";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { serializeHistoryEntry } from "core";
+import { serializeHistoryEntry, minuteMeal } from "core";
 import type { HistoryEntry, HistoryRow, HistoryStore } from "core";
 import { describe, expect, it, vi } from "vitest";
 import { PDF_GONE, fakeHistoryStore } from "../test/fakes.ts";
@@ -112,6 +112,20 @@ describe("HistoryScreen : états", () => {
     expect(screen.getByText("a. Cabillaud")).toBeTruthy();
     expect(screen.getAllByText(FIRST_DISH)).toHaveLength(1);
     expect(document.body.textContent).not.toMatch(INVISIBLE);
+  });
+
+  it("un menu sans batch cook : ni session ni durée", async () => {
+    const minuteOnly: HistoryEntry["menu"] = {
+      dishes: MENU.dishes.slice(0, 1).map((dish) => ({
+        ...dish,
+        meals: [minuteMeal("sun", "lunch")],
+        ingredients: dish.ingredients.map((ingredient) => ({ ...ingredient, sameDay: true })),
+      })),
+    };
+    setup([rowOf(1, { menu: minuteOnly })]);
+    await screen.findAllByRole("heading", { level: 3 });
+    expect(screen.getByText("Premier jour : dimanche · 1 repas")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/session|durée/i);
   });
 
   it("une ancienne entrée et une nouvelle : mêmes plats, mêmes jours", async () => {

@@ -207,15 +207,7 @@ export type SendOutcome =
   | {
       ok: false;
       reason:
-        | "busy"
-        | "empty"
-        | "too-long"
-        | "meals"
-        | "no-batch"
-        | "settings"
-        | "budget"
-        | "instructions"
-        | "failed";
+        "busy" | "empty" | "too-long" | "meals" | "settings" | "budget" | "instructions" | "failed";
     };
 
 export type KeepInstructionsOutcome =
@@ -464,7 +456,6 @@ export function createSession(deps: SessionDeps): Session {
     const month = monthOf(deps.clock.now());
     const { sessionDay, meals, budget, exchanges, pinned } = current;
     if (meals.length === 0) return { ok: false, reason: "meals" };
-    if (!meals.some((meal) => meal.mode === "batch")) return { ok: false, reason: "no-batch" };
     const common = {
       exclusions,
       month,

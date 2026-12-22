@@ -42,13 +42,11 @@ export function MealGrid({
   const status =
     meals.length === 0
       ? TEXTS.gridEmpty
-      : batch === 0
-        ? TEXTS.gridNoBatch
-        : full
-          ? TEXTS.gridFull
-          : batch >= MAX_BATCH_MEALS
-            ? TEXTS.gridBatchFull
-            : "";
+      : full
+        ? TEXTS.gridFull
+        : batch >= MAX_BATCH_MEALS
+          ? TEXTS.gridBatchFull
+          : "";
   const days = new Map<Day, MealSlot[]>();
   for (const slot of periodMeals(firstDay)) {
     days.set(slot.day, [...(days.get(slot.day) ?? []), slot]);

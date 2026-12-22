@@ -1,10 +1,17 @@
 import { Alert, Badge, Button, Group, Loader, Paper, Stack, Text, Title } from "@mantine/core";
-import { DAY_LABELS, dishLetter, portionsNote, printable, readHistory } from "core";
+import { dishLetter, portionsNote, printable, readHistory } from "core";
 import type { HistoryItem, HistoryStore } from "core";
 import { PdfActions } from "./history/PdfActions.tsx";
 import { useLatestRead } from "../useLatestRead.ts";
 import { WeekGrid, WeekRow } from "../ui/week.tsx";
-import { HISTORY_TEXTS, mealsText, fullDate, longDate, unreadableText } from "./history/texts.ts";
+import {
+  HISTORY_TEXTS,
+  firstDayText,
+  mealsText,
+  fullDate,
+  longDate,
+  unreadableText,
+} from "./history/texts.ts";
 
 const readEntries = async (store: HistoryStore) => readHistory(await store.list());
 
@@ -46,7 +53,7 @@ function EntryCard({
           </Group>
         </Group>
         <Text size="sm" c="dimmed">
-          Session le {DAY_LABELS[entry.sessionDay]} ·{" "}
+          {firstDayText(entry.sessionDay, entry.menu)} ·{" "}
           {mealsText(entry.menu.dishes.flatMap((dish) => dish.meals).length)}
         </Text>
         <Text size="sm" lineClamp={2} title={request}>

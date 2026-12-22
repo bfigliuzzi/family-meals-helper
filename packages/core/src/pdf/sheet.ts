@@ -15,6 +15,7 @@ import {
   MEAL_TIME_LABELS,
   dishLetter,
   dishPortions,
+  hasSession,
   isMinuteDish,
   portionsNote,
   sortMeals,
@@ -138,8 +139,11 @@ export function sessionTooLong(steps: SheetSteps): boolean {
 
 function warning(steps: SheetSteps, menu: Menu): Content | null {
   if (steps.kind === "phases") {
+    const given = hasSession(menu)
+      ? "les grandes phases du menu, validées à la composition, sans quantités à chaque étape ni consigne du jour même rédigée"
+      : "les étapes des recettes prévues à la composition, sans quantités à chaque étape";
     return warningBox(
-      `Attention : le détail des étapes n'a pas pu être validé : ${steps.reason}. Cette fiche donne les grandes phases du menu, validées à la composition, sans quantités à chaque étape ni consigne du jour même rédigée.`,
+      `Attention : le détail des étapes n'a pas pu être validé : ${steps.reason}. Cette fiche donne ${given}.`,
     );
   }
   if (!sessionTooLong(steps)) return null;
@@ -531,7 +535,9 @@ function menuPart(
       layout: gridLayout(),
     },
     {
-      text: "(V) : végétarien. Frigo : durée comptée depuis le jour de session, pour la partie préparée d'avance.",
+      text: hasSession(menu)
+        ? "(V) : végétarien. Frigo : durée comptée depuis le jour de session, pour la partie préparée d'avance."
+        : "(V) : végétarien.",
       style: "small",
     },
   ];
@@ -710,6 +716,10 @@ function checksPart(steps: SheetSteps): Content[] {
 export function buildSheetDocument(input: SheetInput): TDocumentDefinitions {
   const { steps, menu, sessionDay } = input;
   const dishes = menu.dishes.length;
+  // Sans session (tous les repas en minute) : ni durée, ni déroulé, ni « Dans la semaine ».
+  const session = hasSession(menu);
+  const portions = menu.dishes.reduce((sum, dish) => sum + dishPortions(dish), 0);
+  const summary = `${dishes} ${dishes > 1 ? "plats" : "plat"} · ${portions} portions (${DEFAULT_PORTIONS} pers.)`;
   const box = warning(steps, menu);
   const rows = sheetSteps(input);
   const recipes = recipesOf(input);
@@ -745,19 +755,21 @@ export function buildSheetDocument(input: SheetInput): TDocumentDefinitions {
       current.headlineLevel !== undefined &&
       queries.getFollowingNodesOnPage().every((node) => node.headlineLevel !== undefined),
     content: [
-      { text: "Batch cooking — fiche cuisine", style: "title" },
+      { text: session ? "Batch cooking — fiche cuisine" : "Fiche cuisine", style: "title" },
       // L'encadré vient juste après le titre.
       ...(box === null ? [] : [box]),
       {
-        text: `Session du ${DAY_LABELS[sessionDay]} · ${dishes} ${dishes > 1 ? "plats" : "plat"} · ${menu.dishes.reduce((sum, dish) => sum + dishPortions(dish), 0)} portions (${DEFAULT_PORTIONS} pers.) · environ ${durationText(steps.plan.minutes)} (durée calculée) · ${quantities}`,
+        text: session
+          ? `Session du ${DAY_LABELS[sessionDay]} · ${summary} · environ ${durationText(steps.plan.minutes)} (durée calculée) · ${quantities}`
+          : `Premier jour : ${DAY_LABELS[sessionDay]} · ${summary}`,
         style: "subtitle",
       },
       ...menuPart(input, rows, recipes),
       ...ingredientsPart(input, recipes),
-      ...stepsPart(input),
+      ...(session ? stepsPart(input) : []),
       ...checksPart(steps),
       { text: SAFETY_NOTE_FR, style: "note" },
-      ...weekPart(input),
+      ...(session ? weekPart(input) : []),
       ...minutePart(input, recipes),
     ],
   };

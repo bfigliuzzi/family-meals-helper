@@ -237,7 +237,11 @@ export function NewSessionScreen({
               <NativeSelect
                 className="fmh-settings-day"
                 label={TEXTS.dayLabel}
-                description={TEXTS.dayHint}
+                description={
+                  snapshot.meals.some((meal) => meal.mode === "batch")
+                    ? `${TEXTS.dayHint} ${TEXTS.daySessionHint}`
+                    : TEXTS.dayHint
+                }
                 data={DAY_OPTIONS}
                 value={snapshot.sessionDay}
                 disabled={busy}

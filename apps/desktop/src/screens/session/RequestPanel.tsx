@@ -80,8 +80,6 @@ export function RequestPanel({
       setError(TEXTS.tooLong);
     } else if (!outcome.ok && outcome.reason === "meals") {
       setError(TEXTS.gridEmpty);
-    } else if (!outcome.ok && outcome.reason === "no-batch") {
-      setError(TEXTS.gridNoBatch);
     } else if (!outcome.ok && outcome.reason === "instructions") {
       setError(TEXTS.instructionsInvalid);
     }

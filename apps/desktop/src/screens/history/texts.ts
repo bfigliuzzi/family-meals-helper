@@ -1,3 +1,6 @@
+import { DAY_LABELS, hasSession } from "core";
+import type { Day, Menu } from "core";
+
 export const HISTORY_TEXTS = {
   title: "Historique",
   intro:
@@ -24,6 +27,11 @@ export function unreadableText(count: number): string {
 
 export function mealsText(count: number): string {
   return `${String(count)} repas`;
+}
+
+// Le premier jour d'un menu : « Session le dimanche », ou, sans repas batch cook, « Premier jour : dimanche ».
+export function firstDayText(day: Day, menu: Menu): string {
+  return hasSession(menu) ? `Session le ${DAY_LABELS[day]}` : `Premier jour : ${DAY_LABELS[day]}`;
 }
 
 // `AAAA-MM-JJ`, lue comme une date locale (l'entrée a été validée par `core`) : « lundi 16 novembre 2026 » pour le
