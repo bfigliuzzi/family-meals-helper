@@ -4,7 +4,6 @@ import type { Finding } from "../domain/finding.ts";
 import {
   DAYS,
   DAY_LABELS,
-  DEFAULT_PORTIONS,
   MEAL_TIMES,
   MEAL_TIME_LABELS,
   daysAfterSession,
@@ -42,7 +41,7 @@ export function buildSystemPrompt(
     "`requested` : true seulement pour un plat que la demande ou le nouveau message nomme (« un bœuf bourguignon »), false sinon.",
     "`note` : une ou deux phrases pour l'utilisateur, en français : ce que tu proposes ou ce que tu as changé. Si tu as dû changer un autre plat que celui visé, nomme-le et dis pourquoi.",
     `\`meals\` : le repas du plat, un seul par plat, pris dans les « Repas à couvrir » de la demande ; chaque repas de cette liste a exactement un plat. \`day\` : ${DAYS.join(", ")}. \`time\` : ${MEAL_TIMES.map((time) => `${time} (${MEAL_TIME_LABELS[time]})`).join(", ")}. Un déjeuner suit les mêmes règles qu'un dîner.`,
-    `Les « Repas à couvrir » de la demande l'emportent sur les consignes ci-dessus : ce sont les seuls jours et repas du menu. Les quantités d'un plat sont pour ${DEFAULT_PORTIONS} portions adultes pleines.`,
+    `Les « Repas à couvrir » de la demande l'emportent sur les consignes ci-dessus : ce sont les seuls jours et repas du menu. Chaque repas y est suivi de son nombre de portions adultes pleines : les quantités d'un plat sont pour toutes ses portions (la somme de ses repas).`,
     "Un repas est en batch cook, sauf s'il est marqué « repas minute ». Un repas minute est cuisiné juste avant de manger, hors de la session de cuisine : son plat n'a que ce repas, tous ses ingrédients ont `sameDay` à true, et les consignes sur la session, la conservation et le réchauffage ne le concernent pas. Ses `phases` sont les étapes de sa cuisson ce jour-là, au moins une, avec leur durée ; leurs `after` restent dans ce plat ; elles ne comptent pas dans les 3 h. Il peut utiliser au plus un appareil d'appoint par repas minute, en plus de celui de la session.",
     "`unit` : g, ml, piece.",
     "`form` : fresh, canned, frozen, dry.",
@@ -158,7 +157,7 @@ export function buildUserPrompt(input: {
         ];
   const meals = sortMeals(input.meals, input.sessionDay);
   lines.push(
-    `Repas à couvrir (${meals.length}), un plat chacun : ${meals.map((meal) => `${mealLabel(meal)} (${meal.day}, ${meal.time}${meal.mode === "minute" ? ", repas minute" : ""})`).join(" ; ")}.`,
+    `Repas à couvrir (${meals.length}), un plat chacun : ${meals.map((meal) => `${mealLabel(meal)} (${meal.day}, ${meal.time}${meal.mode === "minute" ? ", repas minute" : ""}) : ${meal.portions} portions`).join(" ; ")}.`,
     "Cette liste l'emporte sur les consignes, la demande et les messages : un autre nombre de repas ou d'autres jours écrits ne comptent pas.",
   );
   if (revision !== undefined && !sameMeals(revision.current, meals)) {

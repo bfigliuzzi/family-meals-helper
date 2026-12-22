@@ -1,6 +1,6 @@
 import { Alert, Box, Button, Group, List, Loader, Paper, Stack, Text, Title } from "@mantine/core";
 import { WeekGrid, WeekRow } from "../../ui/week.tsx";
-import { DAY_LABELS, dishLetter, durationText, monthName, printable } from "core";
+import { DAY_LABELS, dishLetter, durationText, monthName, portionsNote, printable } from "core";
 import type { HistoryStore, Session, Validation, ValidatedMenu } from "core";
 import { useEffect, useRef } from "react";
 import { PdfActions } from "../history/PdfActions.tsx";
@@ -44,6 +44,7 @@ function Recall({ validated }: { validated: ValidatedMenu }) {
           >
             <Text size="sm" fw={700}>
               {dishLetter(index)}. {printable(dish.name)}
+              {portionsNote(dish)}
             </Text>
           </WeekRow>
         ))}

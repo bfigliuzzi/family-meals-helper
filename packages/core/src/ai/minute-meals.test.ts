@@ -85,8 +85,8 @@ describe("prompts avec des repas minute", () => {
 
   it("dit le mode de chaque repas minute, et ne compte les jours écoulés que pour le batch cook", () => {
     const user = buildUserPrompt(base);
-    expect(user).toContain("déjeuner de dimanche (sun, lunch, repas minute)");
-    expect(user).toContain("dîner de lundi (mon, dinner) ;");
+    expect(user).toContain("déjeuner de dimanche (sun, lunch, repas minute) : 4 portions");
+    expect(user).toContain("dîner de lundi (mon, dinner) : 4 portions ;");
     expect(user).toContain("Jours écoulés à chaque repas : dîner de lundi 1,");
   });
 

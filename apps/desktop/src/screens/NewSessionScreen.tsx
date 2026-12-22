@@ -258,6 +258,9 @@ export function NewSessionScreen({
                   onMode={(day, time, mode) => {
                     session.setMealMode(day, time, mode);
                   }}
+                  onPortions={(day, time, portions) => {
+                    session.setPortions(day, time, portions);
+                  }}
                 />
               </div>
               <NumberInput

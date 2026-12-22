@@ -11,9 +11,12 @@ import type { Finding } from "../domain/finding.ts";
 import {
   APPLIANCES,
   DAY_LABELS,
+  DEFAULT_PORTIONS,
   MEAL_TIME_LABELS,
   dishLetter,
+  dishPortions,
   isMinuteDish,
+  portionsNote,
   sortMeals,
 } from "../domain/menu.ts";
 import type { ApplianceId, Day, Dish, Meal, Menu } from "../domain/menu.ts";
@@ -22,7 +25,6 @@ import type { Equipment } from "../equipment/household.ts";
 import type { IngredientIndex } from "../ingredients/index-lookup.ts";
 import { sheetCostText, sheetPricesNotice } from "../pricing/cost-text.ts";
 import type { MenuCost } from "../pricing/cost.ts";
-import { ADULT_PORTIONS } from "../rules/balance-table.ts";
 import type { DishKeeping } from "../rules/check-conservation.ts";
 import { SAFETY_NOTE_FR } from "../rules/conservation-table.ts";
 import { isVegetarian } from "../rules/dish-profile.ts";
@@ -515,7 +517,7 @@ function menuPart(
           : FREEZE_SHORT[keep.freeze];
     return [
       { text: dishLetter(i), bold: true },
-      clean(`${dish.name}${isVegetarian(dish, index) ? " (V)" : ""}`),
+      clean(`${dish.name}${isVegetarian(dish, index) ? " (V)" : ""}${portionsNote(dish)}`),
       shortMealLabel(dish.meals[0]),
       cooking,
       evening ? "—" : keep?.fridgeDays == null ? "non calculé" : `${keep.fridgeDays} j`,
@@ -679,7 +681,7 @@ function minutePart(
       });
       return [
         heading(
-          `${capitalized(DAY_LABELS[day])}, ${MEAL_TIME_LABELS[time]} — (${letter}) ${dish.name}`,
+          `${capitalized(DAY_LABELS[day])}, ${MEAL_TIME_LABELS[time]} — (${letter}) ${dish.name}${portionsNote(dish)}`,
           "phase",
         ),
         { text: ["Ingrédients : ", ...ingredients], margin: [0, 0, 0, 1] },
@@ -747,7 +749,7 @@ export function buildSheetDocument(input: SheetInput): TDocumentDefinitions {
       // L'encadré vient juste après le titre.
       ...(box === null ? [] : [box]),
       {
-        text: `Session du ${DAY_LABELS[sessionDay]} · ${dishes} ${dishes > 1 ? "plats" : "plat"} · ${dishes * ADULT_PORTIONS} portions (${ADULT_PORTIONS} pers.) · environ ${durationText(steps.plan.minutes)} (durée calculée) · ${quantities}`,
+        text: `Session du ${DAY_LABELS[sessionDay]} · ${dishes} ${dishes > 1 ? "plats" : "plat"} · ${menu.dishes.reduce((sum, dish) => sum + dishPortions(dish), 0)} portions (${DEFAULT_PORTIONS} pers.) · environ ${durationText(steps.plan.minutes)} (durée calculée) · ${quantities}`,
         style: "subtitle",
       },
       ...menuPart(input, rows, recipes),

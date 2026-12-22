@@ -40,6 +40,7 @@ import { DishMark, PinToggle, WeekGrid, WeekRow } from "../../ui/week.tsx";
 import "./session.css";
 import { INGREDIENTS_TEXTS } from "../ingredients/texts.ts";
 import { AvoidIngredient } from "./AvoidIngredient.tsx";
+import { PortionsSelect } from "./PortionsSelect.tsx";
 import { capitalized, plural, TEXTS, VALIDATE_TEXTS } from "./texts.ts";
 
 // Le référentiel ne change pas pendant que l'app tourne : l'index est construit une fois, au premier menu affiché.
@@ -139,6 +140,17 @@ function DishRow({
           <span className="fmh-visually-hidden">{dishLetter(index)}.</span> {printable(dish.name)}
         </Text>
       </div>
+      {dish.meals.map((meal) => (
+        <PortionsSelect
+          key={mealKey(meal)}
+          label={`Portions du ${mealLabel(meal)}, plat ${dishLetter(index)}`}
+          portions={meal.portions}
+          disabled={locked}
+          onChange={(portions) => {
+            session.setPortions(meal.day, meal.time, portions);
+          }}
+        />
+      ))}
       <details className="fmh-dish-more">
         <summary>
           <Text size="sm" fw={700} component="span">
@@ -407,6 +419,11 @@ function CurrentMenuView({
           ratio={shownBudget === null ? null : cost.total / shownBudget}
         />
       </div>
+      {current.rescaled && minutes !== null && (
+        <Text size="sm" fw={700}>
+          {TEXTS.durationNotRecalculated}
+        </Text>
+      )}
       <Text size="xs" c="dimmed">
         {MENU_COST_HINT}
       </Text>

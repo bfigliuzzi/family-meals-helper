@@ -1,4 +1,4 @@
-import { batchMeal, dinnersAfter } from "../domain/menu.ts";
+import { batchMeal, dinnersAfter, withPortions } from "../domain/menu.ts";
 import { describe, expect, it } from "vitest";
 import type { Detail, DetailStep } from "../domain/detail.ts";
 import type { Menu, MenuIngredient } from "../domain/menu.ts";
@@ -102,6 +102,17 @@ const menu = autumnMenu();
 const detail = autumnDetail();
 const full = textOf(detailInput(menu, detail));
 const rows = stepRows(detailInput(menu, detail));
+
+describe("buildSheetDocument : portions boostées", () => {
+  it("porte le total des portions, les portions du plat boosté et ses quantités", () => {
+    const boosted = withPortions(menu, [{ ...menu.dishes[0]!.meals[0], portions: 8 }]);
+    const text = textOf(detailInput(boosted, detail));
+    expect(text).toContain("5 plats · 24 portions (4 pers.)");
+    expect(text).toContain("8 portions");
+    expect(text).toContain("1,2 kg de cabillaud");
+    expect(full).not.toContain("8 portions");
+  });
+});
 
 describe("buildSheetDocument : en-tête", () => {
   it("donne le titre et un sous-titre gris unique, avec la durée calculée et sans horaire", () => {

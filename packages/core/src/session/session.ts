@@ -16,8 +16,10 @@ import { DetailSchema } from "../domain/detail.ts";
 import type { Finding } from "../domain/finding.ts";
 import {
   DAYS,
+  DEFAULT_PORTIONS,
   MAX_BATCH_MEALS,
   MAX_MEALS,
+  PORTION_CHOICES,
   batchMeal,
   canBatchCook,
   dinnersAfter,
@@ -27,6 +29,7 @@ import {
   mealKey,
   minuteMeal,
   sortMeals,
+  withPortions,
 } from "../domain/menu.ts";
 import type { CookingMode, Day, Meal, MealTime, Menu } from "../domain/menu.ts";
 import type { Equipment } from "../equipment/household.ts";
@@ -48,6 +51,7 @@ import type { MenuCost } from "../pricing/cost.ts";
 import type { PriceLookup } from "../pricing/price.ts";
 import { dishKey } from "../rules/check-pinned.ts";
 import { checkMenu } from "../rules/check-menu.ts";
+import type { CheckContext } from "../rules/context.ts";
 import type { MenuCheck } from "../rules/check-menu.ts";
 import { lastDish } from "../scheduling/check-session.ts";
 import { monthOf } from "../season/months.ts";
@@ -99,6 +103,8 @@ export interface CurrentMenu {
   readonly sessionDay: Day;
   // Les repas demandés pour ce calcul (pas ceux des plats rendus : un menu peut en oublier ou en ajouter).
   readonly meals: readonly Meal[];
+  // Vrai quand des portions ont changé depuis la réponse de l'IA : les quantités sont recalculées, les durées non.
+  readonly rescaled: boolean;
   // Essais faits dans ce cycle.
   readonly attempts: number;
   readonly stop: StopCause;
@@ -247,6 +253,9 @@ export interface Session {
   // Change le mode d'un repas coché. Ignoré pendant un appel, et pour passer en batch cook le déjeuner du premier jour
   // ou un repas de trop.
   setMealMode(day: Day, time: MealTime, mode: CookingMode): void;
+  // Donne à un repas (de la grille, du menu affiché ou des deux) 4, 6, 8, 10 ou 12 portions. Le menu affiché est
+  // recalculé et recontrôlé tout de suite, sans appel. Ignoré pendant un appel ou une validation.
+  setPortions(day: Day, time: MealTime, portions: number): void;
   // Ignoré pendant un appel. Garde le texte tel quel ; s'il est lisible (`readEuroInput` : vide ou de 0,01 à 10000 €)
   // il devient le budget (vide : aucun plafond), sinon `budget` garde sa dernière valeur et `budgetInvalid` passe à
   // vrai.
@@ -387,6 +396,9 @@ export function createSession(deps: SessionDeps): Session {
   const listeners = new Set<() => void>();
   let frozen: Frozen | null = null;
   let held: Held | null = null;
+  // Le menu affiché tel que l'IA l'a donné, et le contexte de son contrôle : de quoi le recalculer quand des portions
+  // changent. Remplacé à chaque menu reçu.
+  let composed: { menu: Menu; ctx: CheckContext } | null = null;
   // La validation (l'objet `saved`) dont une réouverture est en cours : une autre validation n'est pas bloquée.
   let reopeningFor: Validation | null = null;
   let index: ReturnType<typeof buildIngredientIndex> | null = null;
@@ -544,15 +556,31 @@ export function createSession(deps: SessionDeps): Session {
         result: { ok: false, reason: "failed" },
       };
     }
+    const exchanges = [...current.exchanges, { message: prepared.message, note: best.note ?? "" }];
+    composed = {
+      menu,
+      ctx: {
+        // Toute la conversation, comme au contrôle de la composition : un ingrédient hors saison demandé reste permis.
+        request: exchanges.map((exchange) => exchange.message).join("\n"),
+        exclusions: input.exclusions,
+        month: prepared.month,
+        sessionDay: prepared.sessionDay,
+        meals: prepared.meals,
+        index: (index ??= buildIngredientIndex(REFERENTIAL)),
+        seasonTable: SEASON_TABLE,
+        equipment: prepared.equipment,
+      },
+    };
     return {
       patch: {
-        exchanges: [...current.exchanges, { message: prepared.message, note: best.note ?? "" }],
+        exchanges,
         current: {
           menu,
           check: best.check,
           month: prepared.month,
           sessionDay: prepared.sessionDay,
           meals: prepared.meals,
+          rescaled: false,
           attempts: result.attempts.length,
           stop: result.stop,
           technicalError: result.technicalError,
@@ -842,6 +870,46 @@ export function createSession(deps: SessionDeps): Session {
     publish({ validation: null, validated: null, draft });
   }
 
+  // Le menu affiché avec les portions de `meal`, recalculé depuis le menu de l'IA et recontrôlé.
+  function rescale(shown: CurrentMenu, meal: Meal): CurrentMenu {
+    if (composed === null) return shown;
+    const resized = (other: Meal): Meal =>
+      mealKey(other) === mealKey(meal) ? { ...other, portions: meal.portions } : other;
+    const meals = shown.meals.map(resized);
+    const menu = withPortions(
+      composed.menu,
+      shown.menu.dishes.flatMap((dish) => dish.meals).map(resized),
+    );
+    const given = composed.menu.dishes.flatMap((dish) => dish.meals);
+    return {
+      ...shown,
+      menu,
+      meals,
+      check: checkMenu(menu, { ...composed.ctx, meals }),
+      rescaled: menu.dishes
+        .flatMap((dish) => dish.meals)
+        .some((other, position) => other.portions !== given[position]!.portions),
+    };
+  }
+
+  function setPortions(day: Day, time: MealTime, portions: number): void {
+    if (isSessionBusy(current) || current.validation !== null) return;
+    if (!PORTION_CHOICES.includes(portions)) return;
+    const key = mealKey({ day, time });
+    const meals = current.meals.map((meal) =>
+      mealKey(meal) === key ? { ...meal, portions } : meal,
+    );
+    const shown = current.current;
+    const served = shown?.menu.dishes
+      .flatMap((dish) => dish.meals)
+      .find((meal) => mealKey(meal) === key);
+    if (shown === null || served === undefined || served.portions === portions) {
+      publish({ meals });
+      return;
+    }
+    publish({ meals, current: rescale(shown, { ...served, portions }), blocked: null });
+  }
+
   function setInstructions(text: string): void {
     if (isSessionBusy(current) || current.validation !== null || text === current.instructions) {
       return;
@@ -877,6 +945,7 @@ export function createSession(deps: SessionDeps): Session {
       publish({ draft: text });
     },
     setInstructions,
+    setPortions,
     restoreInstructions() {
       setInstructions(COMPOSITION_RULES_FR);
     },
@@ -899,10 +968,17 @@ export function createSession(deps: SessionDeps): Session {
       if (meals.some((meal) => mealKey(meal) === key)) {
         publish({ meals: meals.filter((meal) => mealKey(meal) !== key) });
       } else if (meals.length < MAX_MEALS && isInPeriod(sessionDay, { day, time })) {
-        const meal = canBecomeBatch(sessionDay, meals, { day, time })
-          ? batchMeal(day, time)
-          : minuteMeal(day, time);
-        publish({ meals: sortMeals([...meals, meal], sessionDay) });
+        // Un repas que le menu affiché sert déjà retrouve son mode et ses portions : la grille et le menu disent la
+        // même chose.
+        const served = current.current?.menu.dishes
+          .flatMap((dish) => dish.meals)
+          .find((meal) => mealKey(meal) === key);
+        const batch = served?.mode !== "minute" && canBecomeBatch(sessionDay, meals, { day, time });
+        const added = {
+          ...(batch ? batchMeal(day, time) : minuteMeal(day, time)),
+          portions: served?.portions ?? DEFAULT_PORTIONS,
+        };
+        publish({ meals: sortMeals([...meals, added], sessionDay) });
       }
     },
     setMealMode(day, time, mode) {

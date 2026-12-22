@@ -1,8 +1,8 @@
-import { dinnersAfter } from "../domain/menu.ts";
+import { dinnersAfter, minuteMeal } from "../domain/menu.ts";
 import { describe, expect, it, vi } from "vitest";
 import type { Model, ModelReply } from "../ai/model.ts";
 import type { Menu, MenuIngredient } from "../domain/menu.ts";
-import { asReply, balancedMenu } from "../rules/fixtures/menus.ts";
+import { asReply, autumnMenu, balancedMenu, omeletteDish } from "../rules/fixtures/menus.ts";
 import { serializeHistoryEntry } from "../history/history.ts";
 import type { HistoryEntry } from "../history/history.ts";
 import type { HistoryRow, HistoryStore } from "../ports/history-store.ts";
@@ -816,6 +816,27 @@ describe("champs", () => {
     expect(modes(h)).toEqual(["sun lunch", "mon dinner"]);
   });
 
+  it("un repas minute se booste, avant la composition ou sur le menu affiché, et reste en minute", async () => {
+    const menu = { dishes: [...autumnMenu().dishes, omeletteDish()] };
+    const h = await harness([asReply(menu), asReply(menu), asReply(menu)]);
+    h.session.toggleMeal("sun", "lunch");
+    h.session.setPortions("sun", "lunch", 6);
+    await h.say(FIRST);
+    expect(h.calls[0]?.user).toContain("(sun, lunch, repas minute) : 6 portions");
+    const calls = h.calls.length;
+    h.session.setPortions("sun", "lunch", 8);
+    expect(h.calls).toHaveLength(calls);
+    const omelette = snapshotOf(h).current!.menu.dishes[5]!;
+    expect(omelette.meals[0]).toEqual({ ...minuteMeal("sun", "lunch"), portions: 8 });
+    // 8 œufs pour les 6 portions de la réponse : 8 × 8 / 6, arrondis au-dessus.
+    expect(omelette.ingredients[1]).toMatchObject({ name: "œuf", qty: 11, sameDay: true });
+    expect(modes(h)).toEqual(["sun lunch"]);
+    // Décoché puis recoché : le repas retrouve le mode et les portions du menu affiché.
+    h.session.toggleMeal("sun", "lunch");
+    h.session.toggleMeal("sun", "lunch");
+    expect(snapshotOf(h).meals[0]).toEqual({ ...minuteMeal("sun", "lunch"), portions: 8 });
+  });
+
   it("sans repas batch cook, rien ne part", async () => {
     const h = await harness([valid()]);
     for (const meal of snapshotOf(h).meals) h.session.setMealMode(meal.day, meal.time, "minute");
@@ -1027,5 +1048,61 @@ describe("champs", () => {
     expect(snap.meals.map((meal) => meal.day)).toEqual(["fri", "mon", "tue"]);
     expect(snap).toMatchObject({ budget: 45.5, budgetDraft: "45,5", budgetInvalid: false });
     expect(snap.outcomes).toBe(1);
+  });
+});
+
+describe("portions boostées (§5.3)", () => {
+  const eggs = faulty({
+    name: "œuf",
+    qty: 5,
+    unit: "piece",
+    form: "fresh",
+    category: null,
+    sameDay: false,
+  });
+  const quantities = (h: Harness) =>
+    snapshotOf(h).current?.menu.dishes[0]?.ingredients.map((ingredient) => ingredient.qty);
+
+  it("`setPortions` règle un repas de la grille, limité à 4, 6, 8, 10 et 12", async () => {
+    const h = await harness([valid()]);
+    for (const portions of [6, 5, 14, 2, 0]) h.session.setPortions("mon", "dinner", portions);
+    expect(snapshotOf(h).meals[0]?.portions).toBe(6);
+    await h.say(FIRST);
+    expect(h.calls[0]?.user).toContain("dîner de lundi (mon, dinner) : 6 portions");
+  });
+
+  it("recalcule le menu affiché sans appel, pièces au-dessus, et revient aux quantités de l'IA", async () => {
+    const h = await harness([eggs]);
+    await h.say(FIRST);
+    const given = quantities(h);
+    const calls = h.calls.length;
+    h.session.setPortions("mon", "dinner", 6);
+    expect(quantities(h)).toEqual([900, 900, 450, 8]);
+    expect(snapshotOf(h).current?.menu.dishes[0]?.meals[0].portions).toBe(6);
+    expect(snapshotOf(h).current?.meals[0]?.portions).toBe(6);
+    expect(snapshotOf(h).current?.rescaled).toBe(true);
+    h.session.setPortions("mon", "dinner", 10);
+    expect(quantities(h)).toEqual([1500, 1500, 750, 13]);
+    h.session.setPortions("mon", "dinner", 4);
+    expect(quantities(h)).toEqual(given);
+    expect(snapshotOf(h).current?.rescaled).toBe(false);
+    expect(h.calls).toHaveLength(calls);
+  });
+
+  it("refait les contrôles sur les quantités recalculées : booster seul n'avertit pas", async () => {
+    const h = await harness([valid()]);
+    await h.say(FIRST);
+    const findings = snapshotOf(h).current?.check.findings;
+    h.session.setPortions("wed", "dinner", 12);
+    expect(snapshotOf(h).current?.check.findings).toEqual(findings);
+  });
+
+  it("un repas décoché puis recoché garde les portions du menu affiché", async () => {
+    const h = await harness([valid()]);
+    await h.say(FIRST);
+    h.session.setPortions("mon", "dinner", 8);
+    h.session.toggleMeal("mon", "dinner");
+    h.session.toggleMeal("mon", "dinner");
+    expect(snapshotOf(h).meals[0]?.portions).toBe(8);
   });
 });

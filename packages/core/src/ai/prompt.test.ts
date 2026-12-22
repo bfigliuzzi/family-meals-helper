@@ -135,8 +135,9 @@ describe("buildSystemPrompt : conservation, équilibre et poisson", () => {
     );
   });
   it("donne les chiffres d'équilibre et de quantité", () => {
-    expect(system).toContain("2 000 g sur le menu");
-    expect(system).toContain("600 g sur le menu");
+    expect(system).toContain("au plus 500 g par adulte");
+    expect(system).toContain("au plus 1 plat et 150 g par adulte");
+    expect(system).toContain("le total du plat divisé par ses portions");
     expect(system).toContain("au plus 2 plats de viande rouge ou de porc");
     expect(system).toContain("viande 100 à 200 g");
     expect(system).toContain("légumes 50 à 500 g");
@@ -179,7 +180,7 @@ describe("buildUserPrompt", () => {
       meals: [batchMeal("mon"), batchMeal("sun", "lunch")],
     }).split("\n");
     const at = lines.indexOf(
-      "Repas à couvrir (2), un plat chacun : déjeuner de dimanche (sun, lunch) ; dîner de lundi (mon, dinner).",
+      "Repas à couvrir (2), un plat chacun : déjeuner de dimanche (sun, lunch) : 4 portions ; dîner de lundi (mon, dinner) : 4 portions.",
     );
     expect(at).toBeGreaterThan(0);
     expect(lines[at + 1]).toBe(
@@ -192,7 +193,9 @@ describe("buildUserPrompt", () => {
   it("donne la demande, le mois, les dîners, la saison et les exclusions", () => {
     const user = buildUserPrompt(base);
     expect(user).toContain("un bœuf bourguignon, 5 dîners");
-    expect(user).toContain("Repas à couvrir (5), un plat chacun : dîner de lundi (mon, dinner) ;");
+    expect(user).toContain(
+      "Repas à couvrir (5), un plat chacun : dîner de lundi (mon, dinner) : 4 portions ;",
+    );
     expect(user).toContain("Mois : novembre");
     expect(user).toContain("potimarron, poireau");
     expect(user).toContain("courgette, poulet");
@@ -324,7 +327,7 @@ describe("buildUserPrompt : épingles, historique, révision", () => {
   it("sans épingles, historique ni révision, le prompt est celui d'avant", () => {
     const expected = [
       "Demande : un bœuf bourguignon, 5 dîners",
-      "Repas à couvrir (5), un plat chacun : dîner de lundi (mon, dinner) ; dîner de mardi (tue, dinner) ; dîner de mercredi (wed, dinner) ; dîner de jeudi (thu, dinner) ; dîner de vendredi (fri, dinner).",
+      "Repas à couvrir (5), un plat chacun : dîner de lundi (mon, dinner) : 4 portions ; dîner de mardi (tue, dinner) : 4 portions ; dîner de mercredi (wed, dinner) : 4 portions ; dîner de jeudi (thu, dinner) : 4 portions ; dîner de vendredi (fri, dinner) : 4 portions.",
       "Cette liste l'emporte sur les consignes, la demande et les messages : un autre nombre de repas ou d'autres jours écrits ne comptent pas.",
       "Mois : novembre",
       "Session de cuisine : dimanche. Jours écoulés à chaque repas : dîner de lundi 1, dîner de mardi 2, dîner de mercredi 3, dîner de jeudi 4, dîner de vendredi 5.",

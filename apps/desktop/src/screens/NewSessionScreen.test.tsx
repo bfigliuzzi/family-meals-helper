@@ -314,7 +314,7 @@ describe("résultat", () => {
     await user.click(mealBox("Déjeuner de dimanche"));
     await say(user, "un menu");
     expect(model.calls[0]?.user).toContain(
-      "Repas à couvrir (4), un plat chacun : déjeuner de dimanche (sun, lunch) ; dîner de lundi (mon, dinner) ; dîner de mercredi (wed, dinner) ; dîner de jeudi (thu, dinner).",
+      "Repas à couvrir (4), un plat chacun : déjeuner de dimanche (sun, lunch) : 4 portions ; dîner de lundi (mon, dinner) : 4 portions ; dîner de mercredi (wed, dinner) : 4 portions ; dîner de jeudi (thu, dinner) : 4 portions.",
     );
     expect(model.calls[0]?.user).toContain("Session de cuisine : samedi");
   });
@@ -384,6 +384,38 @@ describe("grille des repas", () => {
     await screen.findByRole("heading", { name: "Constats" });
     await user.selectOptions(modeOf("dîner de lundi"), "Minute");
     expect(screen.getByText(/Grille changée/)).toBeTruthy();
+  });
+});
+
+describe("portions (§5.3)", () => {
+  const options = (select: HTMLElement) =>
+    [...(select as HTMLSelectElement).options].map((option) => option.value);
+
+  it("la grille propose 4, 6, 8, 10 ou 12 portions pour chaque repas coché", async () => {
+    const { user, session } = setup([MENU]);
+    await ready();
+    const select = screen.getByRole("combobox", { name: "Portions du dîner de lundi" });
+    expect(options(select)).toEqual(["4", "6", "8", "10", "12"]);
+    expect(screen.queryByRole("combobox", { name: "Portions du déjeuner de lundi" })).toBeNull();
+    await user.selectOptions(select, "8");
+    expect(session.snapshot().meals[0]?.portions).toBe(8);
+  });
+
+  it("sur le menu affiché, les quantités changent sans appel et la durée est dite non recalculée", async () => {
+    const { user, model } = setup([MENU]);
+    await ready();
+    await type(user, "un menu");
+    await user.click(sendButton());
+    const select = await screen.findByRole("combobox", {
+      name: "Portions du dîner de lundi, plat a",
+    });
+    const note = /durée affichée n'a pas été recalculée/;
+    expect(screen.queryByText(note)).toBeNull();
+    expect(screen.getByRole("button", { name: /600 g de poireau|poireau.*600 g/ })).toBeTruthy();
+    await user.selectOptions(select, "6");
+    expect(screen.getByRole("button", { name: /900 g de poireau|poireau.*900 g/ })).toBeTruthy();
+    expect(screen.getByText(note)).toBeTruthy();
+    expect(model.calls).toHaveLength(1);
   });
 });
 

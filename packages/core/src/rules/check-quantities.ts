@@ -1,6 +1,7 @@
 import type { Finding } from "../domain/finding.ts";
+import { dishPortions } from "../domain/menu.ts";
 import type { Menu } from "../domain/menu.ts";
-import { ADULT_PORTIONS, formatGrams } from "./balance-table.ts";
+import { formatGrams } from "./balance-table.ts";
 import type { CheckContext } from "./context.ts";
 import { categoryOf, gramsOf } from "./dish-profile.ts";
 import { QUANTITY_GROUPS } from "./quantity-table.ts";
@@ -25,14 +26,15 @@ export function checkQuantities(menu: Menu, ctx: CheckContext): Finding[] {
         else total += grams;
       }
       if (!present || unknown) continue;
-      const perAdult = total / ADULT_PORTIONS;
+      const portions = dishPortions(dish);
+      const perAdult = total / portions;
       if (perAdult >= group.minPerAdult && perAdult <= group.maxPerAdult) continue;
       findings.push({
         level: "warning",
         rule: "quantity",
         dish: dishIndex,
         ingredient: null,
-        message: `${group.label} : ${formatGrams(total)} g pour ${ADULT_PORTIONS} portions, soit ${formatGrams(perAdult)} g par adulte ; attendu ${group.minPerAdult} à ${group.maxPerAdult} g.`,
+        message: `${group.label} : ${formatGrams(total)} g pour ${portions} portions, soit ${formatGrams(perAdult)} g par adulte ; attendu ${group.minPerAdult} à ${group.maxPerAdult} g.`,
       });
     }
   }

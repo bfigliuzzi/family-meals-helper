@@ -11,6 +11,7 @@ import {
 } from "core";
 import type { CookingMode, Day, Meal, MealSlot, MealTime } from "core";
 import { useId } from "react";
+import { PortionsSelect } from "./PortionsSelect.tsx";
 import { DayBand } from "../../ui/week.tsx";
 import { capitalized, TEXTS } from "./texts.ts";
 
@@ -24,12 +25,14 @@ export function MealGrid({
   disabled,
   onToggle,
   onMode,
+  onPortions,
 }: {
   firstDay: Day;
   meals: readonly Meal[];
   disabled: boolean;
   onToggle: (day: Day, time: MealTime) => void;
   onMode: (day: Day, time: MealTime, mode: CookingMode) => void;
+  onPortions: (day: Day, time: MealTime, portions: number) => void;
 }) {
   const labelId = useId();
   const hintId = useId();
@@ -64,14 +67,15 @@ export function MealGrid({
             <DayBand day={day} />
             {slots.map((slot) => {
               const meal = checked.get(mealKey(slot));
+              const isChecked = meal !== undefined;
               return (
-                <Stack key={slot.time} gap={4} py={4}>
+                <div key={slot.time} className="fmh-meal-cell">
                   <Checkbox
                     color="ink"
                     label={capitalized(MEAL_TIME_LABELS[slot.time])}
                     aria-label={capitalized(mealLabel(slot))}
-                    checked={meal !== undefined}
-                    disabled={disabled || (meal === undefined && full)}
+                    checked={isChecked}
+                    disabled={disabled || (!isChecked && full)}
                     onChange={() => {
                       onToggle(slot.day, slot.time);
                     }}
@@ -94,7 +98,17 @@ export function MealGrid({
                       }}
                     />
                   )}
-                </Stack>
+                  {meal !== undefined && (
+                    <PortionsSelect
+                      label={`Portions du ${mealLabel(slot)}`}
+                      portions={meal.portions}
+                      disabled={disabled}
+                      onChange={(portions) => {
+                        onPortions(slot.day, slot.time, portions);
+                      }}
+                    />
+                  )}
+                </div>
               );
             })}
           </li>

@@ -110,13 +110,24 @@ describe("meat", () => {
     const findings = of(over, "meat");
     expect(findings).toHaveLength(1);
     expect(findings[0]?.message).toContain(
-      "Viande hors volaille : 2 400 g sur le menu, soit 600 g par adulte ; au plus 500 g par adulte (2 000 g sur le menu).",
+      "Viande hors volaille : 2 400 g sur le menu, soit 600 g par adulte ; au plus 500 g par adulte.",
     );
     const exact = menuOf(
       { ingredients: [item("bœuf à braiser", 1000)] },
       { ingredients: [item("bœuf haché", 1000)] },
     );
     expect(of(exact, "meat")).toEqual([]);
+  });
+  it("compte chaque plat avec ses portions réelles : booster un plat n'avertit pas", () => {
+    const boosted = menuOf(
+      { ingredients: [item("bœuf à braiser", 3000)] },
+      { ingredients: [item("bœuf haché", 1000)] },
+    );
+    boosted.dishes[0]!.meals[0].portions = 12;
+    expect(of(boosted, "meat")).toEqual([]);
+    const cured = menuOf({ ingredients: [item("saucisse", 1200)] });
+    cured.dishes[0]!.meals[0].portions = 8;
+    expect(of(cured, "cured-meat")).toEqual([]);
   });
   it("avertit pour 3 plats de viande rouge ou de porc, pas pour 2", () => {
     const three = menuOf(
@@ -154,7 +165,7 @@ describe("cured-meat", () => {
     const over = of(menuOf({ ingredients: [item("saucisse", 700)] }), "cured-meat");
     expect(over).toHaveLength(1);
     expect(over[0]?.message).toContain(
-      "Charcuterie : 700 g sur le menu, soit 175 g par adulte ; au plus 150 g par adulte (600 g sur le menu).",
+      "Charcuterie : 700 g sur le menu, soit 175 g par adulte ; au plus 150 g par adulte.",
     );
     expect(of(menuOf({ ingredients: [item("saucisse", 600)] }), "cured-meat")).toEqual([]);
   });

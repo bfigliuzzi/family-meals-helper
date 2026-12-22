@@ -2,7 +2,7 @@
 
 Source de vérité du produit : ce document décrit ce que fait l'outil aujourd'hui. Validé par l'utilisateur le 12/11/2026, puis tenu à jour. L'histoire des changements, lot par lot, est dans `docs/roadmap.md` et dans git. Les mots du domaine sont définis dans `GLOSSARY.md`.
 
-> **Pas encore dans le code** (décidé par l'utilisateur le 2026-12-22) : les repas minute et express, les repas boostés, un plat servi à deux repas. Les sections 3.1, 5, 6, 7 et 9 décrivent déjà ces règles. Jusqu'à leur livraison, tous les repas sont en batch cook à 4 portions, chacun avec son propre plat : 5 repas au plus, et pas de déjeuner le premier jour. Retirer cette note à la livraison.
+> **Pas encore dans le code** (décidé par l'utilisateur le 2026-12-22) : les repas express, un menu fait seulement de repas minute, un plat servi à deux repas, et la conservation des restes d'un repas boosté sur la fiche (§6.2 et §9). Les sections 3.1, 5, 6, 7 et 9 décrivent déjà ces règles. Jusqu'à leur livraison, un menu garde au moins un repas batch cook, et chaque repas a son propre plat : 5 repas batch cook au plus. Retirer cette note à la livraison.
 
 ## 1. Intention
 
