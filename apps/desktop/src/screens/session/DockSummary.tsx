@@ -1,4 +1,11 @@
-import { MAX_SESSION_MINUTES, checkBudget, durationText, euroText, menuCost } from "core";
+import {
+  MAX_SESSION_MINUTES,
+  checkBudget,
+  durationText,
+  euroText,
+  hasSession,
+  menuCost,
+} from "core";
 import type { CurrentMenu, PriceKeeper, SessionSnapshot } from "core";
 import { useMemo } from "react";
 import { usePriceSnapshot } from "../../usePriceSnapshot.ts";
@@ -41,14 +48,16 @@ export function DockSummary({
       : `${cost.unknown > 0 ? "au moins " : ""}${euroText(cost.total)}`;
   return (
     <div className="fmh-dock-summary" aria-hidden="true">
-      <span>
-        Durée{" "}
-        <strong>
-          {minutes === null
-            ? "non calculée"
-            : `${durationText(minutes)} sur ${durationText(MAX_SESSION_MINUTES)}`}
-        </strong>
-      </span>
+      {hasSession(current.menu) && (
+        <span>
+          Durée{" "}
+          <strong>
+            {minutes === null
+              ? "non calculée"
+              : `${durationText(minutes)} sur ${durationText(MAX_SESSION_MINUTES)}`}
+          </strong>
+        </span>
+      )}
       <span>
         Coût <strong>{costValue}</strong>
         {budget === null ? "" : ` · budget ${euroText(budget)}`}

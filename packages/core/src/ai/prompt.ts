@@ -165,15 +165,15 @@ export function buildUserPrompt(input: {
           "Modifie le menu courant selon le nouveau message : ne change que ce qu'il vise, sauf si une règle l'exige (dis-le dans `note`). Renvoie le menu complet.",
         ];
   const meals = sortMeals(input.meals, input.sessionDay);
-  const batch = meals.filter((meal) => meal.mode === "batch").length;
-  const resold = batch - MAX_BATCH_MEALS;
+  const batch = meals.filter((meal) => meal.mode === "batch");
+  const resold = batch.length - MAX_BATCH_MEALS;
   lines.push(
     `Repas à couvrir (${meals.length}), ${resold > 0 ? "certains servis par le même plat" : "un plat chacun"} : ${meals.map((meal) => `${mealLabel(meal)} (${meal.day}, ${meal.time}${meal.mode === "minute" ? `, repas minute${isExpressMeal(meal) ? " express" : ""}` : ""}) : ${meal.portions} portions`).join(" ; ")}.`,
     "Cette liste l'emporte sur les consignes, la demande et les messages : un autre nombre de repas ou d'autres jours écrits ne comptent pas.",
   );
   if (resold > 0) {
     lines.push(
-      `${batch} repas en batch cook pour ${MAX_BATCH_MEALS} plats au plus : sers au moins ${resold} ${resold > 1 ? "plats" : "plat"} à deux repas.`,
+      `${batch.length} repas en batch cook pour ${MAX_BATCH_MEALS} plats au plus : sers au moins ${resold} ${resold > 1 ? "plats" : "plat"} à deux repas.`,
     );
   }
   if (meals.some(isExpressMeal)) lines.push(EXPRESS_PROMPT_LINE);
@@ -188,10 +188,11 @@ export function buildUserPrompt(input: {
   if (input.budget !== undefined) lines.push(budgetPromptLine(input.budget));
   lines.push(
     `Mois : ${monthName(input.month)}`,
-    `Session de cuisine : ${DAY_LABELS[input.sessionDay]}. Jours écoulés à chaque repas : ${meals
-      .filter((meal) => meal.mode === "batch")
-      .map((meal) => `${mealLabel(meal)} ${daysAfterSession(input.sessionDay, meal.day)}`)
-      .join(", ")}.`,
+    batch.length === 0
+      ? "Pas de session de cuisine : tous les repas sont des repas minute. N'en parle pas dans `note`."
+      : `Session de cuisine : ${DAY_LABELS[input.sessionDay]}. Jours écoulés à chaque repas : ${batch
+          .map((meal) => `${mealLabel(meal)} ${daysAfterSession(input.sessionDay, meal.day)}`)
+          .join(", ")}.`,
     `De saison ce mois-ci (fruits et légumes frais) : ${input.inSeason.join(", ")}`,
     `Ingrédients exclus : ${input.exclusions.length === 0 ? "aucun" : input.exclusions.join(", ")}`,
   );

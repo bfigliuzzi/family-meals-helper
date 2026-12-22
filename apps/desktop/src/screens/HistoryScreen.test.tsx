@@ -114,6 +114,20 @@ describe("HistoryScreen : états", () => {
     expect(document.body.textContent).not.toMatch(INVISIBLE);
   });
 
+  it("un menu sans batch cook : ni session ni durée", async () => {
+    const minuteOnly: HistoryEntry["menu"] = {
+      dishes: MENU.dishes.slice(0, 1).map((dish) => ({
+        ...dish,
+        meals: [minuteMeal("sun", "lunch")],
+        ingredients: dish.ingredients.map((ingredient) => ({ ...ingredient, sameDay: true })),
+      })),
+    };
+    setup([rowOf(1, { menu: minuteOnly })]);
+    await screen.findAllByRole("heading", { level: 3 });
+    expect(screen.getByText("Premier jour : dimanche · 1 repas")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/session|durée/i);
+  });
+
   it("une ancienne entrée et une nouvelle : mêmes plats, mêmes jours", async () => {
     setup([rowOf(2), oldRowOf(1, "2026-11-09")]);
     await screen.findAllByRole("heading", { level: 3 });

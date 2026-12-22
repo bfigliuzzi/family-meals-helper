@@ -834,14 +834,6 @@ describe("champs", () => {
     expect(snapshotOf(h).meals[0]).toEqual({ ...minuteMeal("sun", "lunch"), portions: 8 });
   });
 
-  it("sans repas batch cook, rien ne part", async () => {
-    const h = await harness([valid()]);
-    for (const meal of snapshotOf(h).meals) h.session.setMealMode(meal.day, meal.time, "minute");
-    h.session.setDraft(FIRST);
-    expect(await h.session.send()).toEqual({ ok: false, reason: "no-batch" });
-    expect(h.calls).toHaveLength(0);
-  });
-
   it("`toggleMeal` ignore le déjeuner du premier jour en batch cook et un repas hors de la période", async () => {
     const h = await harness([valid()]);
     h.session.toggleMeal("fri", "dinner");
@@ -1184,13 +1176,13 @@ describe("repas express (§3.1)", () => {
     omelette.meals = [minuteMeal("tue", "lunch")];
     const h = await harness([asReply({ dishes: [...autumnMenu().dishes, omelette] })]);
     h.session.toggleMeal("tue", "lunch");
+    h.session.setMealMode("tue", "lunch", "minute");
     await h.say(FIRST);
     h.session.setExpress("tue", "lunch", true);
     h.session.toggleMeal("tue", "lunch");
     h.session.toggleMeal("tue", "lunch");
     expect(snapshotOf(h).meals).toContainEqual({ ...minuteMeal("tue", "lunch"), express: true });
-    // Une place batch cook libérée, le déjeuner du mardi y passe puis en revient.
-    h.session.toggleMeal("mon", "dinner");
+    // Le déjeuner du mardi passe en batch cook puis en revient.
     h.session.setMealMode("tue", "lunch", "batch");
     h.session.setMealMode("tue", "lunch", "minute");
     expect(shownLunch(h)).toStrictEqual(minuteMeal("tue", "lunch"));

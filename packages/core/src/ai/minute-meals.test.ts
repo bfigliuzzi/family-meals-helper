@@ -55,6 +55,13 @@ describe("composition avec des repas minute", () => {
     expect(prompts).toHaveLength(1);
   });
 
+  it("accepte une grille sans repas batch cook", async () => {
+    const { model, prompts } = fake(asReply({ dishes: [omeletteDish()] }));
+    const result = await compose([minuteMeal("sun", "lunch")], model);
+    expect(result.stop).toBe("valid");
+    expect(prompts).toHaveLength(1);
+  });
+
   it.each([
     [
       "de 11 repas",
@@ -63,7 +70,7 @@ describe("composition avec des repas minute", () => {
         ...(["mon", "tue", "wed", "thu", "fri"] as const).map((day) => minuteMeal(day, "lunch")),
       ],
     ],
-    ["sans repas batch cook", [minuteMeal("mon")]],
+    ["vide", []],
     ["avec un repas minute hors de la période", [batchMeal("mon"), minuteMeal("sat")]],
   ])("refuse avant tout appel une grille %s", async (_, grid) => {
     const { model, prompts } = fake(asReply(menu));
@@ -87,6 +94,13 @@ describe("prompts avec des repas minute", () => {
     expect(user).toContain("déjeuner de dimanche (sun, lunch, repas minute) : 4 portions");
     expect(user).toContain("dîner de lundi (mon, dinner) : 4 portions ;");
     expect(user).toContain("Jours écoulés à chaque repas : dîner de lundi 1,");
+  });
+
+  it("sans repas batch cook, dit qu'il n'y a pas de session et ne compte aucun jour écoulé", () => {
+    const user = buildUserPrompt({ ...base, meals: [minuteMeal("sun", "lunch")] });
+    expect(user).toContain("Pas de session de cuisine");
+    expect(user).not.toContain("Session de cuisine :");
+    expect(user).not.toContain("Jours écoulés");
   });
 
   it("signale à la révision qu'un mode a changé", () => {

@@ -16,6 +16,7 @@ import {
   buildIngredientIndex,
   REFERENTIAL,
   inseeLookup,
+  minuteMeal,
 } from "core";
 import type { HistoryEntry, HistoryRow, ManualPriceRow, OpenPricesSummary } from "core";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -168,6 +169,20 @@ describe("IngredientsScreen : états", () => {
     expect(screen.getByText("Chargement de la liste de courses…")).toBeTruthy();
     await screen.findByRole("heading", { level: 3, name: "Liste de courses" });
     expect(screen.queryByText("Chargement de la liste de courses…")).toBeNull();
+  });
+
+  it("un menu sans batch cook : ni session, ni note « jour même »", async () => {
+    const minuteOnly: HistoryEntry["menu"] = {
+      dishes: MENU.dishes.slice(0, 1).map((dish) => ({
+        ...dish,
+        meals: [minuteMeal("sun", "lunch")],
+        ingredients: dish.ingredients.map((ingredient) => ({ ...ingredient, sameDay: true })),
+      })),
+    };
+    setup([rowOf(1, { menu: minuteOnly })]);
+    await screen.findByRole("heading", { level: 3, name: "Liste de courses" });
+    expect(screen.getByText("Premier jour : dimanche · 1 repas")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/session|jour même/i);
   });
 
   it("une ancienne entrée : la même liste, avec le jour de chaque plat", async () => {

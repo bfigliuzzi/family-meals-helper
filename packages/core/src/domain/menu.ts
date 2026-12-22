@@ -112,6 +112,12 @@ export function isMinuteDish(dish: Dish): boolean {
 export const MenuSchema = z.object({ dishes: z.array(DishSchema) });
 export type Menu = z.infer<typeof MenuSchema>;
 
+// Vrai dès qu'un plat est en batch cook : le menu a alors une session de cuisine, le premier jour. Sinon le premier
+// jour fixe seulement la période, et rien ne parle de session.
+export function hasSession(menu: Menu): boolean {
+  return menu.dishes.some((dish) => !isMinuteDish(dish));
+}
+
 export const DAY_LABELS: Record<Day, string> = {
   mon: "lundi",
   tue: "mardi",
@@ -128,7 +134,8 @@ export function mealLabel(meal: { day: Day; time: MealTime }): string {
   return `${MEAL_TIME_LABELS[meal.time]} de ${DAY_LABELS[meal.day]}`;
 }
 
-// La période couvre le premier jour et les cinq suivants (J à J+5). Le premier jour est aussi le jour de session.
+// La période couvre le premier jour et les cinq suivants (J à J+5). Le premier jour est aussi le jour de session dès
+// qu'un repas est en batch cook.
 export const PERIOD_DAYS = 6;
 // Le plus de repas d'un menu.
 export const MAX_MEALS = 10;

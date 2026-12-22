@@ -12,7 +12,6 @@ import {
 } from "@mantine/core";
 import {
   REFERENTIAL,
-  DAY_LABELS,
   buildIngredientIndex,
   checklistCost,
   dishLetter,
@@ -37,7 +36,7 @@ import { useLatestRead } from "../useLatestRead.ts";
 import { WeekGrid, WeekRow } from "../ui/week.tsx";
 import "./ingredients/ingredients.css";
 import { usePriceSnapshot } from "../usePriceSnapshot.ts";
-import { mealsText, fullDate } from "./history/texts.ts";
+import { firstDayText, mealsText, fullDate } from "./history/texts.ts";
 import { OpenPricesStatus } from "./ingredients/OpenPricesStatus.tsx";
 import { PriceModal } from "./ingredients/PriceModal.tsx";
 import { INGREDIENTS_TEXTS as TEXTS, checkedCountText, myPriceLabel } from "./ingredients/texts.ts";
@@ -167,7 +166,7 @@ function ChecklistView({
             {fullDate(entry.date)}
           </Title>
           <Text size="sm" c="dimmed">
-            Session le {DAY_LABELS[entry.sessionDay]} ·{" "}
+            {firstDayText(entry.sessionDay, entry.menu)} ·{" "}
             {mealsText(entry.menu.dishes.flatMap((dish) => dish.meals).length)}
           </Text>
           <Text size="sm" lineClamp={2} title={request}>

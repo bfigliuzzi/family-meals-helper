@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Detail } from "../domain/detail.ts";
-import { minuteMeal } from "../domain/menu.ts";
+import { minuteMeal, withPortions } from "../domain/menu.ts";
 import type { Menu } from "../domain/menu.ts";
 import { HOUSEHOLD_EQUIPMENT } from "../equipment/household.ts";
 import { buildIngredientIndex } from "../ingredients/index-lookup.ts";
@@ -9,6 +9,7 @@ import { checkMenu } from "../rules/check-menu.ts";
 import { autumnDetail, omeletteSteps } from "../rules/fixtures/detail.ts";
 import { autumnMenu, omeletteDish, phase } from "../rules/fixtures/menus.ts";
 import { checkDetail } from "../scheduling/check-detail.ts";
+import { menuCost } from "../pricing/cost.ts";
 import { SEASON_TABLE } from "../season/season-table.ts";
 import { buildSheetDocument } from "./sheet.ts";
 import type { SheetInput, SheetSteps } from "./sheet.ts";
@@ -111,6 +112,56 @@ describe("fiche avec des repas minute", () => {
     expect(recipes).toContain("8 œufs");
     expect(recipes).toContain("plaque induction");
     expect(() => buildSheetDocument(sheet)).not.toThrow();
+  });
+});
+
+describe("fiche sans repas batch cook", () => {
+  const only: Menu = { dishes: [omeletteDish()] };
+  const sheet = (menu: Menu = only): SheetInput => {
+    const check = checkMenu(menu, {
+      request: "",
+      exclusions: [],
+      month: 11,
+      sessionDay: "sun",
+      meals: menu.dishes.flatMap((dish) => dish.meals),
+      index,
+      seasonTable: SEASON_TABLE,
+      equipment: HOUSEHOLD_EQUIPMENT,
+    });
+    return {
+      sessionDay: "sun",
+      menu,
+      keeping: check.keeping,
+      steps: { kind: "phases", plan: check.session!, reason: "essai" },
+      index,
+      equipment: HOUSEHOLD_EQUIPMENT,
+      cost: { cost: menuCost(menu, index, []), pricedOn: "2026-11-16" },
+    };
+  };
+
+  it("a le menu, les ingrédients, les recettes et le coût, sans rien sur une session", () => {
+    const text = textOf(sheet());
+    for (const expected of [
+      "Fiche cuisine",
+      "Menu",
+      "Ingrédients",
+      "Repas minute",
+      "Coût estimé",
+    ]) {
+      expect(text).toContain(expected);
+    }
+    expect(text).toContain("Cuire l'omelette");
+    expect(text).not.toMatch(/session|batch|durée calculée|Dans la semaine|Quand tout est fini/i);
+    expect(text).not.toContain("jour même");
+  });
+
+  it("garde sa partie « Restes » pour un repas boosté, toujours sans session", () => {
+    const boosted = withPortions(only, [{ ...only.dishes[0]!.meals[0], portions: 8 }]);
+    const text = textOf(sheet(boosted));
+    expect(text).toContain(
+      "Restes\nDimanche, déjeuner — (a) Omelette aux poireaux. \nAu frigo, à finir au plus tard mardi.",
+    );
+    expect(text).not.toMatch(/session/i);
   });
 });
 

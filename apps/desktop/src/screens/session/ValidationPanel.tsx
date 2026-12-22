@@ -1,10 +1,10 @@
 import { Alert, Box, Button, Group, List, Loader, Paper, Stack, Text, Title } from "@mantine/core";
 import { WeekGrid, WeekRow } from "../../ui/week.tsx";
-import { DAY_LABELS, dishLetter, durationText, monthName, portionsNote, printable } from "core";
+import { dishLetter, durationText, monthName, portionsNote, printable, hasSession } from "core";
 import type { HistoryStore, Session, Validation, ValidatedMenu } from "core";
 import { useEffect, useRef } from "react";
 import { PdfActions } from "../history/PdfActions.tsx";
-import { longDate } from "../history/texts.ts";
+import { firstDayText, longDate } from "../history/texts.ts";
 import {
   VALIDATE_TEXTS as T,
   detailAttemptText,
@@ -32,8 +32,8 @@ function Recall({ validated }: { validated: ValidatedMenu }) {
   return (
     <Stack gap="xs" style={{ overflowWrap: "anywhere" }}>
       <Text size="sm">
-        Session le {DAY_LABELS[validated.sessionDay]} · saison : {monthName(validated.month)} ·
-        validé le {longDate(validated.date)}
+        {firstDayText(validated.sessionDay, validated.menu)} · saison : {monthName(validated.month)}{" "}
+        · validé le {longDate(validated.date)}
       </Text>
       <WeekGrid label="Menu validé" dense>
         {validated.menu.dishes.map((dish, index) => (
@@ -119,7 +119,7 @@ export function ValidationPanel({
       <Working
         title={T.writing}
         lines={[
-          { text: detailAttemptText(validation.attempt), dim: false },
+          { text: detailAttemptText(validation.attempt, hasSession(validated.menu)), dim: false },
           { text: T.detailPatience, dim: true },
         ]}
       />
@@ -170,7 +170,9 @@ export function ValidationPanel({
           <Stack gap="xs">
             <Text size="sm">Raison : {printable(validation.reason)}.</Text>
             {received !== "" && <Text size="sm">Message reçu : {received}</Text>}
-            <Text size="sm">{T.fallbackExplain}</Text>
+            <Text size="sm">
+              {hasSession(validated.menu) ? T.fallbackExplain : T.fallbackExplainRecipes}
+            </Text>
             <List size="sm">
               <List.Item>
                 {T.keepPhases} : {T.keepPhasesFree}

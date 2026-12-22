@@ -312,7 +312,7 @@ describe("composition : plus de 5 repas en batch cook", () => {
         exclusions: [],
         month: 11,
         sessionDay: "sun",
-        meals: six,
+        meals: [...dinnersAfter("sun", 5), batchMeal("mon", "lunch")],
         pinned: [],
         history: [],
         maxAttempts: 1,

@@ -17,6 +17,7 @@ import {
 } from "../test/fakes.ts";
 import detailReply from "../test/fixtures/detail-reply.json";
 import menuReply from "../test/fixtures/menu-reply.json";
+import { MINUTE_ONLY_DETAIL, minuteOnlyReply } from "../test/menu.ts";
 import { renderWithMantine } from "../test/render.tsx";
 import { NewSessionScreen } from "./NewSessionScreen.tsx";
 
@@ -396,11 +397,11 @@ describe("vue de validation", () => {
     ).toBeTruthy();
   });
 
-  it("« Commencer une nouvelle session » : écran vide, premier jour et grille gardés, focus sur le champ remonté", async () => {
+  it("« Commencer un nouveau menu » : écran vide, premier jour et grille gardés, focus sur le champ remonté", async () => {
     const { user } = await composed();
     await user.click(validateButton());
     await screen.findByRole("heading", { name: "Menu validé" });
-    await user.click(button("Commencer une nouvelle session"));
+    await user.click(button("Commencer un nouveau menu"));
     expect(await screen.findByRole("heading", { name: "Votre demande" })).toBeTruthy();
     expect(screen.getByText(/Le menu proposé s'affichera ici/)).toBeTruthy();
     expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Dîner de lundi" }).checked).toBe(
@@ -422,6 +423,24 @@ describe("vue de validation", () => {
     await waitFor(() => {
       expect(active()).toBe(field());
     });
+  });
+});
+
+describe("menu sans batch cook", () => {
+  it("se valide et s'enregistre sans un mot sur une session", async () => {
+    const model = fakeMenuModel([minuteOnlyReply(menuReply)], [], [MINUTE_ONLY_DETAIL]);
+    const { user, session, history } = setup({ createModel: model.createModel });
+    for (const meal of session.snapshot().meals) session.toggleMeal(meal.day, meal.time);
+    session.toggleMeal("sun", "lunch");
+    await screen.findByRole("button", { name: "Composer le menu" });
+    await user.type(field(), "une poêlée");
+    await user.click(button("Composer le menu"));
+    await user.click(await screen.findByRole("button", { name: "Valider ce menu" }));
+
+    await screen.findByRole("heading", { name: "Menu validé" });
+    expect(screen.getByText(/Premier jour : dimanche · saison : novembre/)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/session/i);
+    expect(history.added).toHaveLength(1);
   });
 });
 

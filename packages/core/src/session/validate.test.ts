@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Model, ModelReply } from "../ai/model.ts";
 import { DetailSchema } from "../domain/detail.ts";
 import { COMPOSITION_RULES_FR } from "../ai/composition-rules.ts";
+import { minuteMeal } from "../domain/menu.ts";
 import { readHistory } from "../history/history.ts";
 import type { HistoryRow, HistoryStore } from "../ports/history-store.ts";
 import type { SettingsStore } from "../ports/settings-store.ts";
@@ -13,8 +14,8 @@ import { menuCost } from "../pricing/cost.ts";
 import type { PriceLookup } from "../pricing/price.ts";
 import { buildIngredientIndex } from "../ingredients/index-lookup.ts";
 import { REFERENTIAL } from "../ingredients/referential.ts";
-import { asReply, balancedMenu } from "../rules/fixtures/menus.ts";
-import { balancedDetail, balancedDetailLasting } from "../rules/fixtures/detail.ts";
+import { asReply, balancedMenu, omeletteDish } from "../rules/fixtures/menus.ts";
+import { balancedDetail, balancedDetailLasting, omeletteSteps } from "../rules/fixtures/detail.ts";
 import { createSettingsKeeper } from "../settings/settings-keeper.ts";
 import { createSession, isSessionBusy } from "./session.ts";
 import type { SessionDeps, SessionSnapshot, Validation } from "./session.ts";
@@ -902,5 +903,39 @@ describe("jetons", () => {
     expect(h.tokenCalls.count).toBe(1);
     expect(new Set(h.history.added.map((call) => call.token)).size).toBe(1);
     expect(h.history.added).toHaveLength(3);
+  });
+});
+
+describe("menu sans batch cook", () => {
+  const minuteOnly = asReply({ dishes: [omeletteDish()] });
+  const recipe = JSON.stringify({
+    steps: omeletteSteps().map((step) => ({
+      ...step,
+      dishes: ["a"],
+      text: step.text.replaceAll("{f.", "{a."),
+    })),
+    evenings: [],
+  });
+
+  it("se compose, se modifie, se valide, et son entrée se relit dans l'historique", async () => {
+    const h = await harness({ menuReplies: [minuteOnly], detailReplies: [recipe] });
+    for (const meal of h.session.snapshot().meals) h.session.toggleMeal(meal.day, meal.time);
+    // Le déjeuner du premier jour, coché, est en minute.
+    h.session.toggleMeal("sun", "lunch");
+    h.session.setDraft("une omelette");
+    expect(await h.session.send()).toEqual({ ok: true });
+    h.session.setDraft("plus de poireaux");
+    expect(await h.session.send()).toEqual({ ok: true });
+    expect(h.session.snapshot().current?.check.findings).toEqual([]);
+
+    expect(await h.session.validate()).toEqual({ ok: true });
+
+    expect(h.session.snapshot().validation).toMatchObject({ step: "saved", warning: null });
+    const [call] = h.detailCalls;
+    expect(`${call!.system}\n${call!.user}`).not.toMatch(/session/i);
+    // Relue comme au lancement suivant de l'app : depuis les lignes enregistrées.
+    const { items, unreadable } = readHistory(await h.history.store.list());
+    expect(unreadable).toBe(0);
+    expect(items[0]?.entry.menu.dishes[0]?.meals).toEqual([minuteMeal("sun", "lunch")]);
   });
 });

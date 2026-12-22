@@ -16,6 +16,7 @@ import {
   isExpressMeal,
   mealLabel,
   durationText,
+  hasSession,
   isSessionBusy,
   menuCost,
   printable,
@@ -378,6 +379,8 @@ function CurrentMenuView({
     current.stop === "technical-error" ||
     current.stop === "truncated" ||
     current.stop === "refusal";
+  // Sans repas batch cook, il n'y a pas de session : ni jauge de durée, ni mot sur elle.
+  const withSession = hasSession(current.menu);
   const minutes = check.session?.minutes ?? null;
   return (
     <>
@@ -413,18 +416,20 @@ function CurrentMenuView({
         {TEXTS.pinHelp} {TEXTS.avoidHelp}
       </Text>
       <div className="fmh-gauges">
-        <Gauge
-          label="Durée de la session"
-          text={sessionLine(current)}
-          ratio={minutes === null ? null : minutes / MAX_SESSION_MINUTES}
-        />
+        {withSession && (
+          <Gauge
+            label="Durée de la session"
+            text={sessionLine(current)}
+            ratio={minutes === null ? null : minutes / MAX_SESSION_MINUTES}
+          />
+        )}
         <Gauge
           label="Coût"
           text={`${totalText(cost)}${budgetRespectedText(cost, shownBudget)}`}
           ratio={shownBudget === null ? null : cost.total / shownBudget}
         />
       </div>
-      {current.rescaled && minutes !== null && (
+      {current.rescaled && withSession && minutes !== null && (
         <Text size="sm" fw={700}>
           {TEXTS.durationNotRecalculated}
         </Text>

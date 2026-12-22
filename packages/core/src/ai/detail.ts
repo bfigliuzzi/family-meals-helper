@@ -1,6 +1,7 @@
 import { DetailSchema } from "../domain/detail.ts";
 import type { Detail } from "../domain/detail.ts";
 import type { Finding } from "../domain/finding.ts";
+import { hasSession } from "../domain/menu.ts";
 import type { Day, Menu } from "../domain/menu.ts";
 import type { Equipment } from "../equipment/household.ts";
 import type { IngredientIndex } from "../ingredients/index-lookup.ts";
@@ -73,7 +74,7 @@ export async function detailMenu(
     onAttempt?: (attempt: DetailAttempt) => void;
   },
 ): Promise<DetailResult> {
-  const system = buildDetailSystemPrompt(deps.equipment);
+  const system = buildDetailSystemPrompt(deps.equipment, hasSession(input.menu));
   const attempts: DetailAttempt[] = [];
   let stop: StopCause = "max-attempts";
   let technicalError: string | null = null;
