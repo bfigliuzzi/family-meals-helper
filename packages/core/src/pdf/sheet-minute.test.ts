@@ -113,3 +113,22 @@ describe("fiche avec des repas minute", () => {
     expect(() => buildSheetDocument(sheet)).not.toThrow();
   });
 });
+
+describe("fiche avec un repas express", () => {
+  const express: Menu = {
+    dishes: [
+      ...autumnMenu().dishes,
+      soup(),
+      { ...omeletteDish(), meals: [{ ...minuteMeal("sun", "lunch"), express: true }] },
+    ],
+  };
+
+  it("le signale au menu et sur sa recette, et lui seul", () => {
+    const text = textOf({ ...fallback, menu: express });
+    expect(text).toContain("minute express : ");
+    expect(text).toContain("(g) Omelette aux poireaux · express");
+    expect(text).not.toContain("(f) Soupe express · express");
+    expect(textOf(fallback)).not.toContain("express : ");
+    expect(textOf(fallback)).not.toContain("· express");
+  });
+});

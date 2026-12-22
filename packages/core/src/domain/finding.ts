@@ -19,6 +19,7 @@ export type RuleId =
   | "phases"
   | "equipment"
   | "extra-appliance"
+  | "express"
   | "session-length"
   | "detail"
   | "pinned"

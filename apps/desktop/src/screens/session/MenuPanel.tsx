@@ -13,6 +13,7 @@ import {
   dishKey,
   dishLetter,
   mealKey,
+  isExpressMeal,
   mealLabel,
   durationText,
   isSessionBusy,
@@ -112,7 +113,11 @@ function DishRow({
   );
   const keepingText = [
     capitalized(mealLabel(dish.meals[0])),
-    dish.meals[0].mode === "minute" ? "Repas minute" : null,
+    dish.meals[0].mode !== "minute"
+      ? null
+      : isExpressMeal(dish.meals[0])
+        ? "Repas minute express"
+        : "Repas minute",
     keeping?.fridgeDays == null ? null : `Se garde ${String(keeping.fridgeDays)} j au frigo`,
     keeping?.toFreeze === true ? "À congeler" : null,
   ]

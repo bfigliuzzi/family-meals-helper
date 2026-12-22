@@ -1,7 +1,15 @@
 import type { Detail } from "../domain/detail.ts";
 import type { Finding } from "../domain/finding.ts";
 import { FORM_LABELS } from "../domain/ingredient.ts";
-import { DAY_LABELS, dishLetter, isMinuteDish, mealLabel } from "../domain/menu.ts";
+import {
+  DAY_LABELS,
+  dishLetter,
+  isMinuteDish,
+  mealLabel,
+  EXPRESS_MAX_ATTENDED_MINUTES,
+  EXPRESS_MAX_MINUTES,
+  isExpressMeal,
+} from "../domain/menu.ts";
 import type { Day, Menu, MenuIngredient } from "../domain/menu.ts";
 import {
   availableApplianceIds,
@@ -70,8 +78,10 @@ function describeDish(menu: Menu, index: number): string {
     : isEveningDish(dish)
       ? "plat du jour même, aucune étape"
       : `phases : ${listed}`;
-  return `${letter}. ${dish.name} (${mealLabel(dish.meals[0])}${minute ? ", repas minute" : ""}) — ${ingredients} — ${phases}`;
+  return `${letter}. ${dish.name} (${mealLabel(dish.meals[0])}${minute ? `, repas minute${isExpressMeal(dish.meals[0]) ? " express" : ""}` : ""}) — ${ingredients} — ${phases}`;
 }
+
+const EXPRESS_RECIPE_LINE = `Repas express : sa recette tient en ${EXPRESS_MAX_ATTENDED_MINUTES} min de travail à la main au plus, à table en ${EXPRESS_MAX_MINUTES} min au plus, cuisson comprise.`;
 
 export function buildDetailUserPrompt(input: {
   menu: Menu;
@@ -91,6 +101,8 @@ export function buildDetailUserPrompt(input: {
       ? "Ingrédients exclus : aucun."
       : `Ingrédients exclus : ${input.exclusions.map((term) => term.trim()).join(", ")}. N'en ajoute jamais, ni en matière grasse, ni en garniture, ni le jour même, et ne les nomme pas, même pour dire de ne pas en mettre.`,
   ];
+  if (input.menu.dishes.some((dish) => isExpressMeal(dish.meals[0])))
+    lines.push(EXPRESS_RECIPE_LINE);
   const { previous } = input;
   if (previous !== undefined) {
     lines.push(

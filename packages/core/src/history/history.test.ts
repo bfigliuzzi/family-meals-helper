@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { MAX_INSTRUCTIONS_LENGTH } from "../ai/composition-rules.ts";
 import { balancedMenu } from "../rules/fixtures/menus.ts";
+import { minuteMeal } from "../domain/menu.ts";
 import { MAX_CHECKED_BYTES, MAX_PDF_BYTES } from "../ports/history-store.ts";
 import type { HistoryRow } from "../ports/history-store.ts";
 import {
@@ -224,5 +225,18 @@ describe("MAX_CHECKED_BYTES", () => {
     expect(rust).not.toBeNull();
     const value = rust![1]!.split("*").reduce((product, part) => product * Number(part.trim()), 1);
     expect(value).toBe(MAX_CHECKED_BYTES);
+  });
+});
+
+describe("repas express dans l'historique", () => {
+  it("l'entrée le garde, et un repas sans l'option n'en gagne pas le champ", () => {
+    const menu = balancedMenu();
+    menu.dishes[0]!.meals = [{ ...minuteMeal("mon"), express: true }];
+    const entry = entryOf({ menu });
+    const [item] = readHistory([row(1, serializeHistoryEntry(entry))]).items;
+    expect(item!.entry.menu.dishes[0]!.meals).toStrictEqual([
+      { ...minuteMeal("mon"), express: true },
+    ]);
+    expect(item!.entry.menu.dishes[1]!.meals[0]).not.toHaveProperty("express");
   });
 });

@@ -25,10 +25,12 @@ import {
   dinnersAfter,
   dishLetter,
   isInPeriod,
+  isExpressMeal,
   keepMealsInPeriod,
   mealKey,
   minuteMeal,
   sortMeals,
+  withExpress,
   withPortions,
 } from "../domain/menu.ts";
 import type { CookingMode, Day, Meal, MealTime, Menu } from "../domain/menu.ts";
@@ -256,6 +258,9 @@ export interface Session {
   // Donne à un repas (de la grille, du menu affiché ou des deux) 4, 6, 8, 10 ou 12 portions. Le menu affiché est
   // recalculé et recontrôlé tout de suite, sans appel. Ignoré pendant un appel ou une validation.
   setPortions(day: Day, time: MealTime, portions: number): void;
+  // Donne ou retire l'option express à un repas minute coché ; ignoré pour un repas batch cook, pendant un appel ou
+  // une validation. Comme les portions, elle vaut tout de suite pour le menu affiché, recontrôlé sans appel.
+  setExpress(day: Day, time: MealTime, express: boolean): void;
   // Ignoré pendant un appel. Garde le texte tel quel ; s'il est lisible (`readEuroInput` : vide ou de 0,01 à 10000 €)
   // il devient le budget (vide : aucun plafond), sinon `budget` garde sa dernière valeur et `budgetInvalid` passe à
   // vrai.
@@ -910,6 +915,54 @@ export function createSession(deps: SessionDeps): Session {
     publish({ meals, current: rescale(shown, { ...served, portions }), blocked: null });
   }
 
+  // Le menu affiché avec l'option express de la grille, pour chaque repas qu'il sert dans le même mode (un mode
+  // différent attend une nouvelle composition). `composed` suit, pour qu'un recalcul des portions garde l'option.
+  function followExpress(shown: CurrentMenu, meals: readonly Meal[]): CurrentMenu {
+    if (composed === null) return shown;
+    const grid = new Map(meals.map((meal) => [mealKey(meal), meal]));
+    let changed = false;
+    const follow = (served: Meal): Meal => {
+      const asked = grid.get(mealKey(served));
+      if (asked === undefined || asked.mode !== served.mode) return served;
+      if (isExpressMeal(asked) === isExpressMeal(served)) return served;
+      changed = true;
+      return withExpress(served, isExpressMeal(asked));
+    };
+    const followMenu = (menu: Menu): Menu => ({
+      dishes: menu.dishes.map((dish) => {
+        const [first, ...others] = dish.meals;
+        return { ...dish, meals: [follow(first), ...others.map(follow)] };
+      }),
+    });
+    const menu = followMenu(shown.menu);
+    if (!changed) return shown;
+    composed = { ...composed, menu: followMenu(composed.menu) };
+    const served = shown.meals.map(follow);
+    return {
+      ...shown,
+      menu,
+      meals: served,
+      check: checkMenu(menu, { ...composed.ctx, meals: served }),
+    };
+  }
+
+  // Publie la grille et, avec elle, le menu affiché si l'option express d'un de ses repas en dépend.
+  function publishGrid(meals: readonly Meal[]): void {
+    const shown = current.current;
+    const followed = shown === null ? null : followExpress(shown, meals);
+    publish(followed === shown ? { meals } : { meals, current: followed, blocked: null });
+  }
+
+  function setExpress(day: Day, time: MealTime, express: boolean): void {
+    if (isSessionBusy(current) || current.validation !== null) return;
+    const key = mealKey({ day, time });
+    const meal = current.meals.find((candidate) => mealKey(candidate) === key);
+    if (meal === undefined || meal.mode !== "minute" || isExpressMeal(meal) === express) return;
+    publishGrid(
+      current.meals.map((other) => (other === meal ? withExpress(meal, express) : other)),
+    );
+  }
+
   function setInstructions(text: string): void {
     if (isSessionBusy(current) || current.validation !== null || text === current.instructions) {
       return;
@@ -946,6 +999,7 @@ export function createSession(deps: SessionDeps): Session {
     },
     setInstructions,
     setPortions,
+    setExpress,
     restoreInstructions() {
       setInstructions(COMPOSITION_RULES_FR);
     },
@@ -974,10 +1028,13 @@ export function createSession(deps: SessionDeps): Session {
           .flatMap((dish) => dish.meals)
           .find((meal) => mealKey(meal) === key);
         const batch = served?.mode !== "minute" && canBecomeBatch(sessionDay, meals, { day, time });
-        const added = {
-          ...(batch ? batchMeal(day, time) : minuteMeal(day, time)),
-          portions: served?.portions ?? DEFAULT_PORTIONS,
-        };
+        const added = withExpress(
+          {
+            ...(batch ? batchMeal(day, time) : minuteMeal(day, time)),
+            portions: served?.portions ?? DEFAULT_PORTIONS,
+          },
+          served?.express === true,
+        );
         publish({ meals: sortMeals([...meals, added], sessionDay) });
       }
     },
@@ -988,7 +1045,10 @@ export function createSession(deps: SessionDeps): Session {
       const meal = meals.find((candidate) => mealKey(candidate) === key);
       if (meal === undefined || meal.mode === mode) return;
       if (mode === "batch" && !canBecomeBatch(sessionDay, meals, meal)) return;
-      publish({ meals: meals.map((other) => (other === meal ? { ...meal, mode } : other)) });
+      // Le repas repart sans l'option express : elle disparaît en batch cook et ne revient pas seule.
+      publishGrid(
+        meals.map((other) => (other === meal ? withExpress({ ...meal, mode }, false) : other)),
+      );
     },
     setBudgetDraft(value) {
       if (isSessionBusy(current)) return;

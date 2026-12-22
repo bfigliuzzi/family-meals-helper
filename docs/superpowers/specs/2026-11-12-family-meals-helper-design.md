@@ -2,7 +2,7 @@
 
 Source de vérité du produit : ce document décrit ce que fait l'outil aujourd'hui. Validé par l'utilisateur le 12/11/2026, puis tenu à jour. L'histoire des changements, lot par lot, est dans `docs/roadmap.md` et dans git. Les mots du domaine sont définis dans `GLOSSARY.md`.
 
-> **Pas encore dans le code** (décidé par l'utilisateur le 2026-12-22) : les repas express, un menu fait seulement de repas minute, un plat servi à deux repas, et la conservation des restes d'un repas boosté sur la fiche (§6.2 et §9). Les sections 3.1, 5, 6, 7 et 9 décrivent déjà ces règles. Jusqu'à leur livraison, un menu garde au moins un repas batch cook, et chaque repas a son propre plat : 5 repas batch cook au plus. Retirer cette note à la livraison.
+> **Pas encore dans le code** (décidé par l'utilisateur le 2026-12-22) : un menu fait seulement de repas minute, un plat servi à deux repas, et la conservation des restes d'un repas boosté sur la fiche (§6.2 et §9). Les sections 3.1, 5, 6, 7 et 9 décrivent déjà ces règles. Jusqu'à leur livraison, un menu garde au moins un repas batch cook, et chaque repas a son propre plat : 5 repas batch cook au plus. Retirer cette note à la livraison.
 
 ## 1. Intention
 
@@ -33,6 +33,7 @@ Les termes du domaine (menu courant, constat, règle bloquante, appareil d'appoi
   - **batch cook** (par défaut) : préparé pendant la session de cuisine ;
   - **minute** : cuisiné juste avant de manger, sans limite de durée ;
   - **minute express** : 15 min de préparation au plus, et 30 min au plus avant de manger, cuisson comprise.
+- L'option express se choisit dans la grille. Choisie ou retirée après la composition, elle vaut tout de suite pour le menu affiché, recontrôlé sans appel. Elle disparaît quand le repas repasse en batch cook.
 - **Portions** : 4 portions adultes pleines par repas. L'utilisateur peut booster un repas à 6, 8, 10 ou 12 portions, pour avoir des restes. Ces restes sont libres : le menu ne les affecte à aucun repas.
 - **Au lancement de l'app** : premier jour le dimanche, les 5 dîners du lundi au vendredi cochés, en batch cook, à 4 portions. La grille n'est pas gardée d'un lancement à l'autre. Quand le premier jour change, les repas cochés encore dans la période le restent, les autres sont retirés.
 - **CLI** : pas de grille. Elle compose de 1 à 5 dîners (nombre lu dans la demande, 5 par défaut), en batch cook, à 4 portions, à partir du lendemain de la session.
@@ -244,7 +245,7 @@ Un menu a 60 grandes phases au plus.
 - `phases` : la forme des étapes, et les dépendances circulaires ;
 - `equipment` : une étape utilise un appareil absent de l'équipement (ou rendu indisponible dans les Réglages) ;
 - `extra-appliance` : plus d'un appareil d'appoint pour la session, ou pour un même repas minute ;
-- `express` : un repas express demande plus de 15 min de travail à la main, ou plus de 30 min en tout, d'après ses étapes. C'est un `warning`, renvoyé une fois à l'IA ;
+- `express` : un repas express demande plus de 15 min de travail à la main, ou plus de 30 min en tout, d'après ses étapes (le travail à la main est la somme des étapes qui occupent la personne ; le temps en tout est celui de leur planning). C'est un `warning`, renvoyé une fois à l'IA. L'IA ne le reçoit en retour qu'à la composition : un dépassement dans la recette rédigée à la validation n'est ni renvoyé ni imprimé ;
 - `session-length` : plus de 3 h (180 minutes) donne un `error`, dont le message nomme le plat qui finit le plus tard.
 
 L'objectif de 2 h à 2 h 30 ne déclenche aucun constat : il est demandé dans le prompt et rappelé dans l'affichage et dans le message `session-length`.
