@@ -27,16 +27,24 @@ function gramsIn(profile: DishProfile, categories: readonly Category[]): number 
   return categories.reduce((sum, category) => sum + (profile.grams.get(category) ?? 0), 0);
 }
 
-// Les grammes par adulte sur tout le menu : plat par plat, avec ses portions réelles (conception §6.3).
+// Les grammes par adulte sur tout le menu : plat par plat, avec ses portions réelles, à chacun de ses repas
+// (conception §6.3).
 function gramsPerAdult(
   menu: Menu,
   profiles: readonly DishProfile[],
   categories: readonly Category[],
 ): number {
   return profiles.reduce(
-    (sum, profile, i) => sum + gramsIn(profile, categories) / dishPortions(menu.dishes[i]!),
+    (sum, profile, i) =>
+      sum +
+      (gramsIn(profile, categories) / dishPortions(menu.dishes[i]!)) * menu.dishes[i]!.meals.length,
     0,
   );
+}
+
+// Les plafonds en nombre de plats se comptent en repas : un plat servi deux fois compte pour 2.
+function mealCount(menu: Menu, dishes: readonly number[]): number {
+  return dishes.reduce((count, dish) => count + menu.dishes[dish]!.meals.length, 0);
 }
 
 function hasAny(profile: DishProfile, categories: readonly Category[]): boolean {
@@ -110,12 +118,13 @@ function checkMeat(menu: Menu, profiles: readonly DishProfile[]): Finding[] {
     );
   }
   const dishes = profiles.flatMap((profile, i) => (hasAny(profile, categories) ? [i] : []));
-  if (dishes.length > RED_MEAT_DISHES_MAX) {
+  const served = mealCount(menu, dishes);
+  if (served > RED_MEAT_DISHES_MAX) {
     findings.push(
       capFinding(
         menu,
         "meat",
-        `Viande rouge ou porc : ${dishes.length} plats ; au plus ${RED_MEAT_DISHES_MAX}.`,
+        `Viande rouge ou porc : ${served} plats ; au plus ${RED_MEAT_DISHES_MAX}.`,
         dishes,
       ),
     );
@@ -127,12 +136,13 @@ function checkCuredMeat(menu: Menu, profiles: readonly DishProfile[]): Finding[]
   const findings: Finding[] = [];
   const categories: Category[] = ["cured-meat"];
   const dishes = profiles.flatMap((profile, i) => (hasAny(profile, categories) ? [i] : []));
-  if (dishes.length > CURED_MEAT_DISHES_MAX) {
+  const served = mealCount(menu, dishes);
+  if (served > CURED_MEAT_DISHES_MAX) {
     findings.push(
       capFinding(
         menu,
         "cured-meat",
-        `Charcuterie : ${dishes.length} plats ; au plus ${CURED_MEAT_DISHES_MAX}.`,
+        `Charcuterie : ${served} plats ; au plus ${CURED_MEAT_DISHES_MAX}.`,
         dishes,
       ),
     );
@@ -163,16 +173,22 @@ function checkSameProtein(
   profiles: readonly DishProfile[],
 ): Finding[] {
   const findings: Finding[] = [];
-  const meals = menu.dishes.map((dish) => dish.meals[0]);
-  for (const [first, second] of followingMeals(meals, ctx.sessionDay)) {
+  const served = menu.dishes.flatMap((dish, i) => dish.meals.map((meal) => ({ meal, dish: i })));
+  const meals = served.map((entry) => entry.meal);
+  for (const [before, after] of followingMeals(meals, ctx.sessionDay)) {
+    const first = served[before]!.dish;
+    const second = served[after]!.dish;
+    // Un plat qui se suit lui-même : c'est `menu-shape` qui le refuse.
+    if (first === second) continue;
     const protein = profiles[second]!.mainProtein;
     if (protein === null || protein !== profiles[first]!.mainProtein) continue;
-    const named = (i: number): string => `« ${menu.dishes[i]!.name} » (${mealLabel(meals[i]!)})`;
+    const named = (position: number): string =>
+      `« ${menu.dishes[served[position]!.dish]!.name} » (${mealLabel(meals[position]!)})`;
     findings.push(
       warning(
         "same-protein",
         second,
-        `deux repas qui se suivent avec la même protéine principale (${PROTEIN_LABELS[protein]}) : ${named(first)} et ${named(second)} ; change-en un. ${KEEP_REQUESTED_DISH_FR}`,
+        `deux repas qui se suivent avec la même protéine principale (${PROTEIN_LABELS[protein]}) : ${named(before)} et ${named(after)} ; change-en un. ${KEEP_REQUESTED_DISH_FR}`,
       ),
     );
   }

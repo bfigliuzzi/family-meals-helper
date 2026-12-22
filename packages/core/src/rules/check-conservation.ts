@@ -41,12 +41,24 @@ export interface DishKeeping {
   fridgeDays: number | null;
   // Nom reçu de l'ingrédient le plus fragile.
   limitedBy: string | null;
+  // Du repas le plus tardif du plat.
   daysAfterSession: number;
+  // Au moins une part du plat est à congeler.
   toFreeze: boolean;
+  // Les repas dont la part est à congeler, dans l'ordre : un plat à deux repas est jugé pour chacun.
+  frozen: Meal[];
   // Congélation de la partie préparée d'avance ; null : le plat n'a aucun ingrédient préparé d'avance.
   freeze: Freeze | null;
   // Une entrée par repas boosté du plat : ce que devient son surplus.
   leftovers: Leftovers[];
+}
+
+// Quand une partie seulement des parts d'un plat se congèle, celles à congeler (« la part du dîner de jeudi ») ;
+// `null` quand aucune ou toutes le sont.
+export function frozenShare(dish: Dish, keeping: DishKeeping | undefined): string | null {
+  const frozen = keeping?.frozen ?? [];
+  if (frozen.length === 0 || frozen.length === dish.meals.length) return null;
+  return frozen.map((meal) => `la part du ${mealLabel(meal)}`).join(" et ");
 }
 
 // `freeze` : surplus mis à part et congelé dès la fin de la session. `fridge` : au frigo, à finir au plus tard
@@ -190,14 +202,10 @@ export function improvesOrder(candidate: OrderScore, current: OrderScore): boole
   return candidate.errors < current.errors || candidate.frozen < current.frozen;
 }
 
-function scoreOf(traits: readonly DishTraits[], served: readonly number[]): OrderScore {
-  const score: OrderScore = { errors: 0, frozen: 0 };
-  for (const [i, trait] of traits.entries()) {
-    const verdict = judge(trait, served[i]!);
-    if (verdict.error) score.errors++;
-    if (verdict.toFreeze) score.frozen++;
-  }
-  return score;
+// Un repas et le plat qui le sert, par son indice dans le menu.
+interface Serving {
+  meal: Meal;
+  dish: number;
 }
 
 // Paires de repas qui se suivent avec la même protéine principale (règle `same-protein`), notées par les indices des
@@ -205,16 +213,34 @@ function scoreOf(traits: readonly DishTraits[], served: readonly number[]): Orde
 // chronologique.
 function sameProteinPairs(
   proteins: readonly (Protein | null)[],
-  meals: readonly Meal[],
+  servings: readonly Serving[],
   firstDay: Day,
 ): Set<string> {
   const pairs = new Set<string>();
-  for (const [i, j] of followingMeals(meals, firstDay)) {
-    if (proteins[i] !== null && proteins[i] === proteins[j]) {
+  const meals = servings.map((serving) => serving.meal);
+  for (const [before, after] of followingMeals(meals, firstDay)) {
+    const i = servings[before]!.dish;
+    const j = servings[after]!.dish;
+    if (i !== j && proteins[i] !== null && proteins[i] === proteins[j]) {
       pairs.add(`${Math.min(i, j)}-${Math.max(i, j)}`);
     }
   }
   return pairs;
+}
+
+// Ce que coûte un ordre : les parts servies trop tard, non congelables (erreurs) ou à congeler.
+function scoreOf(
+  traits: readonly DishTraits[],
+  servings: readonly Serving[],
+  ctx: CheckContext,
+): OrderScore {
+  const score: OrderScore = { errors: 0, frozen: 0 };
+  for (const { meal, dish } of servings) {
+    const verdict = judge(traits[dish]!, daysAfterSession(ctx.sessionDay, meal.day));
+    if (verdict.error) score.errors++;
+    if (verdict.toFreeze) score.frozen++;
+  }
+  return score;
 }
 
 function conservationFindings(
@@ -226,14 +252,20 @@ function conservationFindings(
   const keeping: DishKeeping[] = [];
   for (const [i, dish] of menu.dishes.entries()) {
     const trait = traits[i]!;
-    const served = daysAfterSession(ctx.sessionDay, dish.meals[0].day);
+    const meals = sortMeals(dish.meals, ctx.sessionDay);
+    const served = daysAfterSession(ctx.sessionDay, meals.at(-1)!.day);
+    // Le repas le plus tardif décide de l'erreur ; chaque repas, de la congélation de sa part.
     const verdict = judge(trait, served);
+    const frozen = meals.filter(
+      (meal) => judge(trait, daysAfterSession(ctx.sessionDay, meal.day)).toFreeze,
+    );
     keeping.push({
       dish: i,
       fridgeDays: trait.fridgeDays,
       limitedBy: trait.limitedBy,
       daysAfterSession: served,
-      toFreeze: verdict.toFreeze,
+      toFreeze: frozen.length > 0,
+      frozen,
       freeze: trait.prepared ? trait.freeze : null,
       leftovers: dish.meals
         .filter((meal) => meal.portions > DEFAULT_PORTIONS)
@@ -262,8 +294,36 @@ function conservationFindings(
   return { findings, keeping };
 }
 
+// Les repas rangés par plat, les plats pris dans l'ordre de `order` : chacun reçoit les premiers repas libres qui ne se
+// suivent pas. `null` s'il n'y a aucun rangement.
+function placeMeals(
+  order: readonly number[],
+  menu: Menu,
+  slots: readonly Meal[],
+  following: ReadonlySet<string>,
+): Serving[] | null {
+  const free = slots.map(() => true);
+  const placed: Serving[] = [];
+  // Place le repas numéro `meal` du plat `position`, à partir du repas libre `from`.
+  const place = (position: number, meal: number, from: number, taken: number[]): boolean => {
+    const dish = order[position];
+    if (dish === undefined) return true;
+    if (meal === menu.dishes[dish]!.meals.length) return place(position + 1, 0, 0, []);
+    for (let slot = from; slot < slots.length; slot++) {
+      if (!free[slot] || taken.some((other) => following.has(`${other}-${slot}`))) continue;
+      free[slot] = false;
+      placed.push({ meal: slots[slot]!, dish });
+      if (place(position, meal + 1, slot + 1, [...taken, slot])) return true;
+      free[slot] = true;
+      placed.pop();
+    }
+    return false;
+  };
+  return place(0, 0, 0, []) ? placed : null;
+}
+
 // Ordre candidat : les plats les plus fragiles d'abord (durée croissante, `null` en dernier ; à égalité,
-// celui qui ne se congèle pas d'abord), rangés sur les repas du menu dans l'ordre. Le tri ne trouve pas
+// celui qui ne se congèle pas d'abord), rangés sur les repas du menu dans l'ordre (`placeMeals`). Le tri ne trouve pas
 // toujours le meilleur ordre ; `improvesOrder` empêche qu'il ajoute une erreur, et l'ordre n'est pas proposé
 // s'il crée une paire de repas qui se suivent avec la même protéine principale qui n'existait pas.
 function orderFinding(
@@ -273,9 +333,10 @@ function orderFinding(
 ): Finding | null {
   // Seuls les plats batch cook se déplacent, entre repas batch cook.
   const order = menu.dishes.flatMap((dish, i) => (isMinuteDish(dish) ? [] : [i]));
-  const currentMeals = menu.dishes.map((dish) => dish.meals[0]);
-  const meals = sortMeals(
-    order.map((i) => currentMeals[i]!),
+  const current = menu.dishes.flatMap((dish, i) => dish.meals.map((meal) => ({ meal, dish: i })));
+  const fixed = current.filter((serving) => isMinuteDish(menu.dishes[serving.dish]!));
+  const slots = sortMeals(
+    order.flatMap((i) => menu.dishes[i]!.meals),
     ctx.sessionDay,
   );
   order.sort((a, b) => {
@@ -287,25 +348,23 @@ function orderFinding(
     if (left.freeze !== right.freeze) return FREEZE_RANK[right.freeze] - FREEZE_RANK[left.freeze];
     return a - b;
   });
-  const servedOn = (meal: Meal): number => daysAfterSession(ctx.sessionDay, meal.day);
-  const currentServed = currentMeals.map(servedOn);
-  const current = scoreOf(traits, currentServed);
-  const candidateMeals: Meal[] = [...currentMeals];
-  for (const [position, dishIndex] of order.entries()) {
-    candidateMeals[dishIndex] = meals[position]!;
-  }
-  const candidateServed = candidateMeals.map(servedOn);
-  const candidate = scoreOf(traits, candidateServed);
-  if (!improvesOrder(candidate, current)) return null;
+  const following = new Set(
+    followingMeals(slots, ctx.sessionDay).map(([first, second]) => `${first}-${second}`),
+  );
+  const placed = placeMeals(order, menu, slots, following);
+  if (placed === null) return null;
+  const candidate = [...placed, ...fixed];
+  if (!improvesOrder(scoreOf(traits, candidate, ctx), scoreOf(traits, current, ctx))) return null;
   const proteins = menu.dishes.map((dish) => profileDish(dish, ctx.index).mainProtein);
   // Toutes les paires de même protéine de l'ordre candidat existent déjà dans l'ordre actuel.
-  const existing = sameProteinPairs(proteins, currentMeals, ctx.sessionDay);
-  for (const pair of sameProteinPairs(proteins, candidateMeals, ctx.sessionDay)) {
+  const existing = sameProteinPairs(proteins, current, ctx.sessionDay);
+  for (const pair of sameProteinPairs(proteins, candidate, ctx.sessionDay)) {
     if (!existing.has(pair)) return null;
   }
-  const proposal = order.map(
-    (dishIndex, position) => `${mealLabel(meals[position]!)} « ${menu.dishes[dishIndex]!.name} »`,
-  );
+  const proposal = sortMeals(
+    placed.map(({ meal, dish }) => ({ ...meal, dish })),
+    ctx.sessionDay,
+  ).map((meal) => `${mealLabel(meal)} « ${menu.dishes[meal.dish]!.name} »`);
   return {
     level: "warning",
     rule: "day-order",

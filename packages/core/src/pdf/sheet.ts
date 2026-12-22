@@ -16,6 +16,7 @@ import {
   dishLetter,
   dishPortions,
   isMinuteDish,
+  mealKey,
   portionsNote,
   sortMeals,
 } from "../domain/menu.ts";
@@ -25,6 +26,7 @@ import type { Equipment } from "../equipment/household.ts";
 import type { IngredientIndex } from "../ingredients/index-lookup.ts";
 import { sheetCostText, sheetPricesNotice } from "../pricing/cost-text.ts";
 import type { MenuCost } from "../pricing/cost.ts";
+import { frozenShare } from "../rules/check-conservation.ts";
 import type { DishKeeping } from "../rules/check-conservation.ts";
 import { SAFETY_NOTE_FR } from "../rules/conservation-table.ts";
 import { isVegetarian } from "../rules/dish-profile.ts";
@@ -201,7 +203,11 @@ function sheetSteps(input: SheetInput): SheetStep[] {
   });
 }
 
-function fridgeText(keeping: DishKeeping | undefined): string {
+function fridgeText(dish: Dish, keeping: DishKeeping | undefined): string {
+  const share = frozenShare(dish, keeping);
+  if (share !== null) {
+    return `mettre à part ${share} et la congeler dès qu'elle est froide ; le reste au frigo ${keeping?.fridgeDays} j`;
+  }
   if (keeping?.toFreeze === true) return "congeler dès qu'il est froid";
   const days = keeping?.fridgeDays ?? null;
   const freeze = keeping?.freeze == null ? "" : FREEZE_AFTER[keeping.freeze];
@@ -236,6 +242,7 @@ function keepingNotes(input: SheetInput, rows: readonly SheetStep[]): Map<SheetS
       const note =
         finals.get(letter) === row
           ? `dès que c'est prêt : refroidir vite, 2 h max à température ambiante, puis ${fridgeText(
+              input.menu.dishes.find((_, i) => dishLetter(i) === letter)!,
               input.keeping.find((entry) => dishLetter(entry.dish) === letter),
             )}`
           : heapNote(rows, row, letter);
@@ -329,7 +336,11 @@ function lead(rows: readonly SheetStep[], position: number): string {
 function finalStep(input: SheetInput, rows: readonly SheetStep[]): TextRun[] {
   const frozen = input.keeping
     .filter((entry) => entry.toFreeze)
-    .map((entry) => `${dishLetter(entry.dish)}. ${input.menu.dishes[entry.dish]?.name ?? ""}`);
+    .map((entry) => {
+      const dish = input.menu.dishes[entry.dish]!;
+      const share = frozenShare(dish, entry);
+      return `${dishLetter(entry.dish)}. ${dish.name}${share === null ? "" : ` (${share})`}`;
+    });
   let last = -1;
   for (const [i, row] of rows.entries()) {
     if (last === -1 || row.entry.end >= rows[last]!.entry.end) last = i;
@@ -511,17 +522,25 @@ function menuPart(
         : evening
           ? "jour même"
           : appliancesOf(rows, dishLetter(i), input.equipment);
+    const meals = sortMeals(dish.meals, input.sessionDay);
+    const share = frozenShare(dish, keep);
     const freeze: TableCell = evening
       ? "—"
       : keep?.toFreeze === true
-        ? { text: "à congeler", bold: true }
+        ? {
+            text:
+              share === null
+                ? "à congeler"
+                : `part de ${keep.frozen.map((meal) => `${DAY_LABELS[meal.day].slice(0, 3)}.`).join(", ")}`,
+            bold: true,
+          }
         : keep?.freeze == null
           ? "—"
           : FREEZE_SHORT[keep.freeze];
     return [
       { text: dishLetter(i), bold: true },
       clean(`${dish.name}${isVegetarian(dish, index) ? " (V)" : ""}${portionsNote(dish)}`),
-      shortMealLabel(dish.meals[0]),
+      meals.map(shortMealLabel).join("\n"),
       cooking,
       evening ? "—" : keep?.fridgeDays == null ? "non calculé" : `${keep.fridgeDays} j`,
       freeze,
@@ -592,15 +611,29 @@ function ingredientsPart(
   return content;
 }
 
-function weekCell(input: SheetInput, dish: Dish, i: number): Content[] {
+// Le menu où le plat `i` n'a que la part de `meal` : de quoi écrire ce qu'on ajoute à ce repas-là, pièces arrondies
+// au-dessus.
+function mealShare(menu: Menu, i: number, meal: Meal): Menu {
+  const dish = menu.dishes[i]!;
+  const factor = meal.portions / dishPortions(dish);
+  if (factor === 1) return menu;
+  const ingredients = dish.ingredients.map((ingredient) => {
+    const qty = ingredient.qty * factor;
+    return { ...ingredient, qty: ingredient.unit === "piece" ? Math.ceil(qty - 1e-6) : qty };
+  });
+  return { dishes: menu.dishes.with(i, { ...dish, ingredients }) };
+}
+
+function weekCell(input: SheetInput, dish: Dish, meal: Meal, i: number): Content[] {
   const { steps, keeping, menu, index } = input;
   const runs: Content[] = [
     {
-      text: `${capitalized(DAY_LABELS[dish.meals[0].day])}, ${MEAL_TIME_LABELS[dish.meals[0].time]}. `,
+      text: `${capitalized(DAY_LABELS[meal.day])}, ${MEAL_TIME_LABELS[meal.time]}. `,
       bold: true,
     },
   ];
-  if (keeping.find((entry) => entry.dish === i)?.toFreeze === true) {
+  const frozen = keeping.find((entry) => entry.dish === i)?.frozen ?? [];
+  if (frozen.some((other) => mealKey(other) === mealKey(meal))) {
     runs.push("La veille : passer du congélateur au frigo. ");
   }
   const sameDay = dish.ingredients.flatMap((ingredient, position) =>
@@ -608,7 +641,7 @@ function weekCell(input: SheetInput, dish: Dish, i: number): Content[] {
   );
   if (sameDay.length > 0) {
     // Le rendu des repères donne la quantité et la forme : « 600 g de cabillaud (surgelé) + 300 g de riz complet ».
-    const added = renderStepText(`{${sameDay.join("/")}}`, menu, index).map((run) => ({
+    const added = renderStepText(`{${sameDay.join("/")}}`, mealShare(menu, i, meal), index).map((run) => ({
       ...run,
       text: clean(run.text),
     }));
@@ -632,7 +665,9 @@ function weekCell(input: SheetInput, dish: Dish, i: number): Content[] {
 function weekPart(input: SheetInput): Content[] {
   const order = sortMeals(
     input.menu.dishes.flatMap((dish, i) =>
-      isMinuteDish(dish) ? [] : [{ ...dish.meals[0], dish, i }],
+      isMinuteDish(dish)
+        ? []
+        : dish.meals.map((meal) => ({ day: meal.day, time: meal.time, meal, dish, i })),
     ),
     input.sessionDay,
   );
@@ -641,9 +676,9 @@ function weekPart(input: SheetInput): Content[] {
       { text: "", bold: true },
       { text: "Le jour J", bold: true },
     ],
-    ...order.map(({ dish, i }): TableCell[] => [
+    ...order.map(({ dish, meal, i }): TableCell[] => [
       { text: dishLetter(i), bold: true },
-      { text: weekCell(input, dish, i) },
+      { text: weekCell(input, dish, meal, i) },
     ]),
   ];
   return [

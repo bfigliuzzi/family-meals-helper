@@ -110,8 +110,10 @@ export function mealLabel(meal: { day: Day; time: MealTime }): string {
 export const PERIOD_DAYS = 6;
 // Le plus de repas d'un menu.
 export const MAX_MEALS = 10;
-// Le plus de plats batch cook d'un menu. Un plat ne sert encore qu'un repas : c'est aussi le plus de repas batch cook.
+// Le plus de plats batch cook d'un menu. Au-delà de ce nombre de repas batch cook, des plats en servent deux.
 export const MAX_BATCH_MEALS = 5;
+// Le plus de repas qu'un plat batch cook peut servir.
+export const MAX_MEALS_PER_DISH = 2;
 
 // Un jour et un moment : ce qui désigne un repas.
 export interface MealSlot {

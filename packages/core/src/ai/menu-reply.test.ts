@@ -58,13 +58,6 @@ describe("parseMenuReply", () => {
   });
   it.each([
     ["aucun repas", []],
-    [
-      "deux repas",
-      [
-        { day: "mon", time: "dinner" },
-        { day: "tue", time: "dinner" },
-      ],
-    ],
     ["un jour inconnu", [{ day: "xyz", time: "dinner" }]],
     ["un moment inconnu", [{ day: "mon", time: "brunch" }]],
   ])("refuse un plat avec %s", (_, meals) => {

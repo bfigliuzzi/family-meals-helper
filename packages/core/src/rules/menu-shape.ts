@@ -1,8 +1,16 @@
 import { isBlankWhenPrinted } from "../ai/printable.ts";
 import type { Finding } from "../domain/finding.ts";
 import type { Category } from "../domain/ingredient.ts";
-import { MAX_BATCH_MEALS, isMinuteDish, mealKey, mealLabel, sortMeals } from "../domain/menu.ts";
-import type { Menu } from "../domain/menu.ts";
+import {
+  MAX_BATCH_MEALS,
+  MAX_MEALS_PER_DISH,
+  followingMeals,
+  isMinuteDish,
+  mealKey,
+  mealLabel,
+  sortMeals,
+} from "../domain/menu.ts";
+import type { Day, Dish, Meal, Menu } from "../domain/menu.ts";
 import { lightNormalize } from "../ingredients/normalize.ts";
 import type { CheckContext } from "./context.ts";
 import { MAX_SESSION_PHASES } from "../scheduling/plan-session.ts";
@@ -73,6 +81,39 @@ function sizeFindings(menu: Menu): Finding[] {
   return findings;
 }
 
+// Les repas d'un plat : un seul pour un repas minute ; sinon 2 au plus, qui ne se suivent pas dans le menu.
+// `following` : les paires de repas de la grille qui se suivent.
+function servingFindings(
+  dish: Dish,
+  index: number,
+  following: readonly (readonly Meal[])[],
+  firstDay: Day,
+): Finding[] {
+  if (dish.meals.length === 1) return [];
+  if (dish.meals.some((meal) => meal.mode === "minute")) {
+    return [error(index, null, "Un repas minute a toujours son propre plat.")];
+  }
+  if (dish.meals.length > MAX_MEALS_PER_DISH) {
+    return [
+      error(
+        index,
+        null,
+        `Un plat sert à ${MAX_MEALS_PER_DISH} repas au plus ; celui-ci en a ${dish.meals.length}.`,
+      ),
+    ];
+  }
+  const served = new Set(dish.meals.map(mealKey));
+  return following
+    .filter((pair) => pair.every((meal) => served.has(mealKey(meal))))
+    .map((pair) =>
+      error(
+        index,
+        null,
+        `Le plat est servi à deux repas qui se suivent (${sortMeals(pair, firstDay).map(mealLabel).join(" et ")}) : sépare-les par un autre plat.`,
+      ),
+    );
+}
+
 export function checkMenuShape(menu: Menu, ctx: CheckContext): Finding[] {
   const findings: Finding[] = [];
   if (menu.dishes.length === 0) {
@@ -84,12 +125,19 @@ export function checkMenuShape(menu: Menu, ctx: CheckContext): Finding[] {
   const grid = new Map(wanted.map((meal) => [mealKey(meal), meal]));
   findings.push(...sizeFindings(menu));
   const covered = new Set<string>();
+  const following = followingMeals(wanted, ctx.sessionDay).map((pair) =>
+    pair.map((position) => wanted[position]!),
+  );
   for (const [index, dish] of menu.dishes.entries()) {
+    findings.push(...servingFindings(dish, index, following, ctx.sessionDay));
+    const own = new Set<string>();
     for (const meal of dish.meals) {
       const key = mealKey(meal);
       const asked = grid.get(key);
       if (asked === undefined) {
         findings.push(error(index, null, `Le ${mealLabel(meal)} n'est pas un repas à couvrir.`));
+      } else if (own.has(key)) {
+        findings.push(error(index, null, `Le ${mealLabel(meal)} est donné deux fois.`));
       } else if (covered.has(key)) {
         findings.push(error(index, null, `Le ${mealLabel(meal)} est déjà pris par un autre plat.`));
       } else if (asked.mode !== meal.mode) {
@@ -102,6 +150,7 @@ export function checkMenuShape(menu: Menu, ctx: CheckContext): Finding[] {
           ),
         );
       }
+      own.add(key);
       covered.add(key);
     }
     if (isBlankWhenPrinted(dish.name)) findings.push(error(index, null, "Le plat n'a pas de nom."));

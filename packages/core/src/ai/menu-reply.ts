@@ -33,8 +33,8 @@ export const DishReplySchema = DishSchema.extend({
   // `refine` et non `.length(1)` : la sortie structurée de l'API n'accepte pas les bornes.
   meals: z
     .array(z.object({ day: z.enum(DAYS), time: z.enum(MEAL_TIMES) }))
-    .refine((meals) => meals.length === 1, {
-      error: "`meals` doit contenir un repas, et un seul, par plat.",
+    .refine((meals) => meals.length > 0, {
+      error: "`meals` doit contenir au moins un repas par plat.",
     }),
   requested: z.boolean({
     error: "`requested` est absent ou n'est pas un booléen : mets true ou false pour chaque plat.",
@@ -73,14 +73,18 @@ export function parseMenuReply(
     // Champs recopiés un à un : un champ ajouté à `Dish` fait échouer le typage ici, pas en silence.
     menu: {
       dishes: dishes.map((dish) => {
-        // `refine` garantit le premier repas ; le typage ne le sait pas.
-        const meal = complete(dish.meals[0]!);
+        // `refine` garantit le premier repas ; le typage ne le sait pas. Combien un plat peut en servir, c'est le
+        // contrôle `menu-shape` qui le dit.
+        const meals: [Meal, ...Meal[]] = [
+          complete(dish.meals[0]!),
+          ...dish.meals.slice(1).map(complete),
+        ];
         return {
           name: dish.name,
-          meals: [meal],
+          meals,
           // Un plat minute se cuisine juste avant de manger : tout y est du jour même, quoi qu'ait marqué l'IA.
           ingredients:
-            meal.mode === "minute"
+            meals[0].mode === "minute"
               ? dish.ingredients.map((ingredient) => ({ ...ingredient, sameDay: true }))
               : dish.ingredients,
           phases: dish.phases,
