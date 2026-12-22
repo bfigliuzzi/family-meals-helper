@@ -173,7 +173,7 @@ describe("IngredientsScreen : états", () => {
   it("une ancienne entrée : la même liste, avec le jour de chaque plat", async () => {
     setup([oldRowOf(1)]);
     await screen.findByRole("heading", { level: 3, name: "Liste de courses" });
-    expect(screen.getByText("Session le dimanche · 5 dîners")).toBeTruthy();
+    expect(screen.getByText("Session le dimanche · 5 repas")).toBeTruthy();
     expect(screen.getByText("lundi")).toBeTruthy();
     expect(screen.getByText("vendredi")).toBeTruthy();
     expect(carrot()).toBeTruthy();
@@ -229,7 +229,7 @@ describe("IngredientsScreen : la liste", () => {
     expect(boxes()).toHaveLength(11);
     const names = boxes().map((input) => labelText(input));
     expect(names[0]).toMatch(/^Bœuf à braiser/);
-    expect(names[1]).toMatch(/^Cabillaud \(surgelé\)600 g \(a\) · soir/);
+    expect(names[1]).toMatch(/^Cabillaud \(surgelé\)600 g \(a\) · jour même/);
     expect(names[2]).toMatch(/^Carotte1,1 kg \(b : 500 g, c : 600 g\)/);
     expect(names.slice(0, 10).map((name) => name.split(/\d/)[0])).toEqual([
       "Bœuf à braiser",
@@ -246,7 +246,7 @@ describe("IngredientsScreen : la liste", () => {
     expect(names[10]).toContain("Placard (à vérifier)");
     expect(names[10]).toContain("Cumin : 3 g (d)");
     expect(names[10]).toContain("Huile d'olive : 100 ml (a, b, c, d)");
-    expect(screen.getByText(/^soir : utilisé seulement le soir du repas/)).toBeTruthy();
+    expect(screen.getByText(/^jour même : utilisé seulement le jour du repas/)).toBeTruthy();
     expect(screen.queryByText(/^à confirmer :/)).toBeNull();
     expect(counter()).toBe("0 cochée sur 11");
   });
@@ -265,7 +265,7 @@ describe("IngredientsScreen : la liste", () => {
     ]);
     await screen.findByRole("heading", { name: "Liste de courses" });
     expect(screen.getByRole("heading", { level: 3, name: "mardi 17 novembre 2026" })).toBeTruthy();
-    expect(screen.getByText("Session le dimanche · 5 dîners")).toBeTruthy();
+    expect(screen.getByText("Session le dimanche · 5 repas")).toBeTruthy();
     const request = screen.getByText(/Demande : « un bœuf bourguignon »/);
     expect(request.getAttribute("title")).toBe("un bœuf bourguignon");
     expect(screen.getByText("a. Cabillaud")).toBeTruthy();

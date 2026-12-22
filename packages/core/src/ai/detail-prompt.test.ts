@@ -70,7 +70,7 @@ describe("buildDetailSystemPrompt", () => {
   });
   it("dit quoi faire d'un ingrédient du soir surgelé, sans répéter ce que le code ajoute", () => {
     expect(system).toContain(
-      "Pour un ingrédient du soir surgelé, dis s'il se cuit sans décongeler",
+      "Pour un ingrédient du jour même surgelé, dis s'il se cuit sans décongeler",
     );
     expect(system).toContain("la décongélation des plats congelés après la session");
   });
@@ -104,10 +104,10 @@ describe("buildDetailUserPrompt", () => {
       expect(user).toContain(`${dishLetter(i)}. ${dish.name}`);
     }
     expect(user).toContain(
-      "a. Cabillaud, fondue de poireaux et riz complet (lundi) — a.1 poireau 600 g",
+      "a. Cabillaud, fondue de poireaux et riz complet (dîner de lundi) — a.1 poireau 600 g",
     );
-    expect(user).toContain("a.2 cabillaud 600 g (surgelé, le soir)");
-    expect(user).toContain("a.3 riz complet 300 g (sec, le soir)");
+    expect(user).toContain("a.2 cabillaud 600 g (surgelé, le jour même)");
+    expect(user).toContain("a.3 riz complet 300 g (sec, le jour même)");
     expect(user).toContain("d.1 lentilles corail 250 g (sec)");
     expect(user).toContain("Session de cuisine : dimanche.");
   });
@@ -133,8 +133,8 @@ describe("buildDetailUserPrompt", () => {
       composedMinutes: 135,
       exclusions: [],
     });
-    expect(text).toContain("plat du soir, aucune étape");
-    expect(text).toContain("e.1 potiron 600 g (le soir)");
+    expect(text).toContain("plat du jour même, aucune étape");
+    expect(text).toContain("e.1 potiron 600 g (le jour même)");
   });
   it("décrit chaque phase avec sa présence, ses dépendances, et la durée calculée du planning", () => {
     expect(user).toContain(
@@ -157,7 +157,7 @@ describe("buildDetailUserPrompt", () => {
       exclusions: ["beurre", " fromage "],
     });
     expect(excluded).toContain(
-      "Ingrédients exclus : beurre, fromage. N'en ajoute jamais, ni en matière grasse, ni en garniture, ni le soir, et ne les nomme pas, même pour dire de ne pas en mettre.",
+      "Ingrédients exclus : beurre, fromage. N'en ajoute jamais, ni en matière grasse, ni en garniture, ni le jour même, et ne les nomme pas, même pour dire de ne pas en mettre.",
     );
   });
   it("n'a pas de section de correction sans réponse précédente", () => {

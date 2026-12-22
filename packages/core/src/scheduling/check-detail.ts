@@ -102,7 +102,7 @@ function stepFindings(menu: Menu, step: DetailStep, parsed: ParsedStepText): Fin
         error(
           dish,
           null,
-          `L'étape « ${step.id} » cite le plat « ${letter} », qui se prépare le soir même : aucune étape de session pour ce plat.`,
+          `L'étape « ${step.id} » cite le plat « ${letter} », qui se prépare le jour même : aucune étape de session pour ce plat.`,
         ),
       );
     }
@@ -130,7 +130,7 @@ function stepFindings(menu: Menu, step: DetailStep, parsed: ParsedStepText): Fin
         error(
           found.dish,
           found.ingredient.name,
-          `L'étape « ${step.id} » cite {${reference}} (${found.ingredient.name}), un ingrédient du soir même : il ne se prépare pas pendant la session.`,
+          `L'étape « ${step.id} » cite {${reference}} (${found.ingredient.name}), un ingrédient du jour même : il ne se prépare pas pendant la session.`,
         ),
       );
     }
@@ -145,7 +145,11 @@ function eveningFindings(menu: Menu, detail: Detail): Finding[] {
     const dish = dishOfLetter(menu, evening.dish);
     if (dish === -1) {
       findings.push(
-        error(null, null, `La ligne du soir cite le plat « ${evening.dish} », qui n'existe pas.`),
+        error(
+          null,
+          null,
+          `La ligne du jour même cite le plat « ${evening.dish} », qui n'existe pas.`,
+        ),
       );
       continue;
     }
@@ -154,13 +158,15 @@ function eveningFindings(menu: Menu, detail: Detail): Finding[] {
         error(
           dish,
           null,
-          `Le plat « ${evening.dish} » a plusieurs lignes du soir : une seule par plat.`,
+          `Le plat « ${evening.dish} » a plusieurs lignes du jour même : une seule par plat.`,
         ),
       );
     }
     seen.add(dish);
     if (isBlankWhenPrinted(evening.text)) {
-      findings.push(error(dish, null, `La ligne du soir du plat « ${evening.dish} » est vide.`));
+      findings.push(
+        error(dish, null, `La ligne du jour même du plat « ${evening.dish} » est vide.`),
+      );
     }
   }
   for (const index of menu.dishes.keys()) {
@@ -169,7 +175,7 @@ function eveningFindings(menu: Menu, detail: Detail): Finding[] {
         error(
           index,
           null,
-          `Le plat « ${dishLetter(index)} » n'a pas de ligne du soir : une exactement par plat.`,
+          `Le plat « ${dishLetter(index)} » n'a pas de ligne du jour même : une exactement par plat.`,
         ),
       );
     }
@@ -263,7 +269,7 @@ function writtenQuantityFindings(
   return findings;
 }
 
-// Un terme exclu dans le texte imprimé d'une étape, d'un titre de phase ou d'une ligne du soir : `error` de règle
+// Un terme exclu dans le texte imprimé d'une étape, d'un titre de phase ou d'une ligne du jour même : `error` de règle
 // `exclusion`, donc un nouvel essai, puis le repli (raison « ingrédient exclu »). Les repères ne sont pas lus ici : ils désignent des ingrédients du menu, déjà contrôlés à la composition.
 function exclusionFindings(
   detail: Detail,
@@ -312,7 +318,7 @@ function exclusionFindings(
       findings.push(
         excluded(
           dish === -1 ? null : dish,
-          `La ligne du soir du plat « ${evening.dish} » cite un ingrédient exclu (exclusion : ${raw.trim()}) : ${advice}`,
+          `La ligne du jour même du plat « ${evening.dish} » cite un ingrédient exclu (exclusion : ${raw.trim()}) : ${advice}`,
         ),
       );
     }

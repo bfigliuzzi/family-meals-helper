@@ -446,17 +446,15 @@ describe("la session survit à l'écran, et même à l'app rendue de nouveau", (
     expect(model.calls).toHaveLength(1);
   });
 
-  it("aller-retour sans appel : brouillon, jour, nombre de dîners, épingle décochée, échange et menu sont gardés", async () => {
+  it("aller-retour sans appel : brouillon, premier jour, grille, épingle décochée, échange et menu sont gardés", async () => {
     const { user, services, unmount } = setup([MENU]);
     const request = await screen.findByRole("textbox", { name: "Demande" });
     await user.type(request, "un bœuf bourguignon");
     await user.click(screen.getByRole("button", { name: "Composer le menu" }));
     await screen.findByRole("heading", { name: FIRST_DISH });
     await user.type(screen.getByRole("textbox", { name: "Modification" }), "brouillon en cours");
-    await user.click(screen.getByRole("radio", { name: "Samedi" }));
-    const dinners = screen.getByRole("textbox", { name: /Nombre de dîners/ });
-    await user.clear(dinners);
-    await user.type(dinners, "3");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Premier jour" }), "Samedi");
+    await user.click(screen.getByRole("checkbox", { name: "Dîner de lundi" }));
     await user.click(screen.getByRole("checkbox", { name: `Épinglé : ${FIRST_DISH}` }));
     await user.click(nav("Réglages"));
     unmount();
@@ -467,9 +465,11 @@ describe("la session survit à l'écran, et même à l'app rendue de nouveau", (
     expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Modification" }).value).toBe(
       "brouillon en cours",
     );
-    expect(screen.getByRole<HTMLInputElement>("radio", { name: "Samedi" }).checked).toBe(true);
-    expect(screen.getByRole<HTMLInputElement>("textbox", { name: /Nombre de dîners/ }).value).toBe(
-      "3",
+    expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Premier jour" }).value).toBe(
+      "sat",
+    );
+    expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Dîner de lundi" }).checked).toBe(
+      false,
     );
     expect(
       screen.getByRole<HTMLInputElement>("checkbox", { name: `Épinglé : ${FIRST_DISH}` }).checked,
@@ -479,7 +479,7 @@ describe("la session survit à l'écran, et même à l'app rendue de nouveau", (
     const snapshot = services.session.snapshot();
     expect(snapshot.draft).toBe("brouillon en cours");
     expect(snapshot.sessionDay).toBe("sat");
-    expect(snapshot.dinners).toBe(3);
+    expect(snapshot.meals.map((meal) => meal.day)).toEqual(["tue", "wed", "thu"]);
     expect(snapshot.pinned).toEqual([]);
     expect(snapshot.exchanges).toHaveLength(1);
     expect(snapshot.current?.menu.dishes).toHaveLength(5);

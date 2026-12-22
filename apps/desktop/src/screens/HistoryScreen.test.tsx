@@ -102,8 +102,8 @@ describe("HistoryScreen : états", () => {
       "lundi 9 novembre 2026",
     ]);
     expect(screen.getAllByText("Le plus récent")).toHaveLength(1);
-    expect(screen.getByText("Session le dimanche · 5 dîners")).toBeTruthy();
-    expect(screen.getByText("Session le samedi · 5 dîners")).toBeTruthy();
+    expect(screen.getByText("Session le dimanche · 5 repas")).toBeTruthy();
+    expect(screen.getByText("Session le samedi · 5 repas")).toBeTruthy();
     const requests = screen.getAllByText(/Demande : « un bœuf bourguignon »/);
     expect(requests).toHaveLength(2);
     for (const request of requests) {
@@ -118,7 +118,7 @@ describe("HistoryScreen : états", () => {
     setup([rowOf(2), oldRowOf(1, "2026-11-09")]);
     await screen.findAllByRole("heading", { level: 3 });
     expect(cards()).toHaveLength(2);
-    expect(screen.getAllByText("Session le dimanche · 5 dîners")).toHaveLength(2);
+    expect(screen.getAllByText("Session le dimanche · 5 repas")).toHaveLength(2);
     expect(screen.getAllByText(FIRST_DISH)).toHaveLength(2);
     expect(screen.getAllByText("lundi")).toHaveLength(2);
     expect(screen.queryByText(/illisible/)).toBeNull();

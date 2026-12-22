@@ -1,4 +1,4 @@
-import { batchMeal } from "../domain/menu.ts";
+import { batchMeal, dinnersAfter } from "../domain/menu.ts";
 import { HOUSEHOLD_EQUIPMENT } from "../equipment/household.ts";
 import { describe, expect, it } from "vitest";
 import type { Menu } from "../domain/menu.ts";
@@ -106,11 +106,11 @@ describe("renderComposeResult", () => {
   it("rend les plats avec lettres, jours, accompagnements et forme non standard", () => {
     const text = renderComposeResult(result(), input);
     expect(text).toContain("Menu pour novembre, session le dimanche (essai 2 sur 3)");
-    expect(text).toContain("a. Bœuf bourguignon (lundi)");
+    expect(text).toContain("a. Bœuf bourguignon (dîner de lundi)");
     expect(text).toContain("bœuf à braiser 800 g · oignon 2 pièces");
-    expect(text).toContain("Le soir même : pâtes 400 g");
+    expect(text).toContain("Le jour même : pâtes 400 g");
     expect(text).not.toContain("pâtes 400 g (sec)");
-    expect(text).toContain("b. Ratatouille (mardi)");
+    expect(text).toContain("b. Ratatouille (dîner de mardi)");
     expect(text).toContain("courgette 3 pièces (surgelé)");
   });
 
@@ -330,7 +330,7 @@ describe("renderComposeResult : texte complet", () => {
     exclusions: [],
     month: 11,
     sessionDay: "sun",
-    dinners: 5,
+    meals: dinnersAfter("sun", 5),
     index: buildIngredientIndex(REFERENTIAL),
     seasonTable: SEASON_TABLE,
     equipment: HOUSEHOLD_EQUIPMENT,
@@ -371,18 +371,18 @@ describe("renderComposeResult : texte complet", () => {
       [
         "Menu pour novembre, session le dimanche (essai 2 sur 3)",
         "",
-        "a. Cabillaud, fondue de poireaux et riz complet (lundi · se garde 2 j au frigo)",
+        "a. Cabillaud, fondue de poireaux et riz complet (dîner de lundi · se garde 2 j au frigo)",
         "   poireau 600 g",
-        "   Le soir même : cabillaud 600 g (frais) · riz complet 300 g",
-        "b. Poulet tandoori (jeudi · se garde 2 j au frigo)",
+        "   Le jour même : cabillaud 600 g (frais) · riz complet 300 g",
+        "b. Poulet tandoori (dîner de jeudi · se garde 2 j au frigo)",
         "   cuisse de poulet 600 g · carotte 500 g · oignon 100 g",
         "   À congeler : Après refroidissement rapide, congeler dès la fin de la session. La veille au soir, passer au frigo pour décongeler (12 à 24 h). Ne pas recongeler.",
-        "c. Poulet basquaise (mercredi · se garde 2 j au frigo)",
+        "c. Poulet basquaise (dîner de mercredi · se garde 2 j au frigo)",
         "   cuisse de poulet 600 g · carotte 600 g",
         "   À congeler : Après refroidissement rapide, congeler dès la fin de la session. La veille au soir, passer au frigo pour décongeler (12 à 24 h). Ne pas recongeler.",
-        "d. Dal de lentilles corail au potiron (mardi · se garde 2 j au frigo)",
+        "d. Dal de lentilles corail au potiron (dîner de mardi · se garde 2 j au frigo)",
         "   potiron 600 g",
-        "e. Soupe de potiron et navet (vendredi · se garde 2 j au frigo)",
+        "e. Soupe de potiron et navet (dîner de vendredi · se garde 2 j au frigo)",
         "   potiron 600 g · navet 400 g",
         "   À congeler : Après refroidissement rapide, congeler dès la fin de la session. La veille au soir, passer au frigo pour décongeler (12 à 24 h). Ne pas recongeler.",
         "",
@@ -405,7 +405,7 @@ describe("renderComposeResult : texte complet", () => {
         "Constats :",
         "[error] poisson · plat a « Cabillaud, fondue de poireaux et riz complet » : Le poisson doit être surgelé ou en conserve (reçu : frais) : « cabillaud ».",
         "[warning] légumes secs · Aucun plat de légumes secs : mets-en dans au moins 1 plat.",
-        "[warning] même protéine · plat b « Poulet tandoori » : deux soirs de suite avec la même protéine principale (volaille) : « Poulet basquaise » (mercredi) et « Poulet tandoori » (jeudi) ; change-en un. Si la demande nomme un de ces plats, garde-le et ajuste les autres.",
+        "[warning] même protéine · plat b « Poulet tandoori » : deux repas qui se suivent avec la même protéine principale (volaille) : « Poulet basquaise » (dîner de mercredi) et « Poulet tandoori » (dîner de jeudi) ; change-en un. Si la demande nomme un de ces plats, garde-le et ajuste les autres.",
         "Appels à l'IA : 1 · jetons d'entrée : 3100 (hors cache 900, lus en cache 1100, écrits en cache 1100) · jetons de sortie : 1830",
         "Coût estimé : au moins 4,61 € · 5 prix inconnus · placard non compris.",
         "Prix inconnus : cabillaud, cuisse de poulet, navet, potiron, riz complet.",
@@ -488,14 +488,14 @@ describe("de la composition au rendu, sans réseau", () => {
     const lines = text.split("\n");
     // Bloc de la soupe du vendredi (plat e) : son nom, ses ingrédients, puis « À congeler ».
     const soup = lines.findIndex((line) =>
-      line.startsWith("e. Soupe de potiron et navet (vendredi"),
+      line.startsWith("e. Soupe de potiron et navet (dîner de vendredi"),
     );
     expect(soup).toBeGreaterThan(-1);
     expect(lines[soup + 2]).toMatch(/^ {3}À congeler : Après refroidissement rapide/);
-    // Seuls les plats c (mercredi), d (jeudi) et e (vendredi) sont à congeler.
+    // Seuls les plats c (dîner de mercredi), d (dîner de jeudi) et e (dîner de vendredi) sont à congeler.
     expect(lines.filter((line) => line.includes("À congeler"))).toHaveLength(3);
     expect(text).toContain(
-      "[warning] réchauffage · plat b « Pâtes à la bolognaise » : les pâtes se cuisent le soir même",
+      "[warning] réchauffage · plat b « Pâtes à la bolognaise » : les pâtes se cuisent le jour même",
     );
   });
 });

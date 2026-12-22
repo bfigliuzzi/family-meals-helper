@@ -1,10 +1,10 @@
 import { Alert, Badge, Button, Group, Loader, Paper, Stack, Text, Title } from "@mantine/core";
-import { SESSION_DAY_LABELS, dishLetter, printable, readHistory } from "core";
+import { DAY_LABELS, dishLetter, printable, readHistory } from "core";
 import type { HistoryItem, HistoryStore } from "core";
 import { PdfActions } from "./history/PdfActions.tsx";
 import { useLatestRead } from "../useLatestRead.ts";
 import { WeekGrid, WeekRow } from "../ui/week.tsx";
-import { HISTORY_TEXTS, dinnersText, fullDate, longDate, unreadableText } from "./history/texts.ts";
+import { HISTORY_TEXTS, mealsText, fullDate, longDate, unreadableText } from "./history/texts.ts";
 
 const readEntries = async (store: HistoryStore) => readHistory(await store.list());
 
@@ -46,15 +46,19 @@ function EntryCard({
           </Group>
         </Group>
         <Text size="sm" c="dimmed">
-          Session le {SESSION_DAY_LABELS[entry.sessionDay]} ·{" "}
-          {dinnersText(entry.menu.dishes.length)}
+          Session le {DAY_LABELS[entry.sessionDay]} ·{" "}
+          {mealsText(entry.menu.dishes.flatMap((dish) => dish.meals).length)}
         </Text>
         <Text size="sm" lineClamp={2} title={request}>
           Demande : « {request} »
         </Text>
         <WeekGrid label={`Plats du ${fullDate(entry.date)}`} dense>
           {entry.menu.dishes.map((dish, index) => (
-            <WeekRow key={`${String(index)}-${dish.name}`} day={dish.meals[0].day}>
+            <WeekRow
+              key={`${String(index)}-${dish.name}`}
+              day={dish.meals[0].day}
+              time={dish.meals[0].time}
+            >
               <Text size="sm" fw={700}>
                 {dishLetter(index)}. {printable(dish.name)}
               </Text>

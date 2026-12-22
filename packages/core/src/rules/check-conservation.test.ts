@@ -1,4 +1,4 @@
-import { batchMeal } from "../domain/menu.ts";
+import { batchMeal, dinnersAfter } from "../domain/menu.ts";
 import { HOUSEHOLD_EQUIPMENT } from "../equipment/household.ts";
 import { describe, expect, it } from "vitest";
 import type { Day, Menu, MenuIngredient, Dish } from "../domain/menu.ts";
@@ -15,7 +15,7 @@ const ctx: CheckContext = {
   exclusions: [],
   month: 11,
   sessionDay: "sun",
-  dinners: 5,
+  meals: dinnersAfter("sun", 5),
   index: buildIngredientIndex(REFERENTIAL),
   seasonTable: SEASON_TABLE,
   equipment: HOUSEHOLD_EQUIPMENT,
@@ -214,7 +214,7 @@ describe("conservation : lasagnes, tomate et salade", () => {
 });
 
 describe("conservation : durée d'un plat", () => {
-  it("prend l'ingrédient le plus fragile, le premier à égalité, et ignore le soir même", () => {
+  it("prend l'ingrédient le plus fragile, le premier à égalité, et ignore le jour même", () => {
     const menu = oneDish(
       "mon",
       item("cabillaud", { form: "frozen", sameDay: true }),
@@ -323,7 +323,7 @@ describe("réchauffage", () => {
   it("avertit pour des macaronis inconnus préparés d'avance, par la même définition des pâtes", () => {
     const macaroni = item("macaroni", { category: "refined-starch" });
     expect(rules(dishNamed("Macaronis au fromage", macaroni), "reheat", "warning")).toEqual([
-      "les pâtes se cuisent le soir même : marque « macaroni » en `sameDay` (seule exception : un gratin, des lasagnes ou des cannelloni).",
+      "les pâtes se cuisent le jour même : marque « macaroni » en `sameDay` (seule exception : un gratin, des lasagnes ou des cannelloni).",
     ]);
     expect(rules(dishNamed("Gratin de macaronis", macaroni), "reheat")).toEqual([]);
   });
@@ -418,7 +418,7 @@ describe("ordre des jours", () => {
       ],
     };
     expect(rules(menu, "day-order")).toEqual([
-      "Ordre proposé pour moins congeler : lundi « Poulet », mardi « Poireaux », mercredi « Tarte ».",
+      "Ordre proposé pour moins congeler : dîner de lundi « Poulet », dîner de mardi « Poireaux », dîner de mercredi « Tarte ».",
     ]);
   });
   it("ne propose rien pour balancedMenu", () => {
@@ -443,7 +443,7 @@ describe("ordre des jours", () => {
       ],
     };
     expect(rules(menu, "day-order", undefined, mondayCtx)).toEqual([
-      "Ordre proposé pour moins congeler : lundi « Champignons », mardi « Poulet », mercredi « Poireaux ».",
+      "Ordre proposé pour moins congeler : dîner de lundi « Champignons », dîner de mardi « Poulet », dîner de mercredi « Poireaux ».",
     ]);
   });
   it("met le chou non congelable le mercredi et les légumes le jeudi, jamais le chou le jeudi", () => {
@@ -466,9 +466,9 @@ describe("ordre des jours", () => {
       ],
     };
     const [message] = rules(menu, "day-order", undefined, mondayCtx);
-    expect(message).toContain("mercredi « Chou »");
-    expect(message).toContain("jeudi « Légumes »");
-    expect(message).not.toContain("jeudi « Chou »");
+    expect(message).toContain("dîner de mercredi « Chou »");
+    expect(message).toContain("dîner de jeudi « Légumes »");
+    expect(message).not.toContain("dîner de jeudi « Chou »");
   });
   it("ne propose pas un ordre qui colle deux plats de poulet à la suite", () => {
     const menu: Menu = {
@@ -531,7 +531,7 @@ describe("ordre des jours", () => {
     });
     it("propose le même gain quand l'ordre candidat ne crée aucune paire", () => {
       const [message] = rules(menuWith(potatoes), "day-order");
-      expect(message).toContain("lundi « P1 »");
+      expect(message).toContain("dîner de lundi « P1 »");
     });
     it("propose un ordre qui garde la paire 0-1 à d'autres jours en faisant moins congeler", () => {
       const menu: Menu = {
@@ -542,7 +542,7 @@ describe("ordre des jours", () => {
         ],
       };
       expect(rules(menu, "day-order", undefined, mondayCtx)).toEqual([
-        "Ordre proposé pour moins congeler : lundi « F2 », mardi « P0 », mercredi « P1 ».",
+        "Ordre proposé pour moins congeler : dîner de lundi « F2 », dîner de mardi « P0 », dîner de mercredi « P1 ».",
       ]);
     });
   });
@@ -577,6 +577,29 @@ describe("textes générés", () => {
     expect(text).toContain("2 j : tomate, concombre, laitue, mâche");
     expect(text).toContain(
       "sauf les pâtes d'un gratin, de lasagnes ou de cannelloni (nom du plat ou de l'ingrédient) : se congèlent mal",
+    );
+  });
+});
+
+describe("day-order sur une période à cheval sur deux semaines", () => {
+  it("range les repas depuis le jour de session, pas depuis le lundi", () => {
+    const at = (day: Day, name: string, ingredient: string): Menu["dishes"][number] => ({
+      name,
+      meals: [batchMeal(day)],
+      ingredients: [
+        { name: ingredient, qty: 400, unit: "g", form: "fresh", category: null, sameDay: false },
+      ],
+      phases: [],
+    });
+    const menu = {
+      dishes: [at("sun", "Carottes", "carotte"), at("mon", "Champignons", "champignon de Paris")],
+    };
+    const finding = checkConservation(menu, {
+      ...ctx,
+      sessionDay: "sat",
+    }).findings.find((entry) => entry.rule === "day-order");
+    expect(finding?.message).toBe(
+      "Ordre proposé pour moins congeler : dîner de dimanche « Champignons », dîner de lundi « Carottes ».",
     );
   });
 });

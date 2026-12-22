@@ -12,7 +12,7 @@ import {
 } from "@mantine/core";
 import {
   REFERENTIAL,
-  SESSION_DAY_LABELS,
+  DAY_LABELS,
   buildIngredientIndex,
   checklistCost,
   dishLetter,
@@ -37,7 +37,7 @@ import { useLatestRead } from "../useLatestRead.ts";
 import { WeekGrid, WeekRow } from "../ui/week.tsx";
 import "./ingredients/ingredients.css";
 import { usePriceSnapshot } from "../usePriceSnapshot.ts";
-import { dinnersText, fullDate } from "./history/texts.ts";
+import { mealsText, fullDate } from "./history/texts.ts";
 import { OpenPricesStatus } from "./ingredients/OpenPricesStatus.tsx";
 import { PriceModal } from "./ingredients/PriceModal.tsx";
 import { INGREDIENTS_TEXTS as TEXTS, checkedCountText, myPriceLabel } from "./ingredients/texts.ts";
@@ -167,15 +167,19 @@ function ChecklistView({
             {fullDate(entry.date)}
           </Title>
           <Text size="sm" c="dimmed">
-            Session le {SESSION_DAY_LABELS[entry.sessionDay]} ·{" "}
-            {dinnersText(entry.menu.dishes.length)}
+            Session le {DAY_LABELS[entry.sessionDay]} ·{" "}
+            {mealsText(entry.menu.dishes.flatMap((dish) => dish.meals).length)}
           </Text>
           <Text size="sm" lineClamp={2} title={request}>
             Demande : « {request} »
           </Text>
           <WeekGrid label={TEXTS.menuOfList} dense>
             {entry.menu.dishes.map((dish, at) => (
-              <WeekRow key={`${String(at)}-${dish.name}`} day={dish.meals[0].day}>
+              <WeekRow
+                key={`${String(at)}-${dish.name}`}
+                day={dish.meals[0].day}
+                time={dish.meals[0].time}
+              >
                 <Text size="sm" fw={700}>
                   {dishLetter(at)}. {printable(dish.name)}
                 </Text>

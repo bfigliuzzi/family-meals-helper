@@ -1,4 +1,4 @@
-import { batchMeal } from "../domain/menu.ts";
+import { batchMeal, dinnersAfter } from "../domain/menu.ts";
 import { describe, expect, it } from "vitest";
 import type { TDocumentDefinitions } from "pdfmake/interfaces.js";
 import { fixtureSheetInput } from "../pdf/fixture.ts";
@@ -196,7 +196,7 @@ function nominalInput(phases: (index: number) => string): SheetInput {
     exclusions: [],
     month: 11,
     sessionDay: "sun",
-    dinners: 5,
+    meals: dinnersAfter("sun", 5),
     index,
     seasonTable: SEASON_TABLE,
     equipment: HOUSEHOLD_EQUIPMENT,

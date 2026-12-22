@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { PastMenu } from "../ai/compose.ts";
 import { instructionsProblem } from "../ai/composition-rules.ts";
-import { DINNER_DAYS, DishSchema, MenuSchema, SESSION_DAYS, batchMeal } from "../domain/menu.ts";
+import { DAYS, DishSchema, MenuSchema, batchMeal } from "../domain/menu.ts";
 import type { HistoryRow } from "../ports/history-store.ts";
 
 const DATE_ERROR = "La date de l'entrée est illisible.";
@@ -19,11 +19,15 @@ export function isRealDate(text: string): boolean {
 
 const ENTRY_ERROR = "L'entrée de l'historique est illisible.";
 
-// Les champs communs à toutes les versions, menu à part.
+const SESSION_DAY_ERROR = "Le jour de session de l'entrée est inconnu.";
+// Ce que les versions 1 et 2 permettaient : une session du vendredi au lundi, des dîners du lundi au vendredi.
+const OLD_SESSION_DAYS = ["fri", "sat", "sun", "mon"] as const;
+const OLD_DINNER_DAYS = ["mon", "tue", "wed", "thu", "fri"] as const;
+
+// Les champs communs à toutes les versions, menu et jour de session à part.
 const entryFields = {
   date: z.string({ error: DATE_ERROR }).refine(isRealDate, { error: DATE_ERROR }),
   request: z.string({ error: "La demande de l'entrée est illisible." }),
-  sessionDay: z.enum(SESSION_DAYS, { error: "Le jour de session de l'entrée est inconnu." }),
   sheet: z.enum(["detail", "too-long", "fallback"], {
     error: "Le type de fiche de l'entrée est inconnu.",
   }),
@@ -45,6 +49,7 @@ const CurrentEntrySchema = z.object(
   {
     version: z.literal(3),
     ...entryFields,
+    sessionDay: z.enum(DAYS, { error: SESSION_DAY_ERROR }),
     menu: MenuSchema,
     instructions: instructionsField.optional(),
   },
@@ -54,7 +59,7 @@ export type HistoryEntry = z.infer<typeof CurrentEntrySchema>;
 
 // Versions 1 et 2 : chaque plat porte un seul jour. La version 2 ajoute les consignes à la version 1.
 const OldMenuSchema = z.object({
-  dishes: z.array(DishSchema.omit({ meals: true }).extend({ day: z.enum(DINNER_DAYS) })),
+  dishes: z.array(DishSchema.omit({ meals: true }).extend({ day: z.enum(OLD_DINNER_DAYS) })),
 });
 
 // Une ancienne entrée se lit sous le format courant : son jour devient un dîner en batch cook à 4 portions.
@@ -69,7 +74,11 @@ function upgradeMenu(menu: z.infer<typeof OldMenuSchema>): HistoryEntry["menu"] 
   };
 }
 
-const oldFields = { ...entryFields, menu: OldMenuSchema };
+const oldFields = {
+  ...entryFields,
+  sessionDay: z.enum(OLD_SESSION_DAYS, { error: SESSION_DAY_ERROR }),
+  menu: OldMenuSchema,
+};
 const upgrade = <T extends { menu: z.infer<typeof OldMenuSchema> }>(entry: T) => ({
   ...entry,
   version: 3 as const,

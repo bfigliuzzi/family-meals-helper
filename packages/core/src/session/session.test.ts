@@ -1,3 +1,4 @@
+import { dinnersAfter } from "../domain/menu.ts";
 import { describe, expect, it, vi } from "vitest";
 import type { Model, ModelReply } from "../ai/model.ts";
 import type { Menu, MenuIngredient } from "../domain/menu.ts";
@@ -87,6 +88,8 @@ interface Options {
   createModel?: (settings: Settings) => Promise<Model>;
   history?: HistoryStore;
 }
+
+type Harness = Awaited<ReturnType<typeof harness>>;
 
 // Faux modèle : chaque `complete` répond la réponse suivante de `replies`, la dernière se répétant.
 async function harness(replies: string[], options: Options = {}) {
@@ -423,7 +426,7 @@ describe("publications", () => {
     const h = await harness([valid({ requested: [B] })]);
     const before = snapshotOf(h);
     h.session.setDraft("");
-    h.session.setDinners(5);
+    h.session.toggleMeal("mon", "lunch");
     h.session.setSessionDay("sun");
     expect(snapshotOf(h)).toBe(before);
     await h.say(FIRST);
@@ -437,18 +440,18 @@ describe("publications", () => {
 });
 
 describe("composition et révision", () => {
-  it("première demande : composeMenu avec `Nombre de dîners : 5`, un échange, le menu, les épingles du résultat, brouillon vidé", async () => {
+  it("première demande : composeMenu avec les 5 dîners de la grille, un échange, le menu, les épingles du résultat, brouillon vidé", async () => {
     const h = await harness([valid({ note: "Menu de saison.", requested: [B] })]);
     expect(await h.say(FIRST)).toEqual({ ok: true });
     expect(h.calls[0]?.user).toContain(`Demande : ${FIRST}`);
-    expect(h.calls[0]?.user).toContain("Nombre de dîners : 5");
+    expect(h.calls[0]?.user).toContain("Repas à couvrir (5)");
     const snap = snapshotOf(h);
     expect(snap.exchanges).toEqual([{ message: FIRST, note: "Menu de saison." }]);
     expect(snap.current?.menu.dishes).toHaveLength(5);
     expect(snap.current?.month).toBe(11);
     expect(snap.current?.sessionDay).toBe("sun");
-    expect(snap.current?.dinners).toBe(5);
-    expect(snap.dinners).toBe(5);
+    expect(snap.current?.meals).toEqual(dinnersAfter("sun", 5));
+    expect(snap.meals).toEqual(dinnersAfter("sun", 5));
     expect(snap.pinned).toEqual([B]);
     expect(snap.draft).toBe("");
     expect(snap.outcomes).toBe(1);
@@ -477,7 +480,7 @@ describe("composition et révision", () => {
   });
 
   it.each([0, 6])(
-    "menu de %i plats : `dinners` reste 5 et le message suivant part en révision à 5 dîners",
+    "menu de %i plats : la grille reste à 5 repas et le message suivant part en révision à 5 repas",
     async (count) => {
       const h = await harness([withDishes(count), withDishes(count), valid()]);
       await h.say(FIRST);
@@ -485,12 +488,12 @@ describe("composition et révision", () => {
       expect(snap.current?.menu.dishes).toHaveLength(count);
       expect(snap.current?.stop).toBe("no-progress");
       expect(snap.current?.check.findings.some((f) => f.rule === "menu-shape")).toBe(true);
-      expect(snap.dinners).toBe(5);
-      expect(snap.current?.dinners).toBe(5);
+      expect(snap.meals).toHaveLength(5);
+      expect(snap.current?.meals).toHaveLength(5);
       expect(await h.say(SECOND)).toEqual({ ok: true });
       expect(h.calls).toHaveLength(3);
       expect(h.calls[2]?.user).toContain("Nouveau message");
-      expect(h.calls[2]?.user).toContain("Nombre de dîners : 5");
+      expect(h.calls[2]?.user).toContain("Repas à couvrir (5)");
     },
   );
 
@@ -600,7 +603,7 @@ describe("plats passés", () => {
 });
 
 describe("entrées figées pendant l'appel", () => {
-  it("brouillon, jour, dîners et épingles ignorés ; l'appel garde ses réglages ; l'opération suivante prend les nouveaux", async () => {
+  it("brouillon, jour, grille et épingles ignorés ; l'appel garde ses réglages ; l'opération suivante prend les nouveaux", async () => {
     const h = await harness([valid(), faulty(item("tomate", 100)), valid()]);
     await h.say(FIRST);
     h.state.hold = true;
@@ -612,7 +615,7 @@ describe("entrées figées pendant l'appel", () => {
     const during = snapshotOf(h);
     h.session.setDraft("autre chose");
     h.session.setSessionDay("sat");
-    h.session.setDinners(3);
+    h.session.toggleMeal("fri", "dinner");
     h.session.togglePin(B);
     h.session.reset();
     expect(snapshotOf(h)).toBe(during);
@@ -632,7 +635,7 @@ describe("entrées figées pendant l'appel", () => {
     expect(h.created()).toBe(2);
     expect(h.received[1]?.model).not.toBe("autre-modele");
     expect(h.calls[2]!.system).toContain("Cuisson longue sans surveillance : four.");
-    expect(h.calls[2]!.user).toContain("Nombre de dîners : 5");
+    expect(h.calls[2]!.user).toContain("Repas à couvrir (5)");
     expect(h.calls[2]!.user).toContain("Session de cuisine : dimanche");
     expect(h.calls[2]!.user).toContain("Ingrédients exclus : aucun");
     h.release(1);
@@ -762,17 +765,65 @@ describe("consignes de la conversation (§5.5)", () => {
 });
 
 describe("champs", () => {
-  it("`setDinners` ignore 0, 6 et 2,5 ; 3 passe au premier prompt", async () => {
+  const grid = (h: Harness): string[] =>
+    snapshotOf(h).meals.map((meal) => `${meal.day} ${meal.time}`);
+
+  it("part du dimanche, avec les 5 dîners du lundi au vendredi en batch cook à 4 portions", async () => {
     const h = await harness([valid()]);
-    for (const value of [0, 6, 2.5]) {
-      h.session.setDinners(value);
-      expect(snapshotOf(h).dinners).toBe(5);
-    }
-    h.session.setDinners(3);
-    expect(snapshotOf(h).dinners).toBe(3);
+    expect(snapshotOf(h).sessionDay).toBe("sun");
+    expect(snapshotOf(h).meals).toEqual(dinnersAfter("sun", 5));
+  });
+
+  it("`toggleMeal` coche et décoche, dans l'ordre de la période, et le prompt suit la grille", async () => {
+    const h = await harness([valid()]);
+    h.session.toggleMeal("fri", "dinner");
+    h.session.toggleMeal("mon", "lunch");
+    expect(grid(h)).toEqual(["mon lunch", "mon dinner", "tue dinner", "wed dinner", "thu dinner"]);
     await h.say(FIRST);
-    expect(h.calls[0]?.user).toContain("Nombre de dîners : 3");
-    expect(snapshotOf(h).dinners).toBe(3);
+    expect(h.calls[0]?.user).toContain("Repas à couvrir (5), un plat chacun : déjeuner de lundi");
+  });
+
+  it("`toggleMeal` ignore un sixième repas, le déjeuner du premier jour et un repas hors de la période", async () => {
+    const h = await harness([valid()]);
+    h.session.toggleMeal("mon", "lunch");
+    expect(grid(h)).toHaveLength(5);
+    h.session.toggleMeal("fri", "dinner");
+    h.session.toggleMeal("sun", "lunch");
+    h.session.toggleMeal("sat", "dinner");
+    expect(grid(h)).toEqual(["mon dinner", "tue dinner", "wed dinner", "thu dinner"]);
+    h.session.toggleMeal("sun", "dinner");
+    expect(grid(h)[0]).toBe("sun dinner");
+  });
+
+  it("changer le premier jour garde les repas encore dans la période et retire les autres", async () => {
+    const h = await harness([valid()]);
+    h.session.toggleMeal("fri", "dinner");
+    h.session.toggleMeal("tue", "lunch");
+    // Premier jour mardi : lundi est hors période, et le déjeuner du premier jour n'est pas possible.
+    h.session.setSessionDay("tue");
+    expect(grid(h)).toEqual(["tue dinner", "wed dinner", "thu dinner"]);
+    h.session.setSessionDay("sun");
+    expect(grid(h)).toEqual(["tue dinner", "wed dinner", "thu dinner"]);
+  });
+
+  it("sans aucun repas coché, rien ne part", async () => {
+    const h = await harness([valid()]);
+    for (const meal of snapshotOf(h).meals) h.session.toggleMeal(meal.day, meal.time);
+    h.session.setDraft(FIRST);
+    expect(await h.session.send()).toEqual({ ok: false, reason: "meals" });
+    expect(h.calls).toHaveLength(0);
+    expect(snapshotOf(h).pending).toBeNull();
+  });
+
+  it("un changement de la grille compte au message suivant, pas sur le menu affiché", async () => {
+    const h = await harness([valid()]);
+    await h.say(FIRST);
+    h.session.toggleMeal("fri", "dinner");
+    expect(snapshotOf(h).current?.meals).toHaveLength(5);
+    await h.say(SECOND);
+    expect(h.calls[1]?.user).toContain("Repas à couvrir (4)");
+    expect(h.calls[1]?.user).toContain("Le menu courant ne couvre pas ces repas-là");
+    expect(snapshotOf(h).current?.meals).toHaveLength(4);
   });
 
   it("`setBudgetDraft(60)` : la ligne de budget part dans le prompt ; vide : budget `null`, aucune ligne", async () => {
@@ -920,10 +971,10 @@ describe("champs", () => {
     expect(await h.session.send()).toEqual({ ok: false, reason: "budget" });
   });
 
-  it("`reset` efface la conversation, le menu et les épingles ; garde le jour, les dîners et `outcomes`", async () => {
+  it("`reset` efface la conversation, le menu et les épingles ; garde le jour, la grille et `outcomes`", async () => {
     const h = await harness([valid({ requested: [B] })]);
     h.session.setSessionDay("fri");
-    h.session.setDinners(3);
+    h.session.toggleMeal("wed", "dinner");
     h.session.setBudgetDraft("45,5");
     await h.say(FIRST);
     h.session.setDraft("brouillon");
@@ -935,7 +986,7 @@ describe("champs", () => {
     expect(snap.draft).toBe("");
     expect(snap.failure).toBeNull();
     expect(snap.sessionDay).toBe("fri");
-    expect(snap.dinners).toBe(3);
+    expect(snap.meals.map((meal) => meal.day)).toEqual(["fri", "mon", "tue"]);
     expect(snap).toMatchObject({ budget: 45.5, budgetDraft: "45,5", budgetInvalid: false });
     expect(snap.outcomes).toBe(1);
   });

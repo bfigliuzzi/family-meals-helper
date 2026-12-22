@@ -1,6 +1,10 @@
 import { printable } from "core";
 import type { SessionFailure } from "core";
 
+export function capitalized(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 export function plural(count: number, one: string, many: string): string {
   return count === 1 ? one : many;
 }
@@ -76,15 +80,19 @@ export const TEXTS = {
     "Recommencer la session ? La conversation, le menu courant, les épingles et la validation en cours seront effacés. Les réglages et l'historique ne changent pas.",
   erase: "Effacer",
   cancel: "Annuler",
-  dayLabel: "Jour de la session de cuisine",
-  dayChanged: "Jour changé : pris en compte au prochain message et à la validation.",
-  dinnersLabel: "Nombre de dîners",
-  dinnersHint:
-    "Seul ce champ fixe le nombre de dîners (1 à 5) ; un nombre écrit dans la demande ne compte pas.",
+  dayLabel: "Premier jour",
+  dayHint:
+    "C'est le jour de la session de cuisine. La période va jusqu'au dîner du cinquième jour suivant.",
+  dayChanged: "Premier jour changé : pris en compte au prochain message et à la validation.",
+  gridLabel: "Repas à couvrir",
+  gridHint:
+    "De 1 à 5 repas, chacun avec son plat. Pas de déjeuner le premier jour. Seule cette grille fixe les repas : un nombre ou un jour écrit dans la demande ne compte pas.",
+  gridFull: "5 repas cochés : décochez-en un pour en choisir un autre.",
+  gridEmpty: "Cochez au moins un repas.",
   budgetLabel: "Budget max (€)",
   budgetHint: "Facultatif. Vide : pas de plafond.",
   budgetError: "Entrez un montant supérieur à 0 et au plus 10 000 €, ou laissez vide.",
-  dinnersChanged: "Nombre changé : pris en compte au prochain message et à la validation.",
+  gridChanged: "Grille changée : prise en compte au prochain message et à la validation.",
   settingsUnavailable: "Réglages indisponibles",
   settingsNeeded: "La composition a besoin des réglages (modèle, aliments à éviter, équipement).",
   openSettings: "Ouvrir les réglages",
@@ -128,7 +136,7 @@ export const TEXTS = {
   pinHelp:
     "Un plat épinglé ne peut pas être retiré par Claude. Quand Claude reconnaît un plat nommé dans votre demande, il l'épingle ; vérifiez les cases. Décochez « Épinglé » pour pouvoir retirer un plat.",
   avoidHelp: "Cliquez sur un ingrédient pour l'ajouter aux aliments à éviter.",
-  sameDay: "Le soir même :",
+  sameDay: "Le jour même :",
   dishMore: "Ingrédients et appareils",
   findings: "Constats",
   noFinding: "Aucun constat détecté.",
@@ -141,11 +149,11 @@ export const TEXTS = {
 
 export const VALIDATE_TEXTS = {
   button: "Valider ce menu",
-  help: "La validation contrôle le menu avec vos réglages, le jour et le nombre de dîners affichés. Claude rédige ensuite le détail des étapes (1 à 3 appels, quelques minutes, sans annulation possible), puis l'app prépare la fiche PDF et l'ajoute à l'historique.",
+  help: "La validation contrôle le menu avec vos réglages, le premier jour et la grille des repas affichés. Claude rédige ensuite le détail des étapes (1 à 3 appels, quelques minutes, sans annulation possible), puis l'app prépare la fiche PDF et l'ajoute à l'historique.",
   blockedTitle: "Validation impossible",
   blockedIntro: "Le menu ne passe plus le contrôle :",
   blockedFix:
-    "Si vous avez changé le jour, le nombre de dîners ou les Réglages, remettez-les comme pour ce menu et validez à nouveau, sans appel à Claude. Sinon, demandez une modification.",
+    "Si vous avez changé le premier jour, la grille des repas ou les Réglages, remettez-les comme pour ce menu et validez à nouveau, sans appel à Claude. Sinon, demandez une modification.",
   writeChange: "Écrire une modification",
   settingsNotReady: "Les réglages ne sont pas encore chargés : réessayez dans un instant.",
   pricesReading: "Lecture de votre table de prix…",
@@ -160,7 +168,7 @@ export const VALIDATE_TEXTS = {
   },
   writing: "Rédaction du détail",
   writingFirst:
-    "Claude rédige les étapes de la session et ce qu'il reste à faire chaque soir, puis l'app recalcule le planning.",
+    "Claude rédige les étapes de la session et ce qu'il reste à faire à chaque repas, puis l'app recalcule le planning.",
   writingNext: "Claude corrige les étapes de l'essai précédent.",
   detailPatience:
     "Cela peut prendre plusieurs minutes, sans annulation possible. Vous pouvez changer d'écran : le résultat s'affichera ici.",
@@ -179,7 +187,7 @@ export const VALIDATE_TEXTS = {
   backFallback:
     "gratuit tout de suite ; la prochaine validation fera rédiger le détail de nouveau (1 à 3 appels payés).",
   fallbackExplain:
-    "La fiche peut quand même être produite avec les grandes phases du menu, sans quantités à chaque étape ni consigne du soir rédigée.",
+    "La fiche peut quand même être produite avec les grandes phases du menu, sans quantités à chaque étape ni consigne du jour même rédigée.",
   saveFailedKept:
     "Le détail rédigé par Claude est gardé : « Réessayer » refait seulement la fiche et son enregistrement, sans nouvel appel.",
   saveFailedBack: "Revenir au menu abandonne le détail rédigé.",

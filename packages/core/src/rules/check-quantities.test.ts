@@ -1,4 +1,4 @@
-import { batchMeal } from "../domain/menu.ts";
+import { batchMeal, dinnersAfter } from "../domain/menu.ts";
 import { HOUSEHOLD_EQUIPMENT } from "../equipment/household.ts";
 import { describe, expect, it } from "vitest";
 import type { Menu, MenuIngredient } from "../domain/menu.ts";
@@ -14,7 +14,7 @@ const ctx: CheckContext = {
   exclusions: [],
   month: 11,
   sessionDay: "sun",
-  dinners: 1,
+  meals: dinnersAfter("sun", 1),
   index: buildIngredientIndex(REFERENTIAL),
   seasonTable: SEASON_TABLE,
   equipment: HOUSEHOLD_EQUIPMENT,

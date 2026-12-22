@@ -146,6 +146,12 @@ describe("HistoryEntrySchema", () => {
     }
   });
 
+  it("accepte les sept jours de session en version 3, pas avant", () => {
+    const ok = (value: unknown) => HistoryEntrySchema.safeParse(value).success;
+    expect(ok({ ...entryOf(), sessionDay: "tue" })).toBe(true);
+    expect(ok(oldEntry(1, { sessionDay: "tue" }))).toBe(false);
+  });
+
   it("les messages sont en français", () => {
     const broken: Record<string, unknown> = {
       version: { ...entryOf(), version: 4 },
@@ -157,7 +163,7 @@ describe("HistoryEntrySchema", () => {
       date: { ...entryOf(), date: "2026-02-30" },
       "date absente": { ...entryOf(), date: undefined },
       request: { ...entryOf(), request: 3 },
-      sessionDay: { ...entryOf(), sessionDay: "tue" },
+      sessionDay: { ...entryOf(), sessionDay: "xyz" },
       sheet: { ...entryOf(), sheet: "pdf" },
       "pas un objet": 3,
     };

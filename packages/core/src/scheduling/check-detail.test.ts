@@ -1,3 +1,4 @@
+import { dinnersAfter } from "../domain/menu.ts";
 import { describe, expect, it } from "vitest";
 import type { Detail, DetailStep } from "../domain/detail.ts";
 import type { IngredientRef } from "../domain/ingredient.ts";
@@ -67,7 +68,7 @@ describe("checkDetail : le couple d'automne de la fiche d'exemple", () => {
       exclusions: [],
       month: 11,
       sessionDay: "sun",
-      dinners: 5,
+      meals: dinnersAfter("sun", 5),
       index,
       seasonTable: SEASON_TABLE,
       equipment: HOUSEHOLD_EQUIPMENT,
@@ -112,7 +113,7 @@ describe("checkDetail : lettres des plats", () => {
     const check = run(shared, { menu: eveningLast() });
     expect(messages(check, "phases")).toEqual([]);
     expect(messages(check, "detail")).toHaveLength(1);
-    expect(messages(check, "detail")[0]).toContain("se prépare le soir même");
+    expect(messages(check, "detail")[0]).toContain("se prépare le jour même");
     expect(isAdmissible(check)).toBe(false);
   });
   it("dédoublonne les lettres et les références sans constat", () => {
@@ -162,10 +163,10 @@ describe("checkDetail : repères d'ingrédients", () => {
     expect(messages(check, "detail")).toHaveLength(1);
     expect(messages(check, "detail")[0]).toContain("n'est pas dans ses `dishes`");
   });
-  it("refuse le repère d'un ingrédient du soir même", () => {
+  it("refuse le repère d'un ingrédient du jour même", () => {
     const check = run(withStep("s12", { text: "Laver {a.1} et {a.2}" }));
     expect(messages(check, "detail")).toHaveLength(1);
-    expect(messages(check, "detail")[0]).toContain("ingrédient du soir même");
+    expect(messages(check, "detail")[0]).toContain("ingrédient du jour même");
   });
 });
 
@@ -304,7 +305,7 @@ describe("checkDetail : exclusions dans les textes", () => {
     ]);
     expect(isAdmissible(check)).toBe(false);
   });
-  it("refuse une ligne du soir qui cite un ingrédient exclu", () => {
+  it("refuse une ligne du jour même qui cite un ingrédient exclu", () => {
     const base = balancedDetail();
     const check = run(
       {
@@ -316,7 +317,7 @@ describe("checkDetail : exclusions dans les textes", () => {
       { exclusions: ["fromage"] },
     );
     expect(messages(check, "exclusion")).toEqual([
-      "La ligne du soir du plat « b » cite un ingrédient exclu (exclusion : fromage) : retire-le, même en garniture, en matière grasse ou pour dire de ne pas en mettre.",
+      "La ligne du jour même du plat « b » cite un ingrédient exclu (exclusion : fromage) : retire-le, même en garniture, en matière grasse ou pour dire de ne pas en mettre.",
     ]);
   });
   it("ne lit pas les repères : ils désignent des ingrédients du menu, contrôlés à la composition", () => {
@@ -336,22 +337,22 @@ describe("checkDetail : exclusions dans les textes", () => {
   });
 });
 
-describe("checkDetail : lignes du soir", () => {
+describe("checkDetail : lignes du jour même", () => {
   it("refuse une ligne manquante, en double, vide ou à lettre inconnue", () => {
     const base = balancedDetail();
     const missing = run({ ...base, evenings: base.evenings.filter((line) => line.dish !== "c") });
     expect(messages(missing, "detail")).toEqual([
-      "Le plat « c » n'a pas de ligne du soir : une exactement par plat.",
+      "Le plat « c » n'a pas de ligne du jour même : une exactement par plat.",
     ]);
     const twice = run({ ...base, evenings: [...base.evenings, { dish: "a", text: "Encore" }] });
     expect(messages(twice, "detail")).toEqual([
-      "Le plat « a » a plusieurs lignes du soir : une seule par plat.",
+      "Le plat « a » a plusieurs lignes du jour même : une seule par plat.",
     ]);
     const blank = run({
       ...base,
       evenings: base.evenings.map((line) => (line.dish === "b" ? { ...line, text: "  " } : line)),
     });
-    expect(messages(blank, "detail")).toEqual(["La ligne du soir du plat « b » est vide."]);
+    expect(messages(blank, "detail")).toEqual(["La ligne du jour même du plat « b » est vide."]);
     // Vide une fois imprimée : `printable` change ces caractères en espaces sur la fiche.
     const hidden = run({
       ...base,
@@ -359,10 +360,10 @@ describe("checkDetail : lignes du soir", () => {
         line.dish === "b" ? { ...line, text: "\u001b\u202e" } : line,
       ),
     });
-    expect(messages(hidden, "detail")).toEqual(["La ligne du soir du plat « b » est vide."]);
+    expect(messages(hidden, "detail")).toEqual(["La ligne du jour même du plat « b » est vide."]);
     const unknown = run({ ...base, evenings: [...base.evenings, { dish: "z", text: "x" }] });
     expect(messages(unknown, "detail")).toEqual([
-      "La ligne du soir cite le plat « z », qui n'existe pas.",
+      "La ligne du jour même cite le plat « z », qui n'existe pas.",
     ]);
   });
 });

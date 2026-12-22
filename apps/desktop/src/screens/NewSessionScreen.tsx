@@ -1,36 +1,26 @@
-import {
-  Button,
-  Group,
-  Input,
-  NumberInput,
-  SegmentedControl,
-  Stack,
-  Text,
-  Title,
-} from "@mantine/core";
-import { SESSION_DAYS, SESSION_DAY_LABELS, euroText, isSessionBusy, monthName } from "core";
-import type { HistoryStore, PriceKeeper, Session, SettingsKeeper } from "core";
-import { useEffect, useId, useRef, useState } from "react";
+import { Button, Group, NativeSelect, NumberInput, Stack, Text, Title } from "@mantine/core";
+import { DAYS, DAY_LABELS, euroText, isSessionBusy, mealKey, monthName } from "core";
+import type { HistoryStore, PriceKeeper, Session, SessionSnapshot, SettingsKeeper } from "core";
+import { useEffect, useRef, useState } from "react";
 import { useSessionSnapshot } from "../useSessionSnapshot.ts";
 import { useSettingsSnapshot } from "../useSettingsSnapshot.ts";
 import { ConversationInstructions } from "./session/ConversationInstructions.tsx";
 import { ExchangeList } from "./session/ExchangeList.tsx";
+import { MealGrid } from "./session/MealGrid.tsx";
 import { MenuPanel } from "./session/MenuPanel.tsx";
 import { RequestPanel } from "./session/RequestPanel.tsx";
 import { DockSummary } from "./session/DockSummary.tsx";
 import { ValidateAction } from "./session/ValidateAction.tsx";
 import { ValidationPanel } from "./session/ValidationPanel.tsx";
-import { TEXTS } from "./session/texts.ts";
+import { capitalized, TEXTS } from "./session/texts.ts";
 import "./session/session.css";
 
-function capitalized(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
+const DAY_OPTIONS = DAYS.map((day) => ({ value: day, label: capitalized(DAY_LABELS[day]) }));
 
-const DAY_OPTIONS = SESSION_DAYS.map((day) => ({
-  value: day,
-  label: SESSION_DAY_LABELS[day].charAt(0).toUpperCase() + SESSION_DAY_LABELS[day].slice(1),
-}));
+// La grille est rangée dans l'ordre de la période : deux grilles des mêmes repas ont les mêmes clés.
+function sameMeals(a: SessionSnapshot["meals"], b: SessionSnapshot["meals"]): boolean {
+  return a.map(mealKey).sort().join() === b.map(mealKey).sort().join();
+}
 
 // L'écran ne garde rien d'important : la conversation, le menu, les épingles et l'appel en cours sont dans le
 // propriétaire de la session, qui survit au changement d'écran.
@@ -53,14 +43,6 @@ export function NewSessionScreen({
   const settingsSnapshot = useSettingsSnapshot(settings);
   const [confirming, setConfirming] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
-  const dayLabelId = useId();
-  // Champ du nombre de dîners : un brouillon, comme la capacité d'un appareil dans Réglages.
-  const [dinners, setDinners] = useState<number | string>(snapshot.dinners);
-  const [shownDinners, setShownDinners] = useState(snapshot.dinners);
-  if (shownDinners !== snapshot.dinners) {
-    setShownDinners(snapshot.dinners);
-    setDinners(snapshot.dinners);
-  }
 
   // Champ « Budget max (€) » : le brouillon et son refus (`budgetInvalid`) vivent dans la session, qui survit au
   // changement d'écran. L'écran ne garde que « l'erreur est-elle déjà montrée » : après une perte de focus ou un envoi
@@ -109,8 +91,8 @@ export function NewSessionScreen({
       settingsBox.current.open = true;
     }
   }, [session]);
-  const dayChip = capitalized(SESSION_DAY_LABELS[snapshot.sessionDay]);
-  const dinnersChip = `${String(snapshot.dinners)} ${snapshot.dinners === 1 ? "dîner" : "dîners"}`;
+  const dayChip = capitalized(DAY_LABELS[snapshot.sessionDay]);
+  const mealsChip = `${String(snapshot.meals.length)} repas`;
   const budgetChip = snapshot.budgetInvalid
     ? TEXTS.budgetChipInvalid
     : snapshot.budget === null
@@ -237,7 +219,7 @@ export function NewSessionScreen({
             <summary className="fmh-settings-summary">
               <span className="fmh-visually-hidden">{TEXTS.settingsSummary} : </span>
               <span className="fmh-chip">{dayChip}</span>
-              <span className="fmh-chip">{dinnersChip}</span>
+              <span className="fmh-chip">{mealsChip}</span>
               <span className="fmh-chip" data-invalid={snapshot.budgetInvalid || undefined}>
                 {budgetChip}
               </span>
@@ -247,41 +229,29 @@ export function NewSessionScreen({
               <span className="fmh-settings-edit">{TEXTS.settingsEdit}</span>
             </summary>
             <div className="fmh-settings">
-              <Stack gap={4} className="fmh-settings-day">
-                <Input.Wrapper label={TEXTS.dayLabel} labelProps={{ id: dayLabelId }}>
-                  <SegmentedControl
-                    aria-labelledby={dayLabelId}
-                    data={DAY_OPTIONS}
-                    value={snapshot.sessionDay}
-                    disabled={busy}
-                    fullWidth
-                    color="ink"
-                    onChange={(value) => {
-                      const day = SESSION_DAYS.find((candidate) => candidate === value);
-                      if (day !== undefined) session.setSessionDay(day);
-                    }}
-                  />
-                </Input.Wrapper>
-              </Stack>
-              <Stack gap={4}>
-                <NumberInput
-                  label={TEXTS.dinnersLabel}
-                  description={TEXTS.dinnersHint}
-                  min={1}
-                  max={5}
-                  allowDecimal={false}
-                  clampBehavior="strict"
+              <NativeSelect
+                className="fmh-settings-day"
+                label={TEXTS.dayLabel}
+                description={TEXTS.dayHint}
+                data={DAY_OPTIONS}
+                value={snapshot.sessionDay}
+                disabled={busy}
+                onChange={(event) => {
+                  const value = event.currentTarget.value;
+                  const day = DAYS.find((candidate) => candidate === value);
+                  if (day !== undefined) session.setSessionDay(day);
+                }}
+              />
+              <div className="fmh-settings-grid">
+                <MealGrid
+                  firstDay={snapshot.sessionDay}
+                  meals={snapshot.meals}
                   disabled={busy}
-                  value={dinners}
-                  onChange={(value) => {
-                    setDinners(value);
-                    if (typeof value === "number") session.setDinners(value);
-                  }}
-                  onBlur={() => {
-                    if (dinners === "") setDinners(snapshot.dinners);
+                  onToggle={(day, time) => {
+                    session.toggleMeal(day, time);
                   }}
                 />
-              </Stack>
+              </div>
               <NumberInput
                 ref={budgetField}
                 label={TEXTS.budgetLabel}
@@ -317,9 +287,9 @@ export function NewSessionScreen({
               {TEXTS.dayChanged}
             </Text>
           )}
-          {current !== null && current.dinners !== snapshot.dinners && (
+          {current !== null && !sameMeals(current.meals, snapshot.meals) && (
             <Text size="sm" fw={700}>
-              {TEXTS.dinnersChanged}
+              {TEXTS.gridChanged}
             </Text>
           )}
           <div className="fmh-compose" data-has-menu={current !== null || undefined}>

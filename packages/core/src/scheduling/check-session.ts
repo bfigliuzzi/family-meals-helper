@@ -12,7 +12,7 @@ import {
 } from "./plan-session.ts";
 import type { SessionPhase, SessionPlan } from "./plan-session.ts";
 
-// Plat « du soir » : au moins un ingrédient, tous `sameDay`. Il ne se prépare pas pendant la session.
+// Plat « du jour même » : au moins un ingrédient, tous `sameDay`. Il ne se prépare pas pendant la session.
 export function isEveningDish(dish: Dish): boolean {
   return dish.ingredients.length > 0 && dish.ingredients.every((ingredient) => ingredient.sameDay);
 }
@@ -34,7 +34,7 @@ export function checkSession(
           error(
             "phases",
             dishIndex,
-            "Tous les ingrédients sont `sameDay` : le plat se prépare le soir, laisse `phases` vide.",
+            "Tous les ingrédients sont `sameDay` : le plat se prépare le jour même, laisse `phases` vide.",
           ),
         );
       }

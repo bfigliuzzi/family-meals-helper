@@ -2,8 +2,6 @@ import { Alert, Badge, Button, Group, List, Stack, Text, Title } from "@mantine/
 import {
   APPLIANCE_LABELS,
   CATEGORY_LABELS,
-  DINNER_DAYS,
-  DAY_LABELS,
   MAX_SESSION_MINUTES,
   RULE_LABELS,
   MENU_COST_HINT,
@@ -14,6 +12,8 @@ import {
   checkBudget,
   dishKey,
   dishLetter,
+  mealKey,
+  mealLabel,
   durationText,
   isSessionBusy,
   menuCost,
@@ -40,17 +40,13 @@ import { DishMark, PinToggle, WeekGrid, WeekRow } from "../../ui/week.tsx";
 import "./session.css";
 import { INGREDIENTS_TEXTS } from "../ingredients/texts.ts";
 import { AvoidIngredient } from "./AvoidIngredient.tsx";
-import { plural, TEXTS, VALIDATE_TEXTS } from "./texts.ts";
+import { capitalized, plural, TEXTS, VALIDATE_TEXTS } from "./texts.ts";
 
 // Le référentiel ne change pas pendant que l'app tourne : l'index est construit une fois, au premier menu affiché.
 let referentialIndex: IngredientIndex | null = null;
 export function indexOf(): IngredientIndex {
   referentialIndex ??= buildIngredientIndex(REFERENTIAL);
   return referentialIndex;
-}
-
-function capitalized(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 function countOf(findings: readonly Finding[], level: Finding["level"]): number {
@@ -114,7 +110,7 @@ function DishRow({
     <AvoidIngredient key={position} ingredient={item} settings={settings} onAvoided={onAvoided} />
   );
   const keepingText = [
-    capitalized(DAY_LABELS[dish.meals[0].day]),
+    capitalized(mealLabel(dish.meals[0])),
     keeping?.fridgeDays == null ? null : `Se garde ${String(keeping.fridgeDays)} j au frigo`,
     keeping?.toFreeze === true ? "À congeler" : null,
   ]
@@ -123,6 +119,7 @@ function DishRow({
   return (
     <WeekRow
       day={dish.meals[0].day}
+      time={dish.meals[0].time}
       highlighted={pinned}
       aside={
         <PinToggle
@@ -475,16 +472,22 @@ function CurrentMenuView({
   );
 }
 
-// Avant le premier menu : la grille de la semaine, vide, montre ce qui va arriver.
-function EmptyWeek({ onOpenSettings }: { onOpenSettings: () => void }) {
+// Avant le premier menu : les repas cochés, encore vides, montrent ce qui va arriver.
+function EmptyWeek({
+  meals,
+  onOpenSettings,
+}: {
+  meals: SessionSnapshot["meals"];
+  onOpenSettings: () => void;
+}) {
   return (
     <>
       <div className="fmh-section-head">
         <Title order={3}>{TEXTS.menuTitle}</Title>
       </div>
       <WeekGrid label={TEXTS.menuTitle}>
-        {DINNER_DAYS.map((day) => (
-          <WeekRow key={day} day={day}>
+        {meals.map((meal) => (
+          <WeekRow key={mealKey(meal)} day={meal.day} time={meal.time}>
             <span className="fmh-empty-line" aria-hidden="true" />
           </WeekRow>
         ))}
@@ -523,7 +526,7 @@ export function MenuPanel({
     <section className="fmh-menu">
       <Stack gap="md">
         {current === null ? (
-          <EmptyWeek onOpenSettings={onOpenSettings} />
+          <EmptyWeek meals={snapshot.meals} onOpenSettings={onOpenSettings} />
         ) : (
           // Un nouveau résultat remplace le menu : tout l'affichage est remonté (fenêtre « éviter » ouverte, raison
           // tapée, confirmation), pour qu'aucun état ne passe à un autre plat ou ingrédient de même position.

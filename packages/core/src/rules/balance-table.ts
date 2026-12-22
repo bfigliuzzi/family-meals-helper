@@ -19,10 +19,12 @@ export const RED_MEAT_DISHES_MAX = 2;
 export const CURED_MEAT_MAX_G_PER_ADULT = 150;
 // Conception §6.3.
 export const CURED_MEAT_DISHES_MAX = 1;
+// Conception §6.3 : en dessous, le menu couvre trop peu de la semaine pour exiger légumes secs et féculent complet.
+export const FULL_BALANCE_MIN_MEALS = 4;
 export const PULSE_DISHES_MIN = 1;
 export const WHOLE_STARCH_DISHES_MIN = 1;
 
-// Ne comptent pas comme « légumes du dîner ».
+// Ne comptent pas comme « légumes du repas ».
 export const AROMATICS: readonly string[] = ["ail", "oignon", "échalote"];
 
 export const PROTEIN_LABELS: Readonly<Record<Protein, string>> = {
@@ -48,10 +50,10 @@ export function balancePromptLines(): string[] {
     (group) => `${group.label} ${group.minPerAdult} à ${group.maxPerAdult} g`,
   ).join(" ; ");
   return [
-    `Équilibre : des légumes à chaque dîner (${AROMATICS.join(", ")} ne comptent pas) ; au moins ${PULSE_DISHES_MIN} plat de légumes secs et au moins ${WHOLE_STARCH_DISHES_MIN} plat avec un féculent complet.`,
+    `Équilibre : des légumes à chaque repas (${AROMATICS.join(", ")} ne comptent pas) ; à partir de ${FULL_BALANCE_MIN_MEALS} repas, au moins ${PULSE_DISHES_MIN} plat de légumes secs et au moins ${WHOLE_STARCH_DISHES_MIN} plat avec un féculent complet.`,
     `Viande hors volaille (bœuf, veau, agneau, porc) : au plus ${MEAT_MAX_G_PER_ADULT} g par adulte sur la semaine, soit ${formatGrams(meatTotal)} g sur le menu, et au plus ${RED_MEAT_DISHES_MAX} plats de viande rouge ou de porc.`,
     `Charcuterie (lardons, jambon, saucisses, chorizo) : au plus ${CURED_MEAT_DISHES_MAX} plat et ${CURED_MEAT_MAX_G_PER_ADULT} g par adulte, soit ${formatGrams(curedTotal)} g sur le menu.`,
-    "Deux soirs qui se suivent ont des protéines principales différentes.",
+    "Deux repas du menu qui se suivent, à un jour d'écart au plus, ont des protéines principales différentes.",
     "Mets la viande en quantité moindre que l'accompagnement (légumes, féculents) et sale modérément.",
     `Quantités par adulte pour un plat, en poids cru (le total du plat divisé par ${ADULT_PORTIONS}) : ${ranges}.`,
     "Donne en g la viande, la volaille, la charcuterie, le poisson et les fruits de mer ; les œufs en pièces.",

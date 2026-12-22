@@ -1,6 +1,6 @@
 import { parseArgs } from "node:util";
-import type { SessionDay } from "../domain/menu.ts";
-import { SESSION_DAYS, SESSION_DAY_LABELS } from "../domain/menu.ts";
+import type { Day } from "../domain/menu.ts";
+import { DAYS, DAY_LABELS } from "../domain/menu.ts";
 import { lightNormalize } from "../ingredients/normalize.ts";
 import { parseBudget } from "../pricing/budget.ts";
 import type { Month } from "../season/months.ts";
@@ -9,7 +9,7 @@ export interface ComposeArgs {
   request: string;
   exclusions: string[];
   month: Month | null;
-  sessionDay: SessionDay;
+  sessionDay: Day;
   maxAttempts: 1 | 2 | 3;
   dryRun: boolean;
   // Plafond en euros pour toute la liste de courses ; null : pas de plafond.
@@ -96,12 +96,15 @@ function parseCommonArgs(
     month = value as Month;
   }
 
-  let sessionDay: SessionDay = "sun";
+  let sessionDay: Day = "sun";
   if (values["session-day"] !== undefined) {
     const wanted = lightNormalize(values["session-day"]);
-    const found = SESSION_DAYS.find((day) => lightNormalize(SESSION_DAY_LABELS[day]) === wanted);
+    const found = DAYS.find((day) => lightNormalize(DAY_LABELS[day]) === wanted);
     if (found === undefined) {
-      return { ok: false, error: "--session-day attend vendredi, samedi, dimanche ou lundi" };
+      return {
+        ok: false,
+        error: "--session-day attend un jour de la semaine, de lundi à dimanche",
+      };
     }
     sessionDay = found;
   }

@@ -127,14 +127,14 @@ describe("buildShoppingList : formes, soir, placard, inconnus", () => {
     const { lines } = buildShoppingList(menu, index);
     expect(lines.map((line) => line.form).sort()).toEqual(["canned", "fresh"]);
   });
-  it("dit « soir » seulement quand toutes les utilisations sont du soir même", () => {
+  it("dit « jour même » seulement quand toutes les utilisations sont du jour même", () => {
     const evening = menuOf([item("cabillaud", 600, { form: "frozen", sameDay: true })]);
     expect(lineOf(evening, "cabillaud").totals).toEqual([{ unit: "g", qty: 600 }]);
     expect(shoppingLineText(lineOf(evening, "cabillaud"))).toBe(
-      "600 g de cabillaud (a) · surgelé · soir",
+      "600 g de cabillaud (a) · surgelé · jour même",
     );
     const mixed = menuOf([item("carotte", 100, { sameDay: true })], [item("carotte", 200)]);
-    expect(shoppingLineText(lineOf(mixed, "carotte"))).not.toContain("soir");
+    expect(shoppingLineText(lineOf(mixed, "carotte"))).not.toContain("jour même");
   });
   it("met un ingrédient du placard à part, avec sa quantité et ses plats", () => {
     const menu = menuOf(
@@ -276,9 +276,9 @@ describe("shoppingLineDetail et pantryLineDetail", () => {
     const split = menuOf([item("carotte", 500)], [item("carotte", 600)]);
     expect(shoppingLineDetail(lineOf(split, "carotte"))).toBe("1,1 kg (a : 500 g, b : 600 g)");
   });
-  it("garde les notes « soir » et « à confirmer », jamais la forme", () => {
+  it("garde les notes « jour même » et « à confirmer », jamais la forme", () => {
     const evening = menuOf([item("cabillaud", 600, { form: "frozen", sameDay: true })]);
-    expect(shoppingLineDetail(lineOf(evening, "cabillaud"))).toBe("600 g (a) · soir");
+    expect(shoppingLineDetail(lineOf(evening, "cabillaud"))).toBe("600 g (a) · jour même");
     const unknown = menuOf([item("Pintade", 400, { category: "poultry" })]);
     expect(shoppingLineDetail(lineOf(unknown, "Pintade"))).toBe("400 g (a) · à confirmer");
     const ambiguous = menuOf(
@@ -298,7 +298,7 @@ describe("shoppingLineDetail et pantryLineDetail", () => {
       menuOf([item("cabillaud", 600, { form: "frozen", sameDay: true })]),
       "cabillaud",
     );
-    expect(shoppingLineText(line)).toBe("600 g de cabillaud (a) · surgelé · soir");
+    expect(shoppingLineText(line)).toBe("600 g de cabillaud (a) · surgelé · jour même");
   });
   it("placard : la quantité et les plats, sans répartition des quantités", () => {
     const list = buildShoppingList(autumnMenu(), index);

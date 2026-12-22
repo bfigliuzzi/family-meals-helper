@@ -1,8 +1,8 @@
 import { CATEGORY_LABELS, FORM_LABELS } from "../domain/ingredient.ts";
 import type { Category } from "../domain/ingredient.ts";
 import type { Finding } from "../domain/finding.ts";
-import { DAYS, DAY_LABELS, daysAfterSession } from "../domain/menu.ts";
-import type { Dish, Menu, MenuIngredient } from "../domain/menu.ts";
+import { daysAfterSession, followingMeals, mealLabel, sortMeals } from "../domain/menu.ts";
+import type { Day, Dish, Meal, Menu, MenuIngredient } from "../domain/menu.ts";
 import { containsWords } from "../ingredients/index-lookup.ts";
 import type { IngredientIndex } from "../ingredients/index-lookup.ts";
 import type { CheckContext } from "./context.ts";
@@ -158,19 +158,18 @@ function scoreOf(traits: readonly DishTraits[], served: readonly number[]): Orde
   return score;
 }
 
-// Paires de soirs consécutifs avec la même protéine principale (règle `same-protein`), notées par les indices des
+// Paires de repas qui se suivent avec la même protéine principale (règle `same-protein`), notées par les indices des
 // deux plats dans le tableau du menu, le plus petit d'abord (« 1-3 ») : elles ne dépendent pas de l'ordre
 // chronologique.
 function sameProteinPairs(
   proteins: readonly (Protein | null)[],
-  served: readonly number[],
+  meals: readonly Meal[],
+  firstDay: Day,
 ): Set<string> {
   const pairs = new Set<string>();
-  for (const [i, protein] of proteins.entries()) {
-    if (protein === null) continue;
-    for (let j = i + 1; j < proteins.length; j++) {
-      if (proteins[j] === protein && Math.abs(served[i]! - served[j]!) === 1)
-        pairs.add(`${i}-${j}`);
+  for (const [i, j] of followingMeals(meals, firstDay)) {
+    if (proteins[i] !== null && proteins[i] === proteins[j]) {
+      pairs.add(`${Math.min(i, j)}-${Math.max(i, j)}`);
     }
   }
   return pairs;
@@ -217,18 +216,17 @@ function conservationFindings(
 }
 
 // Ordre candidat : les plats les plus fragiles d'abord (durée croissante, `null` en dernier ; à égalité,
-// celui qui ne se congèle pas d'abord), rangés sur les jours du menu dans l'ordre. Le tri ne trouve pas
+// celui qui ne se congèle pas d'abord), rangés sur les repas du menu dans l'ordre. Le tri ne trouve pas
 // toujours le meilleur ordre ; `improvesOrder` empêche qu'il ajoute une erreur, et l'ordre n'est pas proposé
-// s'il crée une paire de soirs consécutifs avec la même protéine principale qui n'existait pas.
+// s'il crée une paire de repas qui se suivent avec la même protéine principale qui n'existait pas.
 function orderFinding(
   menu: Menu,
   ctx: CheckContext,
   traits: readonly DishTraits[],
 ): Finding | null {
   const order = menu.dishes.map((_, i) => i);
-  const days = menu.dishes
-    .map((dish) => dish.meals[0].day)
-    .sort((a, b) => DAYS.indexOf(a) - DAYS.indexOf(b));
+  const currentMeals = menu.dishes.map((dish) => dish.meals[0]);
+  const meals = sortMeals(currentMeals, ctx.sessionDay);
   order.sort((a, b) => {
     const left = traits[a]!;
     const right = traits[b]!;
@@ -238,24 +236,24 @@ function orderFinding(
     if (left.freeze !== right.freeze) return FREEZE_RANK[right.freeze] - FREEZE_RANK[left.freeze];
     return a - b;
   });
-  const currentServed = menu.dishes.map((dish) =>
-    daysAfterSession(ctx.sessionDay, dish.meals[0].day),
-  );
+  const servedOn = (meal: Meal): number => daysAfterSession(ctx.sessionDay, meal.day);
+  const currentServed = currentMeals.map(servedOn);
   const current = scoreOf(traits, currentServed);
-  const candidateServed = new Array<number>(menu.dishes.length);
+  const candidateMeals = new Array<Meal>(menu.dishes.length);
   for (const [position, dishIndex] of order.entries()) {
-    candidateServed[dishIndex] = daysAfterSession(ctx.sessionDay, days[position]!);
+    candidateMeals[dishIndex] = meals[position]!;
   }
+  const candidateServed = candidateMeals.map(servedOn);
   const candidate = scoreOf(traits, candidateServed);
   if (!improvesOrder(candidate, current)) return null;
   const proteins = menu.dishes.map((dish) => profileDish(dish, ctx.index).mainProtein);
   // Toutes les paires de même protéine de l'ordre candidat existent déjà dans l'ordre actuel.
-  const existing = sameProteinPairs(proteins, currentServed);
-  for (const pair of sameProteinPairs(proteins, candidateServed)) {
+  const existing = sameProteinPairs(proteins, currentMeals, ctx.sessionDay);
+  for (const pair of sameProteinPairs(proteins, candidateMeals, ctx.sessionDay)) {
     if (!existing.has(pair)) return null;
   }
   const proposal = order.map(
-    (dishIndex, position) => `${DAY_LABELS[days[position]!]} « ${menu.dishes[dishIndex]!.name} »`,
+    (dishIndex, position) => `${mealLabel(meals[position]!)} « ${menu.dishes[dishIndex]!.name} »`,
   );
   return {
     level: "warning",
@@ -302,7 +300,7 @@ function reheatFindings(menu: Menu, ctx: CheckContext): Finding[] {
           rule: "reheat",
           dish: i,
           ingredient: ingredient.name,
-          message: `les ${CATEGORY_LABELS.seafood} ne se réchauffent pas : ajoute « ${ingredient.name} » le soir même (\`sameDay\`).`,
+          message: `les ${CATEGORY_LABELS.seafood} ne se réchauffent pas : ajoute « ${ingredient.name} » le jour même (\`sameDay\`).`,
         });
       }
       if (
@@ -314,7 +312,7 @@ function reheatFindings(menu: Menu, ctx: CheckContext): Finding[] {
           rule: "reheat",
           dish: i,
           ingredient: ingredient.name,
-          message: `les pâtes se cuisent le soir même : marque « ${ingredient.name} » en \`sameDay\` (seule exception : un gratin, des lasagnes ou des cannelloni).`,
+          message: `les pâtes se cuisent le jour même : marque « ${ingredient.name} » en \`sameDay\` (seule exception : un gratin, des lasagnes ou des cannelloni).`,
         });
       }
     }

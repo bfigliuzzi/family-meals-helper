@@ -78,6 +78,8 @@ export function RequestPanel({
       setError(revision ? TEXTS.reviseEmpty : TEXTS.requestEmpty);
     } else if (!outcome.ok && outcome.reason === "too-long") {
       setError(TEXTS.tooLong);
+    } else if (!outcome.ok && outcome.reason === "meals") {
+      setError(TEXTS.gridEmpty);
     } else if (!outcome.ok && outcome.reason === "instructions") {
       setError(TEXTS.instructionsInvalid);
     }

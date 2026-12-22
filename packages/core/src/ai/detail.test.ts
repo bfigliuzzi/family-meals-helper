@@ -106,7 +106,7 @@ describe("detailMenu", () => {
   });
 
   describe("entre deux essais non admissibles", () => {
-    // Un cycle : 1 error. Le même cycle plus une ligne du soir pour un plat inconnu : 2 error.
+    // Un cycle : 1 error. Le même cycle plus une ligne du jour même pour un plat inconnu : 2 error.
     const oneError = (): string => JSON.stringify(cyclicDetail());
     const twoErrors = (): string => {
       const detail = cyclicDetail();

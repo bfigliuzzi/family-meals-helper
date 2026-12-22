@@ -1,22 +1,30 @@
-import { DAY_LABELS, dishLetter } from "core";
-import type { Day } from "core";
+import { DAY_LABELS, MEAL_TIME_LABELS, dishLetter } from "core";
+import type { Day, MealTime } from "core";
 import type { ReactNode } from "react";
 import { DAY_COLORS } from "../theme.ts";
 import "./week.css";
 
-// La bande colorée qui ouvre la ligne d'un dîner, comme sur le menu affiché à l'école. Le nom du jour en entier reste
-// lisible par un lecteur d'écran ; l'abréviation est décorative.
-export function DayBand({ day }: { day: Day }) {
+// La bande colorée qui ouvre la ligne d'un repas, comme sur le menu affiché à l'école. Avec `time`, elle dit aussi
+// déjeuner ou dîner. Le nom du jour en entier reste lisible par un lecteur d'écran ; les abréviations sont décoratives.
+export function DayBand({ day, time }: { day: Day; time?: MealTime }) {
   const color = DAY_COLORS[day];
   return (
     <span className="fmh-band" style={{ background: color.background, color: color.text }}>
       <span aria-hidden="true">{color.short}</span>
       <span className="fmh-visually-hidden">{DAY_LABELS[day]}</span>
+      {time !== undefined && (
+        <>
+          <span className="fmh-band-time" aria-hidden="true">
+            {time === "lunch" ? "déj." : "dîner"}
+          </span>
+          <span className="fmh-visually-hidden">, {MEAL_TIME_LABELS[time]}</span>
+        </>
+      )}
     </span>
   );
 }
 
-// La pastille d'un plat : sa lettre, dans la couleur de son soir. Elle repère le plat d'un écran à l'autre ; la lettre
+// La pastille d'un plat : sa lettre, dans la couleur de son jour. Elle repère le plat d'un écran à l'autre ; la lettre
 // lisible par un lecteur d'écran est écrite à côté, dans le nom du plat.
 export function DishMark({ index, day }: { index: number; day: Day }) {
   const color = DAY_COLORS[day];
@@ -73,22 +81,24 @@ export function PinToggle({
   );
 }
 
-// Une ligne de la grille de la semaine : la bande du jour, puis le contenu. Les lignes s'empilent dans `WeekGrid`, qui
+// Une ligne de la grille de la semaine : la bande du repas, puis le contenu. Les lignes s'empilent dans `WeekGrid`, qui
 // porte le cadre d'encre.
 export function WeekRow({
   day,
+  time,
   children,
   aside,
   highlighted = false,
 }: {
   day: Day;
+  time?: MealTime;
   children: ReactNode;
   aside?: ReactNode;
   highlighted?: boolean;
 }) {
   return (
     <li className="fmh-row" data-highlighted={highlighted || undefined}>
-      <DayBand day={day} />
+      <DayBand day={day} {...(time === undefined ? {} : { time })} />
       <div className="fmh-row-body">{children}</div>
       {aside !== undefined && <div className="fmh-row-aside">{aside}</div>}
     </li>

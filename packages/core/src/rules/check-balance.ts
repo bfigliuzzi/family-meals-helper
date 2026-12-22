@@ -1,6 +1,6 @@
 import type { Category } from "../domain/ingredient.ts";
 import type { Finding, RuleId } from "../domain/finding.ts";
-import { DAYS, DAY_LABELS, dishLetter } from "../domain/menu.ts";
+import { dishLetter, followingMeals, mealLabel } from "../domain/menu.ts";
 import type { Menu } from "../domain/menu.ts";
 import { containsWords } from "../ingredients/index-lookup.ts";
 import {
@@ -8,6 +8,7 @@ import {
   AROMATICS,
   CURED_MEAT_DISHES_MAX,
   CURED_MEAT_MAX_G_PER_ADULT,
+  FULL_BALANCE_MIN_MEALS,
   MEAT_MAX_G_PER_ADULT,
   PROTEIN_LABELS,
   PULSE_DISHES_MIN,
@@ -143,24 +144,24 @@ function checkCuredMeat(menu: Menu, profiles: readonly DishProfile[]): Finding[]
   return findings;
 }
 
-// Jamais la même protéine principale deux jours consécutifs (indices de DAYS). Le constat porte sur le second soir.
-function checkSameProtein(menu: Menu, profiles: readonly DishProfile[]): Finding[] {
+// Jamais la même protéine principale à deux repas du menu qui se suivent, à un jour d'écart au plus. Le constat porte
+// sur le second repas.
+function checkSameProtein(
+  menu: Menu,
+  ctx: CheckContext,
+  profiles: readonly DishProfile[],
+): Finding[] {
   const findings: Finding[] = [];
-  const byDay = menu.dishes
-    .map((dish, i) => ({ i, day: DAYS.indexOf(dish.meals[0].day) }))
-    .sort((a, b) => a.day - b.day);
-  for (const [position, second] of byDay.entries()) {
-    const first = byDay[position - 1];
-    if (first === undefined || second.day - first.day !== 1) continue;
-    const protein = profiles[second.i]!.mainProtein;
-    if (protein === null || protein !== profiles[first.i]!.mainProtein) continue;
-    const firstDish = menu.dishes[first.i]!;
-    const secondDish = menu.dishes[second.i]!;
+  const meals = menu.dishes.map((dish) => dish.meals[0]);
+  for (const [first, second] of followingMeals(meals, ctx.sessionDay)) {
+    const protein = profiles[second]!.mainProtein;
+    if (protein === null || protein !== profiles[first]!.mainProtein) continue;
+    const named = (i: number): string => `« ${menu.dishes[i]!.name} » (${mealLabel(meals[i]!)})`;
     findings.push(
       warning(
         "same-protein",
-        second.i,
-        `deux soirs de suite avec la même protéine principale (${PROTEIN_LABELS[protein]}) : « ${firstDish.name} » (${DAY_LABELS[firstDish.meals[0].day]}) et « ${secondDish.name} » (${DAY_LABELS[secondDish.meals[0].day]}) ; change-en un. ${KEEP_REQUESTED_DISH_FR}`,
+        second,
+        `deux repas qui se suivent avec la même protéine principale (${PROTEIN_LABELS[protein]}) : ${named(first)} et ${named(second)} ; change-en un. ${KEEP_REQUESTED_DISH_FR}`,
       ),
     );
   }
@@ -171,7 +172,8 @@ export function checkBalance(menu: Menu, ctx: CheckContext): Finding[] {
   const profiles = menu.dishes.map((dish) => profileDish(dish, ctx.index));
   const findings: Finding[] = [...checkVegetables(menu, ctx)];
   const withPulse = profiles.filter((profile) => profile.categories.has("pulse")).length;
-  if (withPulse < PULSE_DISHES_MIN) {
+  const fullBalance = ctx.meals.length >= FULL_BALANCE_MIN_MEALS;
+  if (fullBalance && withPulse < PULSE_DISHES_MIN) {
     findings.push(
       warning(
         "pulses",
@@ -183,12 +185,12 @@ export function checkBalance(menu: Menu, ctx: CheckContext): Finding[] {
   findings.push(
     ...checkMeat(menu, profiles),
     ...checkCuredMeat(menu, profiles),
-    ...checkSameProtein(menu, profiles),
+    ...checkSameProtein(menu, ctx, profiles),
   );
   const withWholeStarch = profiles.filter((profile) =>
     profile.categories.has("whole-starch"),
   ).length;
-  if (withWholeStarch < WHOLE_STARCH_DISHES_MIN) {
+  if (fullBalance && withWholeStarch < WHOLE_STARCH_DISHES_MIN) {
     findings.push(
       warning(
         "whole-starch",

@@ -1,7 +1,7 @@
 import { HOUSEHOLD_EQUIPMENT } from "../equipment/household.ts";
 import { describe, expect, it } from "vitest";
 import type { Day, Menu, MenuIngredient } from "../domain/menu.ts";
-import { DINNER_DAYS, batchMeal } from "../domain/menu.ts";
+import { batchMeal, dinnersAfter } from "../domain/menu.ts";
 import { buildIngredientIndex } from "../ingredients/index-lookup.ts";
 import { REFERENTIAL } from "../ingredients/referential.ts";
 import { SEASON_TABLE } from "../season/season-table.ts";
@@ -9,12 +9,13 @@ import { checkMenu } from "./check-menu.ts";
 import type { CheckContext } from "./context.ts";
 import { balancedMenu, phase } from "./fixtures/menus.ts";
 
+const DINNER_DAYS = ["mon", "tue", "wed", "thu", "fri"] as const;
 const ctx: CheckContext = {
   request: "un plat",
   exclusions: ["poulet"],
   month: 11,
   sessionDay: "sun",
-  dinners: 5,
+  meals: dinnersAfter("sun", 5),
   index: buildIngredientIndex(REFERENTIAL),
   seasonTable: SEASON_TABLE,
   equipment: HOUSEHOLD_EQUIPMENT,

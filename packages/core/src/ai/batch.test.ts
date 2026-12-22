@@ -1,3 +1,4 @@
+import { dinnersAfter } from "../domain/menu.ts";
 import { HOUSEHOLD_EQUIPMENT } from "../equipment/household.ts";
 import { describe, expect, it } from "vitest";
 import type { Equipment } from "../equipment/household.ts";
@@ -280,13 +281,13 @@ describe("batchMenu : pas de PDF", () => {
     expect(
       errors?.map(
         (finding) =>
-          /^(L'étape « \w+ »|La ligne du soir du plat « \w »)/.exec(finding.message)?.[0],
+          /^(L'étape « \w+ »|La ligne du jour même du plat « \w »)/.exec(finding.message)?.[0],
       ),
     ).toEqual([
       "L'étape « s13 »",
       "L'étape « s13 »",
-      "La ligne du soir du plat « e »",
-      "La ligne du soir du plat « e »",
+      "La ligne du jour même du plat « e »",
+      "La ligne du jour même du plat « e »",
     ]);
     expect(errors?.every((finding) => finding.message.includes("cite un ingrédient exclu"))).toBe(
       true,
@@ -426,7 +427,7 @@ describe("detailForSheet", () => {
     exclusions: [],
     month: 11,
     sessionDay: "sun",
-    dinners: 5,
+    meals: dinnersAfter("sun", 5),
     index,
     seasonTable: SEASON_TABLE,
     equipment: HOUSEHOLD_EQUIPMENT,

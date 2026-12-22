@@ -1,5 +1,3 @@
-import { plural } from "../session/texts.ts";
-
 export const HISTORY_TEXTS = {
   title: "Historique",
   intro:
@@ -24,8 +22,8 @@ export function unreadableText(count: number): string {
     : `${String(count)} entrées de l'historique sont illisibles : elles sont ignorées.`;
 }
 
-export function dinnersText(count: number): string {
-  return `${String(count)} ${plural(count, "dîner", "dîners")}`;
+export function mealsText(count: number): string {
+  return `${String(count)} repas`;
 }
 
 // `AAAA-MM-JJ`, lue comme une date locale (l'entrée a été validée par `core`) : « lundi 16 novembre 2026 » pour le

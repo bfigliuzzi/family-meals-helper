@@ -1,7 +1,7 @@
 import { isBlankWhenPrinted } from "../ai/printable.ts";
 import type { Finding } from "../domain/finding.ts";
 import type { Category } from "../domain/ingredient.ts";
-import { DAY_LABELS } from "../domain/menu.ts";
+import { mealKey, mealLabel, sortMeals } from "../domain/menu.ts";
 import type { Menu } from "../domain/menu.ts";
 import { lightNormalize } from "../ingredients/normalize.ts";
 import type { CheckContext } from "./context.ts";
@@ -47,24 +47,20 @@ export function checkMenuShape(menu: Menu, ctx: CheckContext): Finding[] {
     findings.push(error(null, null, "Le menu ne contient aucun plat."));
     return findings;
   }
-  if (menu.dishes.length !== ctx.dinners) {
-    findings.push(
-      error(
-        null,
-        null,
-        `Le menu a ${menu.dishes.length} plat(s) ; il en faut ${ctx.dinners} (un par dîner).`,
-      ),
-    );
-  }
-  const seenDays = new Set<string>();
+  // Le menu couvre exactement la grille : chaque repas coché a un plat, et aucun autre repas n'en a.
+  const wanted = sortMeals(ctx.meals, ctx.sessionDay);
+  const wantedKeys = new Set(wanted.map(mealKey));
+  const covered = new Set<string>();
   for (const [index, dish] of menu.dishes.entries()) {
-    const { day } = dish.meals[0];
-    if (seenDays.has(day)) {
-      findings.push(
-        error(index, null, `Le jour ${DAY_LABELS[day]} est déjà pris par un autre plat.`),
-      );
+    for (const meal of dish.meals) {
+      const key = mealKey(meal);
+      if (!wantedKeys.has(key)) {
+        findings.push(error(index, null, `Le ${mealLabel(meal)} n'est pas un repas à couvrir.`));
+      } else if (covered.has(key)) {
+        findings.push(error(index, null, `Le ${mealLabel(meal)} est déjà pris par un autre plat.`));
+      }
+      covered.add(key);
     }
-    seenDays.add(day);
     if (isBlankWhenPrinted(dish.name)) findings.push(error(index, null, "Le plat n'a pas de nom."));
     if (dish.ingredients.length === 0) {
       findings.push(error(index, null, "Le plat n'a aucun ingrédient."));
@@ -98,6 +94,11 @@ export function checkMenuShape(menu: Menu, ctx: CheckContext): Finding[] {
           ),
         );
       }
+    }
+  }
+  for (const meal of wanted) {
+    if (!covered.has(mealKey(meal))) {
+      findings.push(error(null, null, `Aucun plat pour le ${mealLabel(meal)}, qui est à couvrir.`));
     }
   }
   return findings;

@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { DINNER_DAYS, DishSchema, batchMeal } from "../domain/menu.ts";
-import type { Menu } from "../domain/menu.ts";
+import { DAYS, DishSchema, MEAL_TIMES, batchMeal, mealKey } from "../domain/menu.ts";
+import type { Meal, MealSlot, Menu } from "../domain/menu.ts";
 
 // Lit une réponse JSON de l'IA, avec ou sans bloc de code, et la valide avec le schéma donné.
 export function parseJsonReply<T>(
@@ -32,7 +32,7 @@ export const DishReplySchema = DishSchema.extend({
   // Ce que l'IA dit d'un repas : son jour et son moment, rien d'autre (un `mode` ou des `portions` sont ignorés).
   // `refine` et non `.length(1)` : la sortie structurée de l'API n'accepte pas les bornes.
   meals: z
-    .array(z.object({ day: z.enum(DINNER_DAYS), time: z.enum(["dinner"]) }))
+    .array(z.object({ day: z.enum(DAYS), time: z.enum(MEAL_TIMES) }))
     .refine((meals) => meals.length === 1, {
       error: "`meals` doit contenir un repas, et un seul, par plat.",
     }),
@@ -55,12 +55,19 @@ export interface MenuReply {
   note: string;
 }
 
+// `meals` : la grille. Chaque repas dit par l'IA y prend son mode et ses portions ; un repas hors de la grille (que le
+// contrôle `menu-shape` refusera) est complété en batch cook à 4 portions.
 export function parseMenuReply(
   text: string,
+  meals: readonly Meal[] = [],
 ): ({ ok: true } & MenuReply) | { ok: false; error: string } {
   const parsed = parseJsonReply(text, MenuReplySchema);
   if (!parsed.ok) return parsed;
   const { note, dishes } = parsed.value;
+  const grid = new Map(meals.map((meal) => [mealKey(meal), meal]));
+  const complete = (slot: MealSlot): Meal => ({
+    ...(grid.get(mealKey(slot)) ?? batchMeal(slot.day, slot.time)),
+  });
   return {
     ok: true,
     // Champs recopiés un à un : un champ ajouté à `Dish` fait échouer le typage ici, pas en silence.
@@ -68,7 +75,7 @@ export function parseMenuReply(
       dishes: dishes.map((dish) => ({
         name: dish.name,
         // `refine` garantit le premier repas ; le typage ne le sait pas.
-        meals: [batchMeal(dish.meals[0]!.day)],
+        meals: [complete(dish.meals[0]!)],
         ingredients: dish.ingredients,
         phases: dish.phases,
       })),

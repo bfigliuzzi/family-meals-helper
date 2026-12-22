@@ -42,7 +42,7 @@ describe("parseMenuReply", () => {
   });
   it("refuse un JSON hors schéma avec le message de z.prettifyError", () => {
     const result = parseMenuReply(
-      '{"note":"","dishes":[{"name":"X","meals":[{"day":"sat","time":"dinner"}],"requested":false,"ingredients":[],"phases":[]}]}',
+      '{"note":"","dishes":[{"name":"X","meals":[{"day":"xyz","time":"dinner"}],"requested":false,"ingredients":[],"phases":[]}]}',
     );
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error).toContain("meals");
@@ -65,12 +65,18 @@ describe("parseMenuReply", () => {
         { day: "tue", time: "dinner" },
       ],
     ],
-    ["un déjeuner", [{ day: "mon", time: "lunch" }]],
-    ["un samedi", [{ day: "sat", time: "dinner" }]],
+    ["un jour inconnu", [{ day: "xyz", time: "dinner" }]],
+    ["un moment inconnu", [{ day: "mon", time: "brunch" }]],
   ])("refuse un plat avec %s", (_, meals) => {
     const reply = JSON.parse(json) as { note: string; dishes: Record<string, unknown>[] };
     const dishes = reply.dishes.map((dish) => ({ ...dish, meals }));
     expect(parseMenuReply(JSON.stringify({ ...reply, dishes })).ok).toBe(false);
+  });
+  it("lit un déjeuner du week-end, avec les portions et le mode de la grille", () => {
+    const meal = { day: "sat", time: "lunch", mode: "batch", portions: 6 } as const;
+    const reply = json.replace('{"day":"mon","time":"dinner"}', '{"day":"sat","time":"lunch"}');
+    const result = parseMenuReply(reply, [meal]);
+    expect(result.ok && result.menu.dishes[0]?.meals).toEqual([meal]);
   });
   it("lit les phases d'un plat", () => {
     const result = parseMenuReply(json);

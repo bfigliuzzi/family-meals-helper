@@ -14,7 +14,7 @@ Configuration, par l'environnement : `ANTHROPIC_API_KEY` (la clé), `ANTHROPIC_B
 
 `pnpm --filter core compose "<demande>" [--exclude x] [--month 11] [--session-day dimanche] [--max-attempts 3] [--budget 60] [--dry-run]`
 
-- `--session-day` (vendredi, samedi, dimanche ou lundi ; dimanche par défaut) fixe le jour de la session de cuisine, qui décide de la conservation.
+- `--session-day` (un jour de la semaine, de lundi à dimanche ; dimanche par défaut) fixe le jour de la session de cuisine, qui décide de la conservation. La CLI n'a pas de grille : elle compose de 1 à 5 dîners (nombre lu dans la demande, 5 par défaut), à partir du lendemain de la session.
 - `--budget` (en euros, de 0,01 à 10 000) donne le plafond à l'IA et affiche un avertissement si le coût estimé le dépasse. La CLI n'estime les prix qu'avec la table INSEE (environ 19 ingrédients) : elle ne lit ni la table de prix de l'app ni Open Prices.
 - La sortie montre aussi les constats `warning`, les plats « À congeler », la durée de session calculée, l'appareil d'appoint et le planning. Pas de détail ni de PDF.
 - La CLI ne lit pas les réglages de l'app : elle garde l'équipement du code et `--exclude`.

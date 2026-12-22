@@ -250,13 +250,13 @@ describe("contrôle au clic", () => {
     expect(h.snapshot().blocked).toBeNull();
   });
 
-  it("nombre de dîners changé : `menu-shape` ; remis, la validation part sans appel de composition", async () => {
+  it("grille changée : `menu-shape` ; remis, la validation part sans appel de composition", async () => {
     const h = await harness();
     await h.showMenu();
-    h.session.setDinners(3);
+    h.session.toggleMeal("fri", "dinner");
     expect(await h.session.validate()).toEqual({ ok: false, reason: "blocked" });
     expect(h.snapshot().blocked?.some((finding) => finding.rule === "menu-shape")).toBe(true);
-    h.session.setDinners(5);
+    h.session.toggleMeal("fri", "dinner");
     const composeCalls = h.menuCalls.length;
     expect(await h.session.validate()).toEqual({ ok: true });
     expect(h.menuCalls).toHaveLength(composeCalls);
@@ -267,9 +267,20 @@ describe("contrôle au clic", () => {
   it("jour changé sans effet bloquant : la validation passe, l'entrée porte le nouveau jour", async () => {
     const h = await harness();
     await h.showMenu();
-    h.session.setSessionDay("sat");
+    h.session.setSessionDay("mon");
     expect(await h.session.validate()).toEqual({ ok: true });
-    expect(entryOf(h).sessionDay).toBe("sat");
+    expect(entryOf(h).sessionDay).toBe("mon");
+  });
+
+  it("premier jour changé qui retire un repas : `menu-shape` sur le plat devenu hors grille", async () => {
+    const h = await harness();
+    await h.showMenu();
+    // Premier jour samedi : vendredi sort de la période.
+    h.session.setSessionDay("sat");
+    expect(await h.session.validate()).toEqual({ ok: false, reason: "blocked" });
+    expect(h.snapshot().blocked?.map((finding) => finding.message)).toContain(
+      "Le dîner de vendredi n'est pas un repas à couvrir.",
+    );
   });
 
   it("réglages pas prêts : `settings`", async () => {
@@ -420,7 +431,7 @@ describe("verrou de la validation", () => {
     const during = h.snapshot();
     h.session.setDraft("x");
     h.session.setSessionDay("sat");
-    h.session.setDinners(3);
+    h.session.toggleMeal("fri", "dinner");
     h.session.togglePin(balancedMenu().dishes[0]!.name);
     h.session.reset();
     expect(await h.session.send()).toEqual({ ok: false, reason: "busy" });

@@ -1,7 +1,7 @@
 import { DetailSchema } from "../domain/detail.ts";
 import type { Detail } from "../domain/detail.ts";
 import type { Finding } from "../domain/finding.ts";
-import type { Menu, SessionDay } from "../domain/menu.ts";
+import type { Day, Menu } from "../domain/menu.ts";
 import type { Equipment } from "../equipment/household.ts";
 import type { IngredientIndex } from "../ingredients/index-lookup.ts";
 import { checkDetail, isAdmissible } from "../scheduling/check-detail.ts";
@@ -59,7 +59,7 @@ function bestOf(attempts: readonly DetailAttempt[]): DetailAttempt | null {
 export async function detailMenu(
   input: {
     menu: Menu;
-    sessionDay: SessionDay;
+    sessionDay: Day;
     maxAttempts: 1 | 2 | 3;
     // Durée du planning des grandes phases de la composition, en minutes : la base de durée du détail.
     composedMinutes: number;

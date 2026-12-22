@@ -2,7 +2,7 @@ import { HOUSEHOLD_EQUIPMENT } from "../equipment/household.ts";
 import { describe, expect, it } from "vitest";
 import type { Finding, RuleId } from "../domain/finding.ts";
 import type { Day, Menu, MenuIngredient } from "../domain/menu.ts";
-import { DINNER_DAYS, batchMeal } from "../domain/menu.ts";
+import { batchMeal, dinnersAfter, mealLabel, type Meal } from "../domain/menu.ts";
 import { buildIngredientIndex } from "../ingredients/index-lookup.ts";
 import { REFERENTIAL } from "../ingredients/referential.ts";
 import { SEASON_TABLE } from "../season/season-table.ts";
@@ -11,6 +11,7 @@ import { KEEP_REQUESTED_DISH_FR, checkBalance } from "./check-balance.ts";
 import type { CheckContext } from "./context.ts";
 import { balancedMenu } from "./fixtures/menus.ts";
 
+const DINNER_DAYS = ["mon", "tue", "wed", "thu", "fri"] as const;
 const index = buildIngredientIndex(REFERENTIAL);
 
 function ctxFor(request = "un plat"): CheckContext {
@@ -19,7 +20,7 @@ function ctxFor(request = "un plat"): CheckContext {
     exclusions: [],
     month: 11,
     sessionDay: "sun",
-    dinners: 5,
+    meals: dinnersAfter("sun", 5),
     index,
     seasonTable: SEASON_TABLE,
     equipment: HOUSEHOLD_EQUIPMENT,
@@ -82,6 +83,11 @@ describe("vegetables", () => {
 });
 
 describe("pulses et whole-starch", () => {
+  it.each(["pulses", "whole-starch"] as const)("%s : demandé à partir de 4 repas", (rule) => {
+    const menu = menuOf({ ingredients: [item("carotte", 500)] });
+    expect(of(menu, rule, { ...ctxFor(), meals: dinnersAfter("sun", 3) })).toEqual([]);
+    expect(of(menu, rule, { ...ctxFor(), meals: dinnersAfter("sun", 4) })).toHaveLength(1);
+  });
   const noPulseNoStarch = menuOf({ ingredients: [item("carotte", 500)] });
   it("avertit quand aucun plat n'a de légumes secs ni de féculent complet", () => {
     expect(of(noPulseNoStarch, "pulses")).toHaveLength(1);
@@ -179,6 +185,38 @@ describe("same-protein", () => {
       { day: "fri", ingredients: [item("bœuf haché", 500)] },
     );
     expect(of(menu, "same-protein")).toEqual([]);
+  });
+  const chicken = [item("cuisse de poulet", 600)];
+  const lentils = [item("lentilles vertes", 250)];
+  const at = (meal: Meal, ingredients: MenuIngredient[]) => ({
+    name: `Plat du ${mealLabel(meal)}`,
+    meals: [meal] satisfies [Meal],
+    ingredients,
+    phases: [],
+  });
+  it.each([
+    ["le déjeuner et le dîner du même jour", batchMeal("mon", "lunch"), batchMeal("mon")],
+    ["le dîner et le déjeuner du lendemain", batchMeal("mon"), batchMeal("tue", "lunch")],
+    ["deux dîners à un jour d'écart", batchMeal("mon"), batchMeal("tue")],
+  ])("avertit pour %s", (_, first, second) => {
+    const menu = { dishes: [at(first, chicken), at(second, chicken)] };
+    expect(of(menu, "same-protein")).toMatchObject([{ dish: 1 }]);
+  });
+  it("ne compare que les repas du menu qui se suivent", () => {
+    const menu = {
+      dishes: [
+        at(batchMeal("mon"), chicken),
+        at(batchMeal("tue", "lunch"), lentils),
+        at(batchMeal("tue"), chicken),
+      ],
+    };
+    expect(of(menu, "same-protein")).toEqual([]);
+  });
+  it("suit la période quand elle passe d'une semaine à l'autre", () => {
+    const menu = { dishes: [at(batchMeal("mon"), chicken), at(batchMeal("sun"), chicken)] };
+    expect(of(menu, "same-protein", { ...ctxFor(), sessionDay: "fri" })).toMatchObject([
+      { dish: 0 },
+    ]);
   });
   it("lit les jours, pas l'ordre du tableau", () => {
     const menu = menuOf(

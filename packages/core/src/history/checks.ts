@@ -52,7 +52,7 @@ export interface Checklist {
   readonly pantry: { readonly key: typeof PANTRY_KEY; readonly items: readonly string[] } | null;
   // Les lignes, puis le placard : l'ordre d'écriture.
   readonly keys: readonly string[];
-  // Une ligne au moins porte « soir ».
+  // Une ligne au moins porte « jour même ».
   readonly evening: boolean;
   // Une ligne au moins porte « à confirmer ».
   readonly toConfirm: boolean;

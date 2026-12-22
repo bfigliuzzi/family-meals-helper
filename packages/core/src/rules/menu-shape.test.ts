@@ -1,19 +1,20 @@
 import { HOUSEHOLD_EQUIPMENT } from "../equipment/household.ts";
 import { describe, expect, it } from "vitest";
 import type { Day, Menu, MenuIngredient } from "../domain/menu.ts";
-import { DINNER_DAYS, batchMeal, type Meal } from "../domain/menu.ts";
+import { batchMeal, type Meal, dinnersAfter } from "../domain/menu.ts";
 import { buildIngredientIndex } from "../ingredients/index-lookup.ts";
 import { REFERENTIAL } from "../ingredients/referential.ts";
 import { SEASON_TABLE } from "../season/season-table.ts";
 import type { CheckContext } from "./context.ts";
 import { checkMenuShape, expectedDinners } from "./menu-shape.ts";
 
+const DINNER_DAYS = ["mon", "tue", "wed", "thu", "fri"] as const;
 const ctx: CheckContext = {
   request: "un plat",
   exclusions: [],
   month: 11,
   sessionDay: "sun",
-  dinners: 5,
+  meals: dinnersAfter("sun", 5),
   index: buildIngredientIndex(REFERENTIAL),
   seasonTable: SEASON_TABLE,
   equipment: HOUSEHOLD_EQUIPMENT,
@@ -65,9 +66,11 @@ describe("checkMenuShape", () => {
     expect(findings).toHaveLength(1);
     expect(findings[0]).toMatchObject({ level: "error", rule: "menu-shape" });
   });
-  it("refuse cinq plats le même jour", () => {
+  it("refuse cinq plats au même repas, et signale les quatre repas sans plat", () => {
     const menu = { dishes: DINNER_DAYS.map(() => dish("mon")) };
-    expect(checkMenuShape(menu, ctx)).toHaveLength(4);
+    const messages = checkMenuShape(menu, ctx).map((finding) => finding.message);
+    expect(messages).toHaveLength(8);
+    expect(messages[0]).toBe("Le dîner de lundi est déjà pris par un autre plat.");
   });
   it("refuse un ingrédient sans nom", () => {
     const menu: Menu = {
@@ -83,8 +86,31 @@ describe("checkMenuShape", () => {
       message: "Un ingrédient n'a pas de nom.",
     });
   });
-  it("refuse un mauvais nombre de plats", () => {
-    expect(checkMenuShape({ dishes: goodMenu.dishes.slice(0, 3) }, ctx)).toHaveLength(1);
+  it("signale un repas coché sans plat", () => {
+    expect(checkMenuShape({ dishes: goodMenu.dishes.slice(0, 4) }, ctx)).toEqual([
+      expect.objectContaining({
+        level: "error",
+        rule: "menu-shape",
+        dish: null,
+        message: "Aucun plat pour le dîner de vendredi, qui est à couvrir.",
+      }),
+    ]);
+  });
+  it("signale un plat à un repas qui n'est pas coché", () => {
+    const extra = { ...dish("sat"), meals: [batchMeal("sat", "lunch")] satisfies [Meal] };
+    expect(checkMenuShape({ dishes: [...goodMenu.dishes, extra] }, ctx)).toEqual([
+      expect.objectContaining({
+        level: "error",
+        rule: "menu-shape",
+        dish: 5,
+        message: "Le déjeuner de samedi n'est pas un repas à couvrir.",
+      }),
+    ]);
+  });
+  it("couvre exactement la grille, déjeuners compris", () => {
+    const meals = [batchMeal("sat", "lunch"), batchMeal("sat")];
+    const menu: Menu = { dishes: meals.map((meal) => ({ ...dish("sat"), meals: [meal] })) };
+    expect(checkMenuShape(menu, { ...ctx, meals })).toEqual([]);
   });
   it("exige les grammes pour la viande, le poisson et la charcuterie", () => {
     const beef = { ...ingredient, name: "bœuf à braiser", form: "fresh" as const };

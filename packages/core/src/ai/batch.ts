@@ -1,7 +1,7 @@
 import type { TDocumentDefinitions } from "pdfmake/interfaces.js";
 import type { RuleId } from "../domain/finding.ts";
 import type { IngredientRef } from "../domain/ingredient.ts";
-import type { Menu, SessionDay } from "../domain/menu.ts";
+import type { Day, Menu } from "../domain/menu.ts";
 import type { Equipment } from "../equipment/household.ts";
 import { buildIngredientIndex } from "../ingredients/index-lookup.ts";
 import type { IngredientIndex } from "../ingredients/index-lookup.ts";
@@ -83,7 +83,7 @@ export async function detailForSheet(
   input: {
     menu: Menu;
     plan: SessionPlan;
-    sessionDay: SessionDay;
+    sessionDay: Day;
     maxAttempts: 1 | 2 | 3;
     exclusions: readonly string[];
   },

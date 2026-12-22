@@ -3,8 +3,6 @@ import { CATEGORIES, FORMS } from "./ingredient.ts";
 
 export const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 export type Day = (typeof DAYS)[number];
-// Les jours que la composition couvre aujourd'hui : un dîner par jour, du lundi au vendredi.
-export const DINNER_DAYS = ["mon", "tue", "wed", "thu", "fri"] as const;
 export const MEAL_TIMES = ["lunch", "dinner"] as const;
 export type MealTime = (typeof MEAL_TIMES)[number];
 export const COOKING_MODES = ["batch", "minute"] as const;
@@ -90,25 +88,87 @@ export const DAY_LABELS: Record<Day, string> = {
   sun: "dimanche",
 };
 
-// Jour de la session de cuisine : seulement ces quatre jours, une session du mardi au jeudi
-// tomberait après certains dîners.
-export const SESSION_DAYS = ["fri", "sat", "sun", "mon"] as const;
-export type SessionDay = (typeof SESSION_DAYS)[number];
+export const MEAL_TIME_LABELS: Record<MealTime, string> = { lunch: "déjeuner", dinner: "dîner" };
 
-export const SESSION_DAY_LABELS: Record<SessionDay, string> = {
-  fri: "vendredi",
-  sat: "samedi",
-  sun: "dimanche",
-  mon: "lundi",
-};
+export function mealLabel(meal: { day: Day; time: MealTime }): string {
+  return `${MEAL_TIME_LABELS[meal.time]} de ${DAY_LABELS[meal.day]}`;
+}
 
-// Décalage en jours entre la session et le lundi : vendredi -3, samedi -2, dimanche -1, lundi 0.
-const SESSION_OFFSET: Record<SessionDay, number> = { fri: -3, sat: -2, sun: -1, mon: 0 };
+// La période couvre le premier jour et les cinq suivants (J à J+5). Le premier jour est aussi le jour de session : tous
+// les repas sont en batch cook aujourd'hui.
+export const PERIOD_DAYS = 6;
+// Le plus de repas batch cook d'un menu : un plat par repas, 5 plats au plus.
+export const MAX_BATCH_MEALS = 5;
 
-// Jours écoulés entre la session et le dîner : session le dimanche, lundi 1 … vendredi 5. Ne vaut que pour les jours
-// de `DINNER_DAYS` : un samedi ou un dimanche serait compté après le vendredi.
-export function daysAfterSession(session: SessionDay, day: Day): number {
-  return DAYS.indexOf(day) - SESSION_OFFSET[session];
+// Un jour et un moment : ce qui désigne un repas.
+export interface MealSlot {
+  day: Day;
+  time: MealTime;
+}
+
+export function mealKey(meal: MealSlot): string {
+  return `${meal.day}-${meal.time}`;
+}
+
+// Jours écoulés depuis la session, de 0 à 6 : session le dimanche, lundi 1 … samedi 6.
+export function daysAfterSession(session: Day, day: Day): number {
+  return (DAYS.indexOf(day) - DAYS.indexOf(session) + DAYS.length) % DAYS.length;
+}
+
+// Tous les repas de la période, dans l'ordre.
+export function periodMeals(firstDay: Day): MealSlot[] {
+  const start = DAYS.indexOf(firstDay);
+  return Array.from(
+    { length: PERIOD_DAYS },
+    (_, offset) => DAYS[(start + offset) % DAYS.length]!,
+  ).flatMap((day) => MEAL_TIMES.map((time) => ({ day, time })));
+}
+
+// Vrai si ce repas peut être demandé en batch cook : dans la période, et pas le déjeuner du premier jour (le plat ne
+// serait pas encore cuisiné).
+export function canBatchCook(firstDay: Day, meal: MealSlot): boolean {
+  return (
+    daysAfterSession(firstDay, meal.day) < PERIOD_DAYS &&
+    !(meal.day === firstDay && meal.time === "lunch")
+  );
+}
+
+// Dans l'ordre chronologique à partir du premier jour.
+export function sortMeals<T extends MealSlot>(meals: readonly T[], firstDay: Day): T[] {
+  const rank = (meal: MealSlot): number =>
+    daysAfterSession(firstDay, meal.day) * MEAL_TIMES.length + MEAL_TIMES.indexOf(meal.time);
+  return [...meals].sort((a, b) => rank(a) - rank(b));
+}
+
+// Les paires de repas qui se suivent dans le menu, à un jour d'écart au plus : les indices des deux repas dans
+// `meals`, le premier en date d'abord.
+export function followingMeals(meals: readonly MealSlot[], firstDay: Day): [number, number][] {
+  const ordered = sortMeals(
+    meals.map(({ day, time }, index) => ({ day, time, index })),
+    firstDay,
+  );
+  return ordered.slice(1).flatMap((second, position): [number, number][] => {
+    const first = ordered[position]!;
+    const gap = daysAfterSession(firstDay, second.day) - daysAfterSession(firstDay, first.day);
+    return gap <= 1 ? [[first.index, second.index]] : [];
+  });
+}
+
+// Les repas qui restent cochés quand le premier jour change.
+export function keepMealsInPeriod(meals: readonly Meal[], firstDay: Day): Meal[] {
+  return sortMeals(
+    meals.filter((meal) => canBatchCook(firstDay, meal)),
+    firstDay,
+  );
+}
+
+// Les `count` dîners qui suivent la session : la grille de départ de l'app (5, à partir du dimanche) et les repas que
+// compose la CLI.
+export function dinnersAfter(firstDay: Day, count: number): Meal[] {
+  return periodMeals(firstDay)
+    .filter((meal) => meal.time === "dinner" && meal.day !== firstDay)
+    .slice(0, count)
+    .map((meal) => batchMeal(meal.day));
 }
 
 // Les plats sont désignés par une lettre : a, b, c…

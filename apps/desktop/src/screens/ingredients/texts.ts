@@ -23,7 +23,7 @@ export const INGREDIENTS_TEXTS = {
   pantryTitle: "Placard (à vérifier)",
   pantryHint: "Ingrédients que vous avez sans doute déjà : vérifiez avant de commander.",
   noPantry: "Aucun ingrédient de placard dans ce menu.",
-  eveningLegend: "soir : utilisé seulement le soir du repas, pas pendant la session.",
+  eveningLegend: "jour même : utilisé seulement le jour du repas, pas pendant la session.",
   toConfirmLegend: "à confirmer : ingrédient inconnu de l'app, vérifiez-le avant de commander.",
   costDisclaimer: COST_DISCLAIMER,
   myPrice: "Mon prix",

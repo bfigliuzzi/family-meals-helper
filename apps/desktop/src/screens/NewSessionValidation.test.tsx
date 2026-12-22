@@ -220,7 +220,7 @@ describe("vue de validation", () => {
     model.detail.state.hold = true;
     await user.click(validateButton());
     expect(await screen.findByRole("heading", { name: "Validation en cours" })).toBeTruthy();
-    expect(screen.queryByRole("textbox", { name: /Nombre de dîners/ })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Repas à couvrir" })).toBeNull();
     expect(screen.queryByRole("textbox", { name: /^(Demande|Modification)/ })).toBeNull();
     const status = screen.getAllByRole("status")[0]!;
     expect(within(status).getByText(/Essai 1 sur 3/)).toBeTruthy();
@@ -396,15 +396,15 @@ describe("vue de validation", () => {
     ).toBeTruthy();
   });
 
-  it("« Commencer une nouvelle session » : écran vide, jour et dîners gardés, focus sur le champ remonté", async () => {
+  it("« Commencer une nouvelle session » : écran vide, premier jour et grille gardés, focus sur le champ remonté", async () => {
     const { user } = await composed();
     await user.click(validateButton());
     await screen.findByRole("heading", { name: "Menu validé" });
     await user.click(button("Commencer une nouvelle session"));
     expect(await screen.findByRole("heading", { name: "Votre demande" })).toBeTruthy();
     expect(screen.getByText(/Le menu proposé s'affichera ici/)).toBeTruthy();
-    expect(screen.getByRole<HTMLInputElement>("textbox", { name: /Nombre de dîners/ }).value).toBe(
-      "5",
+    expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Dîner de lundi" }).checked).toBe(
+      true,
     );
     await waitFor(() => {
       expect(active()).toBe(field());

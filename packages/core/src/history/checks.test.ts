@@ -75,7 +75,7 @@ describe("shoppingKey et shoppingChecklist : les clés", () => {
       "Riz complet",
     ]);
     expect(checklist.lines.find((line) => line.name === "Cabillaud (surgelé)")?.detail).toBe(
-      "600 g (a) · soir",
+      "600 g (a) · jour même",
     );
     expect(checklist.lines.find((line) => line.name === "Carotte")?.detail).toBe(
       "1,1 kg (b : 500 g, c : 600 g)",

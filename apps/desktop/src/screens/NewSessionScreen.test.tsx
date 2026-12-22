@@ -137,8 +137,15 @@ describe("fixture", () => {
   });
 });
 
+const mealBox = (name: string) => screen.getByRole<HTMLInputElement>("checkbox", { name });
+const checkedMeals = () =>
+  screen
+    .getAllByRole<HTMLInputElement>("checkbox", { name: /^(Déjeuner|Dîner) de / })
+    .filter((box) => box.checked)
+    .map((box) => box.getAttribute("aria-label"));
+
 describe("état vide", () => {
-  it("titres, phrases d'avertissement, nombre de dîners à 5, zone d'état vide", async () => {
+  it("titres, phrases d'avertissement, 5 dîners cochés à partir de dimanche, zone d'état vide", async () => {
     setup([MENU]);
     await ready();
     expect(screen.getByRole("heading", { name: "Composer" })).toBeTruthy();
@@ -146,10 +153,17 @@ describe("état vide", () => {
     expect(screen.getByRole("heading", { name: "Menu courant" })).toBeTruthy();
     expect(screen.getByText(/perdue quand vous quittez l'app/)).toBeTruthy();
     expect(screen.getByText(/plusieurs minutes/)).toBeTruthy();
-    expect(screen.getByRole<HTMLInputElement>("textbox", { name: /Nombre de dîners/ }).value).toBe(
-      "5",
+    expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Premier jour" }).value).toBe(
+      "sun",
     );
-    expect(screen.getByText(/Seul ce champ fixe le nombre de dîners/)).toBeTruthy();
+    expect(checkedMeals()).toEqual([
+      "Dîner de lundi",
+      "Dîner de mardi",
+      "Dîner de mercredi",
+      "Dîner de jeudi",
+      "Dîner de vendredi",
+    ]);
+    expect(screen.getByText(/Seule cette grille fixe les repas/)).toBeTruthy();
     expect(screen.getByRole("status").textContent).toBe("");
   });
 
@@ -241,10 +255,10 @@ describe("pendant l'appel", () => {
       .find((zone) => zone.textContent.includes("Essai"))!;
     expect(status.textContent).toContain("Vérification en cours");
     expect(status.textContent).toContain("Essai 1 sur 3");
-    expect(screen.getByRole("radio", { name: "Samedi" }).hasAttribute("disabled")).toBe(true);
-    expect(screen.getByRole("textbox", { name: /Nombre de dîners/ }).hasAttribute("disabled")).toBe(
+    expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Premier jour" }).disabled).toBe(
       true,
     );
+    expect(mealBox("Dîner de lundi").disabled).toBe(true);
     for (const box of screen.getAllByRole("checkbox", { name: /^Épinglé/ })) {
       expect(box.hasAttribute("disabled")).toBe(true);
     }
@@ -266,8 +280,8 @@ describe("résultat", () => {
     expect(screen.getByText("un bœuf bourguignon")).toBeTruthy();
     expect(screen.getByText(NOTE)).toBeTruthy();
     expect(screen.getByRole("heading", { name: FIRST_DISH })).toBeTruthy();
-    // Le choix du jour de session, et le jour du plat a.
-    expect(screen.getAllByText(/^Lundi( ·|$)/)).toHaveLength(2);
+    // Le choix du premier jour, et le repas du plat a.
+    expect(screen.getAllByText(/^(Lundi$|Dîner de lundi ·)/)).toHaveLength(2);
     expect(screen.getAllByText(/Se garde \d j au frigo/).length).toBeGreaterThan(0);
     expect(screen.getByText(/Durée calculée : 2 h 15/)).toBeTruthy();
     expect(screen.getByText("Aucun constat détecté")).toBeTruthy();
@@ -292,16 +306,54 @@ describe("résultat", () => {
     expect(document.body.textContent).not.toMatch(/[\u202e\u200b]/);
   });
 
-  it("nombre de dîners et jour choisis avant le premier message partent dans le premier prompt", async () => {
+  it("le premier jour et la grille choisis avant le premier message partent dans le premier prompt", async () => {
     const { user, model } = setup([MENU]);
     await ready();
-    const dinners = screen.getByRole("textbox", { name: /Nombre de dîners/ });
-    await user.clear(dinners);
-    await user.type(dinners, "3");
-    await user.click(screen.getByRole("radio", { name: "Samedi" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Premier jour" }), "Samedi");
+    await user.click(mealBox("Dîner de mardi"));
+    await user.click(mealBox("Déjeuner de dimanche"));
     await say(user, "un menu");
-    expect(model.calls[0]?.user).toContain("Nombre de dîners : 3");
+    expect(model.calls[0]?.user).toContain(
+      "Repas à couvrir (4), un plat chacun : déjeuner de dimanche (sun, lunch) ; dîner de lundi (mon, dinner) ; dîner de mercredi (wed, dinner) ; dîner de jeudi (thu, dinner).",
+    );
     expect(model.calls[0]?.user).toContain("Session de cuisine : samedi");
+  });
+});
+
+describe("grille des repas", () => {
+  it("va du premier jour au cinquième jour suivant, sans déjeuner le premier jour", async () => {
+    const { user } = setup([MENU]);
+    await ready();
+    await user.selectOptions(screen.getByRole("combobox", { name: "Premier jour" }), "Jeudi");
+    const names = screen
+      .getAllByRole("checkbox", { name: /^(Déjeuner|Dîner) de / })
+      .map((box) => box.getAttribute("aria-label"));
+    expect(names).toHaveLength(12);
+    expect(names[0]).toBe("Déjeuner de jeudi");
+    expect(names.at(-1)).toBe("Dîner de mardi");
+    expect(mealBox("Déjeuner de jeudi").disabled).toBe(true);
+    // Jeudi est devenu le premier jour : vendredi à mardi restent cochés (dîners de vendredi, lundi et mardi).
+    expect(checkedMeals()).toEqual([
+      "Dîner de jeudi",
+      "Dîner de vendredi",
+      "Dîner de lundi",
+      "Dîner de mardi",
+    ]);
+  });
+
+  it("à 5 repas cochés, les autres cases sont désactivées ; à zéro, l'envoi est refusé", async () => {
+    const { user, model } = setup([MENU]);
+    await ready();
+    expect(mealBox("Déjeuner de lundi").disabled).toBe(true);
+    expect(screen.getByText(/5 repas cochés/)).toBeTruthy();
+    for (const day of ["lundi", "mardi", "mercredi", "jeudi", "vendredi"]) {
+      await user.click(mealBox(`Dîner de ${day}`));
+    }
+    expect(mealBox("Déjeuner de lundi").disabled).toBe(false);
+    await type(user, "un menu");
+    await user.click(sendButton());
+    expect(await screen.findAllByText("Cochez au moins un repas.")).not.toHaveLength(0);
+    expect(model.calls).toHaveLength(0);
   });
 });
 
@@ -413,13 +465,11 @@ describe("éviter un ingrédient", () => {
 });
 
 describe("Recommencer", () => {
-  it("demande confirmation dans la page ; « Annuler » ne vide rien, « Effacer » vide tout sauf le jour et les dîners", async () => {
+  it("demande confirmation dans la page ; « Annuler » ne vide rien, « Effacer » vide tout sauf le premier jour et la grille", async () => {
     const { user } = setup([MENU]);
     await ready();
-    await user.click(screen.getByRole("radio", { name: "Samedi" }));
-    const dinners = screen.getByRole("textbox", { name: /Nombre de dîners/ });
-    await user.clear(dinners);
-    await user.type(dinners, "4");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Premier jour" }), "Samedi");
+    await user.click(mealBox("Dîner de lundi"));
     await say(user, "un bœuf bourguignon");
 
     await user.click(screen.getByRole("button", { name: "Recommencer" }));
@@ -433,10 +483,10 @@ describe("Recommencer", () => {
     expect(screen.queryByRole("heading", { name: FIRST_DISH })).toBeNull();
     expect(screen.queryByText("un bœuf bourguignon")).toBeNull();
     expect(screen.getByRole("heading", { name: "Votre demande" })).toBeTruthy();
-    expect(screen.getByRole<HTMLInputElement>("radio", { name: "Samedi" }).checked).toBe(true);
-    expect(screen.getByRole<HTMLInputElement>("textbox", { name: /Nombre de dîners/ }).value).toBe(
-      "4",
+    expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Premier jour" }).value).toBe(
+      "sat",
     );
+    expect(mealBox("Dîner de lundi").checked).toBe(false);
   });
 });
 
@@ -533,20 +583,22 @@ describe("échecs sans menu", () => {
 });
 
 describe("changements en attente", () => {
-  it("« Jour changé » apparaît quand le jour diffère de celui du calcul, et disparaît au retour", async () => {
+  it("« Premier jour changé » apparaît quand il diffère de celui du calcul, et disparaît au retour", async () => {
     const { user } = setup([MENU]);
     await ready();
     await say(user, "un menu");
-    expect(screen.queryByText(/Jour changé/)).toBeNull();
-    await user.click(screen.getByRole("radio", { name: "Samedi" }));
+    expect(screen.queryByText(/Premier jour changé/)).toBeNull();
+    await user.selectOptions(screen.getByRole("combobox", { name: "Premier jour" }), "Lundi");
     expect(
-      screen.getByText("Jour changé : pris en compte au prochain message et à la validation."),
+      screen.getByText(
+        "Premier jour changé : pris en compte au prochain message et à la validation.",
+      ),
     ).toBeTruthy();
-    await user.click(screen.getByRole("radio", { name: "Dimanche" }));
-    expect(screen.queryByText(/Jour changé/)).toBeNull();
+    await user.selectOptions(screen.getByRole("combobox", { name: "Premier jour" }), "Dimanche");
+    expect(screen.queryByText(/Premier jour changé/)).toBeNull();
   });
 
-  it("« Nombre changé » compare au nombre demandé, pas au nombre de plats : un menu de 0 plat pour 5 dîners n'en affiche pas", async () => {
+  it("« Grille changée » compare à la grille demandée, pas aux plats : un menu de 0 plat n'en affiche pas", async () => {
     const empty = menuWith((reply) => {
       reply.dishes = [];
     });
@@ -554,24 +606,22 @@ describe("changements en attente", () => {
     await ready();
     await say(user, "un menu");
     expect(screen.getByText("Aucun plat dans ce menu : demandez une modification.")).toBeTruthy();
-    expect(screen.queryByText(/Nombre changé/)).toBeNull();
-    const dinners = screen.getByRole("textbox", { name: /Nombre de dîners/ });
-    await user.clear(dinners);
-    await user.type(dinners, "3");
+    expect(screen.queryByText(/Grille changée/)).toBeNull();
+    await user.click(mealBox("Dîner de lundi"));
     expect(
-      screen.getByText("Nombre changé : pris en compte au prochain message et à la validation."),
+      screen.getByText("Grille changée : prise en compte au prochain message et à la validation."),
     ).toBeTruthy();
-    await user.clear(dinners);
-    await user.type(dinners, "5");
-    expect(screen.queryByText(/Nombre changé/)).toBeNull();
+    await user.click(mealBox("Dîner de lundi"));
+    expect(screen.queryByText(/Grille changée/)).toBeNull();
   });
 });
 
 describe("accessibilité et focus", () => {
-  it("le choix du jour est un groupe nommé", async () => {
+  it("le premier jour et la grille sont nommés", async () => {
     setup([MENU]);
     await ready();
-    expect(screen.getByRole("radiogroup", { name: "Jour de la session de cuisine" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Premier jour" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Repas à couvrir" })).toBeTruthy();
   });
 
   it("après « Effacer », le focus est dans le champ de demande", async () => {

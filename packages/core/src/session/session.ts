@@ -14,8 +14,18 @@ import { MenuReplySchema } from "../ai/menu-reply.ts";
 import { printable } from "../ai/printable.ts";
 import { DetailSchema } from "../domain/detail.ts";
 import type { Finding } from "../domain/finding.ts";
-import { SESSION_DAYS, dishLetter } from "../domain/menu.ts";
-import type { Menu, SessionDay } from "../domain/menu.ts";
+import {
+  DAYS,
+  MAX_BATCH_MEALS,
+  batchMeal,
+  canBatchCook,
+  dinnersAfter,
+  dishLetter,
+  keepMealsInPeriod,
+  mealKey,
+  sortMeals,
+} from "../domain/menu.ts";
+import type { Day, Meal, MealTime, Menu } from "../domain/menu.ts";
 import type { Equipment } from "../equipment/household.ts";
 import {
   localDateText,
@@ -48,9 +58,6 @@ import type { SettingsKeeper } from "../settings/settings-keeper.ts";
 
 export const MAX_MESSAGE_LENGTH = 2000;
 
-const MIN_DINNERS = 1;
-const MAX_DINNERS = 5;
-
 export interface SessionDeps {
   settings: SettingsKeeper;
   clock: Clock;
@@ -81,11 +88,11 @@ export interface Exchange {
 export interface CurrentMenu {
   readonly menu: Menu;
   readonly check: MenuCheck;
-  // Mois, jour de session et nombre de dîners du calcul.
+  // Mois, premier jour et grille du calcul.
   readonly month: Month;
-  readonly sessionDay: SessionDay;
-  // Nombre de dîners demandé pour ce calcul (pas le nombre de plats rendu : un menu peut en avoir 0 ou 6).
-  readonly dinners: number;
+  readonly sessionDay: Day;
+  // Les repas demandés pour ce calcul (pas ceux des plats rendus : un menu peut en oublier ou en ajouter).
+  readonly meals: readonly Meal[];
   // Essais faits dans ce cycle.
   readonly attempts: number;
   readonly stop: StopCause;
@@ -133,7 +140,7 @@ export type Validation =
 // Ce que la vue de validation rappelle du menu validé ; non nul quand `validation` l'est.
 export interface ValidatedMenu {
   readonly menu: Menu;
-  readonly sessionDay: SessionDay;
+  readonly sessionDay: Day;
   readonly month: Month;
   // `AAAA-MM-JJ`, la date du clic.
   readonly date: string;
@@ -141,9 +148,11 @@ export interface ValidatedMenu {
 
 export interface SessionSnapshot {
   readonly month: Month;
-  readonly sessionDay: SessionDay;
-  // 1 à 5, 5 au départ ; seul `setDinners` le change.
-  readonly dinners: number;
+  // Le premier jour de la période, qui est aussi le jour de session ; dimanche au départ.
+  readonly sessionDay: Day;
+  // La grille : les repas cochés, dans l'ordre de la période. Les 5 dîners qui suivent dimanche au départ ; elle n'est
+  // pas gardée d'un lancement de l'app à l'autre.
+  readonly meals: readonly Meal[];
   // Plafond de budget en euros, ou `null` (aucun plafond) : la dernière valeur lisible du brouillon.
   readonly budget: number | null;
   // Le texte du champ budget, tel que l'utilisateur l'a tapé (`""` au départ). Il vit ici et non dans l'écran :
@@ -185,7 +194,8 @@ export type SendOutcome =
   | { ok: true }
   | {
       ok: false;
-      reason: "busy" | "empty" | "too-long" | "settings" | "budget" | "instructions" | "failed";
+      reason:
+        "busy" | "empty" | "too-long" | "meals" | "settings" | "budget" | "instructions" | "failed";
     };
 
 export type KeepInstructionsOutcome =
@@ -213,22 +223,24 @@ export interface Session {
   // « Garder pour les prochaines fois » : copie les consignes de la conversation dans les consignes permanentes (sans
   // appel, sans toucher à la conversation). Rend le refus des réglages (texte trop long ou vide).
   keepInstructions(): KeepInstructionsOutcome;
-  // Ignoré pendant un appel.
-  setSessionDay(day: SessionDay): void;
-  // Ignoré pendant un appel, ou hors des entiers 1 à 5.
-  setDinners(dinners: number): void;
+  // Change le premier jour : les repas cochés encore dans la période le restent, les autres sont retirés. Ignoré
+  // pendant un appel.
+  setSessionDay(day: Day): void;
+  // Coche ou décoche un repas. Ignoré pendant un appel ; on ne peut pas cocher un repas hors de la période, le déjeuner
+  // du premier jour, ni plus de `MAX_BATCH_MEALS` repas.
+  toggleMeal(day: Day, time: MealTime): void;
   // Ignoré pendant un appel. Garde le texte tel quel ; s'il est lisible (`readEuroInput` : vide ou de 0,01 à 10000 €)
   // il devient le budget (vide : aucun plafond), sinon `budget` garde sa dernière valeur et `budgetInvalid` passe à
   // vrai.
   setBudgetDraft(value: number | string): void;
   // Ignoré pendant un appel, ou si aucun plat du menu courant n'a cette clé (`dishKey`).
   togglePin(name: string): void;
-  // Ignoré pendant un appel ; garde le jour, le nombre de dîners, le budget (et son brouillon) et `outcomes`.
+  // Ignoré pendant un appel ; garde le premier jour, la grille, le budget (et son brouillon) et `outcomes`.
   reset(): void;
   // Ne rejette jamais.
   // Rend `reason: "budget"` sans rien publier ni appeler tant que le brouillon du budget est illisible.
   send(): Promise<SendOutcome>;
-  // Contrôle le menu affiché avec les réglages, le jour et le nombre de dîners du moment, puis fait rédiger le
+  // Contrôle le menu affiché avec les réglages, le premier jour et la grille du moment, puis fait rédiger le
   // détail, rend la fiche et l'enregistre. Ne rejette jamais.
   // Rend `reason: "prices"` sans rien publier ni geler tant que la table de prix n'est pas lue.
   validate(): Promise<ValidateOutcome>;
@@ -250,8 +262,8 @@ interface Prepared {
   readonly equipment: ReturnType<typeof compositionSettings>["equipment"];
   readonly instructions: string;
   readonly month: Month;
-  readonly sessionDay: SessionDay;
-  readonly dinners: number;
+  readonly sessionDay: Day;
+  readonly meals: readonly Meal[];
   readonly revision: boolean;
   readonly input: ComposeInput | ReviseInput;
 }
@@ -292,7 +304,7 @@ interface Frozen {
   readonly menu: Menu;
   readonly check: MenuCheck;
   readonly settings: Settings;
-  readonly sessionDay: SessionDay;
+  readonly sessionDay: Day;
   readonly equipment: Equipment;
   readonly exclusions: readonly string[];
   readonly request: string;
@@ -328,7 +340,7 @@ export function createSession(deps: SessionDeps): Session {
   let current: SessionSnapshot = deepFreeze({
     month: monthOf(deps.clock.now()),
     sessionDay: "sun",
-    dinners: MAX_DINNERS,
+    meals: dinnersAfter("sun", MAX_BATCH_MEALS),
     budget: null,
     budgetDraft: "",
     budgetInvalid: false,
@@ -410,14 +422,15 @@ export function createSession(deps: SessionDeps): Session {
       return { ok: false, reason: "instructions" };
     }
     const month = monthOf(deps.clock.now());
-    const { sessionDay, dinners, budget, exchanges, pinned } = current;
+    const { sessionDay, meals, budget, exchanges, pinned } = current;
+    if (meals.length === 0) return { ok: false, reason: "meals" };
     const common = {
       exclusions,
       month,
       sessionDay,
       maxAttempts: 3,
       history: [],
-      dinners,
+      meals,
       ...(budget === null ? {} : { budget }),
     } as const;
     const menu = current.current?.menu;
@@ -446,7 +459,7 @@ export function createSession(deps: SessionDeps): Session {
       instructions,
       month,
       sessionDay,
-      dinners,
+      meals,
       revision: menu !== undefined,
       input: deepFreeze(input),
     };
@@ -510,7 +523,7 @@ export function createSession(deps: SessionDeps): Session {
           check: best.check,
           month: prepared.month,
           sessionDay: prepared.sessionDay,
-          dinners: prepared.dinners,
+          meals: prepared.meals,
           attempts: result.attempts.length,
           stop: result.stop,
           technicalError: result.technicalError,
@@ -643,7 +656,7 @@ export function createSession(deps: SessionDeps): Session {
         exclusions,
         month: monthOf(at),
         sessionDay: current.sessionDay,
-        dinners: current.dinners,
+        meals: current.meals,
         index: ingredientIndex,
         seasonTable: SEASON_TABLE,
         equipment,
@@ -844,23 +857,21 @@ export function createSession(deps: SessionDeps): Session {
         isSessionBusy(current) ||
         current.validation !== null ||
         day === current.sessionDay ||
-        !SESSION_DAYS.includes(day)
+        !DAYS.includes(day)
       ) {
         return;
       }
-      publish({ sessionDay: day });
+      publish({ sessionDay: day, meals: keepMealsInPeriod(current.meals, day) });
     },
-    setDinners(dinners) {
-      const valid = Number.isInteger(dinners) && dinners >= MIN_DINNERS && dinners <= MAX_DINNERS;
-      if (
-        isSessionBusy(current) ||
-        current.validation !== null ||
-        !valid ||
-        dinners === current.dinners
-      ) {
-        return;
+    toggleMeal(day, time) {
+      if (isSessionBusy(current) || current.validation !== null) return;
+      const { sessionDay, meals } = current;
+      const key = mealKey({ day, time });
+      if (meals.some((meal) => mealKey(meal) === key)) {
+        publish({ meals: meals.filter((meal) => mealKey(meal) !== key) });
+      } else if (meals.length < MAX_BATCH_MEALS && canBatchCook(sessionDay, { day, time })) {
+        publish({ meals: sortMeals([...meals, batchMeal(day, time)], sessionDay) });
       }
-      publish({ dinners });
     },
     setBudgetDraft(value) {
       if (isSessionBusy(current)) return;

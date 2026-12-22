@@ -163,7 +163,7 @@ describe("checkSession : phases", () => {
     expect(findings).toHaveLength(1);
     expect(findings[0]).toMatchObject({ rule: "phases", dish: 0 });
     expect(findings[0]?.message).toBe(
-      "Tous les ingrédients sont `sameDay` : le plat se prépare le soir, laisse `phases` vide.",
+      "Tous les ingrédients sont `sameDay` : le plat se prépare le jour même, laisse `phases` vide.",
     );
     expect(plan).toBeNull();
   });

@@ -1,6 +1,6 @@
 ---
 name: Family Meals Helper
-description: Le menu de la semaine affiché comme à la grille de l'école, cinq soirs, cinq couleurs.
+description: Le menu de la semaine affiché comme à la grille de l'école, sept jours, sept couleurs.
 colors:
   ink: "#1A1A1A"
   muted: "#595954"
@@ -13,6 +13,8 @@ colors:
   day-wed: "#2B8039"
   day-thu: "#2E6FD8"
   day-fri: "#7B4FC9"
+  day-sat: "#0F7480"
+  day-sun: "#A8327A"
   error: "#B42318"
   error-deep: "#961C13"
   error-wash: "#FDECEA"
@@ -186,7 +188,7 @@ components:
 
 **Creative North Star: "Le menu de cantine"**
 
-La semaine se lit d'un coup d'œil, comme le menu affiché à la grille de l'école : du papier blanc, une encre presque noire, et une couleur franche par soir. Chaque dîner est une ligne ouverte par une bande colorée qui porte l'abréviation du jour (LUN, MAR, MER, JEU, VEN). Cette bande est la signature du système : elle revient partout où un plat apparaît (composer, courses, historique, menu validé).
+La semaine se lit d'un coup d'œil, comme le menu affiché à la grille de l'école : du papier blanc, une encre presque noire, et une couleur franche par jour. Chaque repas est une ligne ouverte par une bande colorée qui porte l'abréviation du jour (LUN, MAR, MER, JEU, VEN, SAM, DIM) et, pour un repas du menu, « déj. » ou « dîner ». Cette bande est la signature du système : elle revient partout où un plat apparaît (composer, courses, historique, menu validé).
 
 La couleur est le seul jeu. Tout le reste est sobre et adulte : une sans arrondie grasse (Nunito 800 pour les titres et les libellés), des cadres d'encre de 2 px, aucun dégradé, presque aucune ombre. L'écran reste aéré sur téléphone, avec une seule action principale par vue, remplie d'encre.
 
@@ -194,7 +196,7 @@ Le monde est clair uniquement. Les contrastes sont choisis pour le niveau AA, y 
 
 **Key Characteristics:**
 
-- Papier blanc, encre #1A1A1A, cinq couleurs de jour franches réservées aux jours.
+- Papier blanc, encre #1A1A1A, sept couleurs de jour franches réservées aux jours.
 - Cadres d'encre de 2 px pour les grilles, champs, jauges et boutons secondaires.
 - Nunito variable, servie depuis l'app, poids 500 à 900.
 - Une seule action principale par vue, en bouton rempli d'encre.
@@ -204,7 +206,7 @@ Le monde est clair uniquement. Les contrastes sont choisis pour le niveau AA, y 
 
 ## Colors
 
-Une encre et un papier neutres, cinq couleurs de jour saturées, et deux couleurs d'état (rouge foncé, ambre) qui ne se confondent jamais avec un jour.
+Une encre et un papier neutres, sept couleurs de jour saturées, et deux couleurs d'état (rouge foncé, ambre) qui ne se confondent jamais avec un jour.
 
 ### Primary
 
@@ -234,7 +236,7 @@ Une encre et un papier neutres, cinq couleurs de jour saturées, et deux couleur
 
 ### Named Rules
 
-**La règle des cinq soirs.** Une couleur de jour désigne un jour, rien d'autre : jamais un bouton, un état ou une décoration. Seules exceptions établies : le bleu jeudi pour l'anneau de focus et l'orange mardi pour la sélection de texte. Une bande porte toujours son nom de jour, pour ne pas reposer sur la couleur seule.
+**La règle des sept jours.** Une couleur de jour désigne un jour, rien d'autre : jamais un bouton, un état ou une décoration. Seules exceptions établies : le bleu jeudi pour l'anneau de focus et l'orange mardi pour la sélection de texte. Une bande porte toujours son nom de jour, pour ne pas reposer sur la couleur seule.
 
 **La règle du rouge plus sombre.** Une erreur s'écrit en rouge constat (#B42318), jamais en rouge lundi, pour qu'un constat ne se lise pas comme « lundi ».
 
@@ -305,7 +307,7 @@ Des coins doucement arrondis, jamais vifs ni très ronds : 10 px pour les champs
 ### Chips
 
 - **Boîte de réglages:** un résumé repliable (cadre d'encre de 2 px, coins de 12 px, 52 px de haut au moins) qui aligne les puces et, à droite, le lien souligné « Modifier ». L'ouvrir déplie l'éditeur sous un filet doux de 1,5 px et masque le lien.
-- **Puce de réglage:** pilule de 32 px, cadre d'encre de 2 px, libellé 800 à 14 px (jour de session, dîners, budget). La saison est une puce discrète, sans cadre, en gris d'encre.
+- **Puce de réglage:** pilule de 32 px, cadre d'encre de 2 px, libellé 800 à 14 px (premier jour, repas, budget). La saison est une puce discrète, sans cadre, en gris d'encre.
 - **Invalide:** cadre rouge constat, fond error-wash, texte error-deep.
 - **Ingrédient:** pilule de 28 px, filet doux de 1,5 px, texte 600 ; au survol le cadre passe à l'encre sur fond lavis.
 
@@ -337,11 +339,15 @@ Des coins doucement arrondis, jamais vifs ni très ronds : 10 px pour les champs
 
 ### Grille de la semaine (signature)
 
-Un cadre d'encre de 2 px aux coins de 12 px ; une ligne par dîner, séparée par un filet d'encre de 2 px. Chaque ligne s'ouvre sur la bande du jour (64 px, 56 px sous 560 px, 76 px dès 900 px), séparée du contenu par un filet d'encre. Dans le contenu : la pastille du plat et le nom en titre de plat, puis la ligne de conservation (jour · se garde N j au frigo · à congeler), en 700 à 14 px. Cette ligne est le résumé d'un détail repliable natif : un chevron en SVG, gris d'encre, pivote de 90° à l'ouverture (160 ms, `cubic-bezier(0.16, 1, 0.3, 1)`). Le détail ouvert montre la consigne de décongélation, les appareils et les ingrédients en pilules. À droite, l'épingle. Une ligne épinglée prend le fond warning-wash. La **variante serrée** (bande de 52 px, ligne de 40 px, abréviation à 14 px) sert à l'historique, au menu validé et au rappel sur l'écran Courses.
+Un cadre d'encre de 2 px aux coins de 12 px ; une ligne par repas, séparée par un filet d'encre de 2 px. Chaque ligne s'ouvre sur la bande du jour (64 px, 56 px sous 560 px, 76 px dès 900 px), séparée du contenu par un filet d'encre. Dans le contenu : la pastille du plat et le nom en titre de plat, puis la ligne de conservation (repas · se garde N j au frigo · à congeler), en 700 à 14 px. Cette ligne est le résumé d'un détail repliable natif : un chevron en SVG, gris d'encre, pivote de 90° à l'ouverture (160 ms, `cubic-bezier(0.16, 1, 0.3, 1)`). Le détail ouvert montre la consigne de décongélation, les appareils et les ingrédients en pilules. À droite, l'épingle. Une ligne épinglée prend le fond warning-wash. La **variante serrée** (bande de 52 px, ligne de 40 px, abréviation à 14 px) sert à l'historique, au menu validé et au rappel sur l'écran Courses.
+
+### Grille des repas
+
+Dans le bloc des réglages de Composer : une ligne par jour de la période, à partir du premier jour, ouverte par la bande du jour, puis deux cases « Déjeuner » et « Dîner ». Même cadre d'encre que la grille de la semaine. Le déjeuner du premier jour est désactivé, comme les cases vides quand 5 repas sont cochés.
 
 ### Pastille de plat
 
-Un rond de 26 px cerclé d'encre, aux couleurs du soir, qui porte la lettre du plat (a…e) en 900. Elle repère le même plat d'un écran à l'autre.
+Un rond de 26 px cerclé d'encre, aux couleurs du jour, qui porte la lettre du plat (a…e) en 900. Elle repère le même plat d'un écran à l'autre.
 
 ### Épingle
 

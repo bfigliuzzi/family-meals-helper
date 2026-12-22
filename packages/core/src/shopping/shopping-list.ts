@@ -21,7 +21,7 @@ export interface ShoppingLine {
   toConfirm: boolean;
   // Le même nom figure en plusieurs formes dans la liste : chaque ligne dit alors sa forme, « frais » et « sec » compris.
   showForm: boolean;
-  // Toutes les utilisations sont du soir même : rien à sortir pendant la session.
+  // Toutes les utilisations sont du jour même : rien à sortir pendant la session.
   evening: boolean;
 }
 
@@ -145,9 +145,9 @@ function lettersOf(line: ShoppingLine): string[] {
   return [...new Set(line.split.map((part) => dishLetter(part.dish)))];
 }
 
-// « soir » et « à confirmer » : les notes qui ne sont pas la forme.
+// « jour même » et « à confirmer » : les notes qui ne sont pas la forme.
 function flagsOf(line: ShoppingLine): string[] {
-  return [...(line.evening ? ["soir"] : []), ...(line.toConfirm ? ["à confirmer"] : [])];
+  return [...(line.evening ? ["jour même"] : []), ...(line.toConfirm ? ["à confirmer"] : [])];
 }
 
 // Forme, soir même, à confirmer : ce que la ligne doit dire en plus de sa quantité.
@@ -174,13 +174,13 @@ function totalsText(line: ShoppingLine): string {
   return line.totals.map((total) => quantityText(total.qty, total.unit)).join(" + ");
 }
 
-// « 1,2 kg de potiron (d : 600 g, e : 600 g) », « 600 g de poireau (a) », « 600 g de cabillaud (a) · surgelé · soir ».
+// « 1,2 kg de potiron (d : 600 g, e : 600 g) », « 600 g de poireau (a) », « 600 g de cabillaud (a) · surgelé · jour même ».
 export function shoppingLineText(line: ShoppingLine): string {
   const notes = notesOf(line);
   return `${quantityPhrase(line.totals, line.name, "display")} (${splitText(line)})${notes.map((note) => ` · ${note}`).join("")}`;
 }
 
-// « 600 g (a) », « 1,1 kg (b : 500 g, c : 600 g) », « 600 g (a) · soir » : la ligne sans le nom ni la forme, pour un
+// « 600 g (a) », « 1,1 kg (b : 500 g, c : 600 g) », « 600 g (a) · jour même » : la ligne sans le nom ni la forme, pour un
 // affichage qui met le nom (avec sa forme) en premier (écran Ingrédients).
 export function shoppingLineDetail(line: ShoppingLine): string {
   return `${totalsText(line)} (${splitText(line)})${flagsOf(line)

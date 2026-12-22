@@ -1,4 +1,4 @@
-import { batchMeal } from "../domain/menu.ts";
+import { batchMeal, dinnersAfter } from "../domain/menu.ts";
 import { describe, expect, it } from "vitest";
 import type { Detail, DetailStep } from "../domain/detail.ts";
 import type { Menu, MenuIngredient } from "../domain/menu.ts";
@@ -22,7 +22,7 @@ const ctx: CheckContext = {
   exclusions: [],
   month: 11,
   sessionDay: "sun",
-  dinners: 5,
+  meals: dinnersAfter("sun", 5),
   index,
   seasonTable: SEASON_TABLE,
   equipment: HOUSEHOLD_EQUIPMENT,
@@ -136,7 +136,7 @@ describe("buildSheetDocument : menu", () => {
     expect(allText(menuTable).slice(0, 6)).toEqual([
       "",
       "Plat",
-      "Jour",
+      "Repas",
       "Cuisson",
       "Frigo",
       "Congél.",
@@ -144,17 +144,19 @@ describe("buildSheetDocument : menu", () => {
   });
   it("donne (V), les appareils des étapes du plat, le frigo et « à congeler »", () => {
     const text = allText(menuTable).join("|");
-    expect(text).toContain("Dal de lentilles corail au potiron (V)|mardi|plaque induction|2 j|mal");
     expect(text).toContain(
-      "Cabillaud, fondue de poireaux et riz complet|lundi|plaque induction|2 j|oui",
+      "Dal de lentilles corail au potiron (V)|mar. dîner|plaque induction|2 j|mal",
     );
     expect(text).toContain(
-      "Bœuf braisé aux carottes|mercredi|four + plaque induction|2 j|à congeler",
+      "Cabillaud, fondue de poireaux et riz complet|lun. dîner|plaque induction|2 j|oui",
     );
-    expect(text).toContain("Soupe de potiron et navet (V)|vendredi|Thermomix TM5|2 j|à congeler");
+    expect(text).toContain(
+      "Bœuf braisé aux carottes|mer. dîner|four + plaque induction|2 j|à congeler",
+    );
+    expect(text).toContain("Soupe de potiron et navet (V)|ven. dîner|Thermomix TM5|2 j|à congeler");
     expect(allNodes(menuTable)).toContainEqual({ text: "à congeler", bold: true });
   });
-  it("dit « soir » et « — » pour un plat du soir", () => {
+  it("dit « jour même » et « — » pour un plat du soir", () => {
     const evening = autumnMenu();
     evening.dishes[0]!.ingredients = evening.dishes[0]!.ingredients.map((ing) => ({
       ...ing,
@@ -168,7 +170,7 @@ describe("buildSheetDocument : menu", () => {
         .map((step) => ({ ...step, after: step.after.filter((id) => id !== "s8") })),
     };
     expect(textOf(detailInput(evening, eveningDetail))).toContain(
-      "Cabillaud, fondue de poireaux et riz complet\nlundi\nsoir\n—\n—",
+      "Cabillaud, fondue de poireaux et riz complet\nlun. dîner\njour même\n—\n—",
     );
   });
 });
@@ -177,7 +179,7 @@ describe("buildSheetDocument : ingrédients", () => {
   it("donne une ligne par ingrédient regroupé, avec sa répartition, sans rayon", () => {
     expect(full).toContain("1 kg de potiron (d : 600 g, e : 400 g)");
     expect(full).toContain("1,1 kg de carotte (b : 500 g, c : 600 g)");
-    expect(full).toContain("600 g de cabillaud (a) · surgelé · soir");
+    expect(full).toContain("600 g de cabillaud (a) · surgelé · jour même");
     for (const label of [
       "fruits et légumes",
       "épicerie",
@@ -196,7 +198,7 @@ describe("buildSheetDocument : ingrédients", () => {
     expect(left).toHaveLength(5);
     expect(right).toHaveLength(5);
     expect(left![0]).toBe("600 g de bœuf à braiser (c)");
-    expect(right![4]).toBe("300 g de riz complet (a) · soir");
+    expect(right![4]).toBe("300 g de riz complet (a) · jour même");
   });
   it("a une ligne Placard et une ligne Appareils", () => {
     expect(full).toContain(
@@ -212,7 +214,7 @@ describe("buildSheetDocument : ingrédients", () => {
     expect(text).not.toContain("four (appoint)");
     const braise = allText(allNodes(buildSheetDocument(input).content)).join("|");
     expect(braise).toContain(
-      "Bœuf braisé aux carottes|mercredi|plaque induction + four|2 j|à congeler",
+      "Bœuf braisé aux carottes|mer. dîner|plaque induction + four|2 j|à congeler",
     );
     expect(textOf(detailInput(menu, detail))).toContain("four + plaque induction");
   });
@@ -444,14 +446,16 @@ describe("buildSheetDocument : dans la semaine", () => {
   it("donne par jour la veille, les ingrédients à ajouter et la ligne de l'IA, dans l'ordre des jours", () => {
     const part = full.slice(full.indexOf("Dans la semaine"));
     expect(part).toContain(
-      "Lundi. \nÀ ajouter : \n600 g de cabillaud (surgelé)\n + \n300 g de riz complet\n. \nCuire le riz 20 min",
+      "Lundi, dîner. \nÀ ajouter : \n600 g de cabillaud (surgelé)\n + \n300 g de riz complet\n. \nCuire le riz 20 min",
     );
     expect(part).toContain(
-      "Vendredi. \nLa veille : passer du congélateur au frigo. \nRéchauffer à feu doux",
+      "Vendredi, dîner. \nLa veille : passer du congélateur au frigo. \nRéchauffer à feu doux",
     );
-    expect(part.indexOf("Lundi.")).toBeLessThan(part.indexOf("Mardi."));
-    expect(part.indexOf("Jeudi.")).toBeLessThan(part.indexOf("Vendredi."));
-    expect(part.slice(part.indexOf("Mardi."), part.indexOf("Mercredi."))).not.toContain("ajouter");
+    expect(part.indexOf("Lundi, dîner.")).toBeLessThan(part.indexOf("Mardi, dîner."));
+    expect(part.indexOf("Jeudi, dîner.")).toBeLessThan(part.indexOf("Vendredi, dîner."));
+    expect(
+      part.slice(part.indexOf("Mardi, dîner."), part.indexOf("Mercredi, dîner.")),
+    ).not.toContain("ajouter");
   });
 });
 
@@ -790,7 +794,7 @@ describe("buildSheetDocument : repli", () => {
   it("met l'encadré avec la raison, juste après le titre", () => {
     const content = buildSheetDocument(input).content as unknown[];
     expect(allText(content[1]).join("")).toBe(
-      "Attention : le détail des étapes n'a pas pu être validé : les étapes restent incohérentes après 3 appels. Cette fiche donne les grandes phases du menu, validées à la composition, sans quantités à chaque étape ni consigne du soir rédigée.",
+      "Attention : le détail des étapes n'a pas pu être validé : les étapes restent incohérentes après 3 appels. Cette fiche donne les grandes phases du menu, validées à la composition, sans quantités à chaque étape ni consigne du jour même rédigée.",
     );
     expect(text).toContain("quantités dans « Ingrédients »");
   });
@@ -825,7 +829,7 @@ describe("buildSheetDocument : repli", () => {
   });
   it("garde le menu et les ingrédients du mode détail, et une phrase fixe le soir", () => {
     expect(text).toContain("1 kg de potiron (d : 600 g, e : 400 g)");
-    expect(text).toContain("Réchauffer le plat, puis ajouter les ingrédients du soir.");
+    expect(text).toContain("Réchauffer le plat, puis ajouter ces ingrédients.");
     expect(text).not.toContain("Casserole à feu doux");
   });
 });
@@ -887,7 +891,7 @@ describe("buildSheetDocument : équipement de la fiche", () => {
       (node) => (node["table"] as { widths?: unknown[] } | undefined)?.widths?.length === 6,
     );
     expect(allText(menuTable).join("|")).toContain(
-      "Bœuf braisé aux carottes|mercredi|plaque induction + four|",
+      "Bœuf braisé aux carottes|mer. dîner|plaque induction + four|",
     );
   });
   it("la ligne « Appareils » suit l'ordre de l'équipement", () => {

@@ -1,4 +1,4 @@
-import { batchMeal } from "../domain/menu.ts";
+import { batchMeal, dinnersAfter } from "../domain/menu.ts";
 import { describe, expect, it } from "vitest";
 import type { Finding } from "../domain/finding.ts";
 import type { Menu } from "../domain/menu.ts";
@@ -15,7 +15,7 @@ const base = {
   exclusions: ["courgette", "poulet"],
   month: 11 as const,
   sessionDay: "sun" as const,
-  dinners: 5,
+  meals: dinnersAfter("sun", 5),
   inSeason: ["potimarron", "poireau"],
 };
 
@@ -24,7 +24,7 @@ function replyForm(menu: Menu): string {
   return JSON.stringify({
     dishes: menu.dishes.map((dish) => ({
       ...dish,
-      meals: dish.meals.map(({ day }) => ({ day, time: "dinner" })),
+      meals: dish.meals.map(({ day, time }) => ({ day, time })),
     })),
   });
 }
@@ -147,10 +147,10 @@ describe("buildSystemPrompt : conservation, équilibre et poisson", () => {
     expect(system).toContain("en 15 minutes au plus");
     expect(system).not.toContain("poisson frais");
     expect(system).toContain(
-      "Le soir même : pâtes, riz blanc, risotto, œufs cuits seuls, viande grillée, pommes de terre à l'eau ou vapeur, fruits de mer.",
+      "Le jour même : pâtes, riz blanc, risotto, œufs cuits seuls, viande grillée, pommes de terre à l'eau ou vapeur, fruits de mer.",
     );
   });
-  it("génère l'exception des pâtes du soir même depuis la table, cannelloni compris, dans la partie fixe", () => {
+  it("génère l'exception des pâtes du jour même depuis la table, cannelloni compris, dans la partie fixe", () => {
     const line = system.split("\n").find((text) => text.startsWith("Les accompagnements préparés"));
     expect(line).toContain(
       "Seule exception : des pâtes se préparent pendant la session quand le nom du plat ou de l'ingrédient contient gratin, lasagne ou cannelloni.",
@@ -172,32 +172,36 @@ describe("buildSystemPrompt : conservation, équilibre et poisson", () => {
 });
 
 describe("buildUserPrompt", () => {
-  it("dit que le nombre de dîners est fixé seulement quand `dinnersFixed` est vrai", () => {
-    const fixed = "Ce nombre est fixé par l'utilisateur";
-    const lines = buildUserPrompt({ ...base, dinnersFixed: true }).split("\n");
-    const at = lines.indexOf("Nombre de dîners : 5");
-    expect(at).toBeGreaterThan(-1);
-    expect(lines[at + 1]).toContain(fixed);
-    expect(buildUserPrompt(base)).not.toContain("fixé par l'utilisateur");
-    expect(buildUserPrompt({ ...base, dinnersFixed: false })).not.toContain(
-      "fixé par l'utilisateur",
+  it("liste les repas à couvrir, dans l'ordre de la période, et dit qu'ils l'emportent", () => {
+    const lines = buildUserPrompt({
+      ...base,
+      sessionDay: "sat",
+      meals: [batchMeal("mon"), batchMeal("sun", "lunch")],
+    }).split("\n");
+    const at = lines.indexOf(
+      "Repas à couvrir (2), un plat chacun : déjeuner de dimanche (sun, lunch) ; dîner de lundi (mon, dinner).",
+    );
+    expect(at).toBeGreaterThan(0);
+    expect(lines[at + 1]).toBe(
+      "Cette liste l'emporte sur les consignes, la demande et les messages : un autre nombre de repas ou d'autres jours écrits ne comptent pas.",
+    );
+    expect(lines).toContain(
+      "Session de cuisine : samedi. Jours écoulés à chaque repas : déjeuner de dimanche 1, dîner de lundi 2.",
     );
   });
   it("donne la demande, le mois, les dîners, la saison et les exclusions", () => {
     const user = buildUserPrompt(base);
     expect(user).toContain("un bœuf bourguignon, 5 dîners");
-    expect(user).toContain("Nombre de dîners : 5");
+    expect(user).toContain("Repas à couvrir (5), un plat chacun : dîner de lundi (mon, dinner) ;");
     expect(user).toContain("Mois : novembre");
     expect(user).toContain("potimarron, poireau");
     expect(user).toContain("courgette, poulet");
     expect(user).not.toContain("Constats");
   });
-  it("donne le jour de session et les jours écoulés au dîner", () => {
-    expect(buildUserPrompt(base)).toContain(
-      "Session de cuisine : dimanche. Jours écoulés au dîner : lundi 1, mardi 2, mercredi 3, jeudi 4, vendredi 5.",
-    );
-    expect(buildUserPrompt({ ...base, sessionDay: "sat" })).toContain(
-      "Session de cuisine : samedi. Jours écoulés au dîner : lundi 2, mardi 3, mercredi 4, jeudi 5, vendredi 6.",
+  it("compte les jours écoulés depuis le premier jour, d'une semaine à l'autre", () => {
+    const user = buildUserPrompt({ ...base, sessionDay: "thu", meals: dinnersAfter("thu", 5) });
+    expect(user).toContain(
+      "Session de cuisine : jeudi. Jours écoulés à chaque repas : dîner de vendredi 1, dîner de samedi 2, dîner de dimanche 3, dîner de lundi 4, dîner de mardi 5.",
     );
   });
   it("écrit « aucun » sans exclusion", () => {
@@ -320,9 +324,10 @@ describe("buildUserPrompt : épingles, historique, révision", () => {
   it("sans épingles, historique ni révision, le prompt est celui d'avant", () => {
     const expected = [
       "Demande : un bœuf bourguignon, 5 dîners",
-      "Nombre de dîners : 5",
+      "Repas à couvrir (5), un plat chacun : dîner de lundi (mon, dinner) ; dîner de mardi (tue, dinner) ; dîner de mercredi (wed, dinner) ; dîner de jeudi (thu, dinner) ; dîner de vendredi (fri, dinner).",
+      "Cette liste l'emporte sur les consignes, la demande et les messages : un autre nombre de repas ou d'autres jours écrits ne comptent pas.",
       "Mois : novembre",
-      "Session de cuisine : dimanche. Jours écoulés au dîner : lundi 1, mardi 2, mercredi 3, jeudi 4, vendredi 5.",
+      "Session de cuisine : dimanche. Jours écoulés à chaque repas : dîner de lundi 1, dîner de mardi 2, dîner de mercredi 3, dîner de jeudi 4, dîner de vendredi 5.",
       "De saison ce mois-ci (fruits et légumes frais) : potimarron, poireau",
       "Ingrédients exclus : courgette, poulet",
     ].join("\n");
@@ -330,11 +335,12 @@ describe("buildUserPrompt : épingles, historique, révision", () => {
     expect(buildUserPrompt({ ...base, pinned: [], history: [] })).toBe(expected);
   });
 
-  it("donne le budget juste après le nombre de dîners, seulement s'il est donné", () => {
+  it("donne le budget juste après les repas à couvrir, seulement s'il est donné", () => {
     const line =
       "Budget maximum : 60,00 € pour toute la liste de courses (placard non compris). Reste en dessous en choisissant des produits bon marché.";
     const lines = buildUserPrompt({ ...base, budget: 60 }).split("\n");
-    expect(lines[lines.indexOf("Nombre de dîners : 5") + 1]).toBe(line);
+    const rule = lines.findIndex((entry) => entry.startsWith("Cette liste l'emporte"));
+    expect(lines[rule + 1]).toBe(line);
     expect(buildUserPrompt({ ...base, budget: 45.5 })).toContain("Budget maximum : 45,50 €");
     expect(buildUserPrompt(base)).not.toContain("Budget maximum");
   });
@@ -408,7 +414,7 @@ describe("buildUserPrompt : épingles, historique, révision", () => {
     it("liste les plats avec leur lettre et dit à quoi elle renvoie", () => {
       const user = revise(named(names));
       expect(user).toContain(
-        "Plats du menu courant, avec la lettre que voit l'utilisateur : a. Gratin de chou-fleur aux pâtes complètes (lundi) ; b. Bœuf bourguignon (mardi) ; c. Lentilles vertes aux carottes et aux épinards (mercredi).",
+        "Plats du menu courant, avec la lettre que voit l'utilisateur : a. Gratin de chou-fleur aux pâtes complètes (dîner de lundi) ; b. Bœuf bourguignon (dîner de mardi) ; c. Lentilles vertes aux carottes et aux épinards (dîner de mercredi).",
       );
       expect(user).toContain(
         "Une lettre dans le nouveau message désigne le plat qui porte cette lettre dans cette liste. Une lettre dans un message plus ancien visait le menu affiché à ce moment-là, qui a pu changer depuis.",
@@ -435,13 +441,13 @@ describe("buildUserPrompt : épingles, historique, révision", () => {
         },
       });
       expect(user).toContain(
-        "a. Gratin de chou-fleur aux pâtes complètes (mercredi) ; b. Bœuf bourguignon (lundi) ; c. Lentilles vertes aux carottes et aux épinards (mercredi).",
+        "a. Gratin de chou-fleur aux pâtes complètes (dîner de mercredi) ; b. Bœuf bourguignon (dîner de lundi) ; c. Lentilles vertes aux carottes et aux épinards (dîner de mercredi).",
       );
     });
 
     it("nettoie les caractères de contrôle et de direction du nom", () => {
       const user = revise(named(["Gratin\u202E\u0007 x", names[1] ?? "", names[2] ?? ""]));
-      expect(user).toContain("a. Gratin  x (lundi)");
+      expect(user).toContain("a. Gratin  x (dîner de lundi)");
       const line = user.split("\n").find((l) => l.startsWith("Plats du menu courant")) ?? "";
       expect(line).not.toContain("\u202E");
       expect(line).not.toContain("\u0007");
@@ -454,18 +460,14 @@ describe("buildUserPrompt : épingles, historique, révision", () => {
     });
   });
 
-  it("en révision, dit de combien de plats le menu passe quand le nombre de dîners change", () => {
-    const current = balancedMenu();
-    current.dishes.pop();
-    const user = buildUserPrompt({
-      ...base,
-      dinners: 5,
-      revision: { initialRequest: "x", current, conversation: [] },
-    });
-    expect(user).toContain(
-      "Le menu passe de 4 à 5 dîners : ajoute ou retire des plats en gardant les épinglés.",
-    );
-    expect(user).not.toContain("Conversation (messages précédents)");
+  it("en révision, demande de suivre la grille seulement quand le menu couvre d'autres repas", () => {
+    const sentence =
+      "Le menu courant ne couvre pas ces repas-là : ajoute, retire ou déplace des plats pour suivre la liste, en gardant les épinglés.";
+    const revision = { initialRequest: "x", current: balancedMenu(), conversation: [] };
+    expect(buildUserPrompt({ ...base, revision })).not.toContain(sentence);
+    const moved = buildUserPrompt({ ...base, meals: dinnersAfter("sun", 4), revision });
+    expect(moved).toContain(sentence);
+    expect(moved).not.toContain("Conversation (messages précédents)");
   });
 });
 

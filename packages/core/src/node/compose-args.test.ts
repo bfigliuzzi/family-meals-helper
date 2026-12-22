@@ -53,10 +53,19 @@ describe("parseComposeArgs", () => {
     });
     expect(parseComposeArgs(["x", "--session-day", "lundi"])).toMatchObject({ sessionDay: "mon" });
   });
-  it("refuse un jour de session hors vendredi, samedi, dimanche, lundi", () => {
-    expect(parseComposeArgs(["x", "--session-day", "mardi"])).toEqual({
+  it("accepte les sept jours", () => {
+    const days = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
+    expect(
+      days.map((day) => {
+        const parsed = parseComposeArgs(["x", "--session-day", day]);
+        return parsed.ok && parsed.sessionDay;
+      }),
+    ).toEqual(["mon", "tue", "wed", "thu", "fri", "sat", "sun"]);
+  });
+  it("refuse un jour de session qui n'en est pas un", () => {
+    expect(parseComposeArgs(["x", "--session-day", "demain"])).toEqual({
       ok: false,
-      error: "--session-day attend vendredi, samedi, dimanche ou lundi",
+      error: "--session-day attend un jour de la semaine, de lundi à dimanche",
     });
   });
   it("exige une demande", () => {

@@ -2,7 +2,7 @@ import { createTheme } from "@mantine/core";
 import type { MantineColorsTuple } from "@mantine/core";
 import type { Day } from "core";
 
-// Le monde « menu de cantine » : papier blanc, encre presque noire, une couleur franche par soir de la semaine.
+// Le monde « menu de cantine » : papier blanc, encre presque noire, une couleur franche par jour de la semaine.
 // Chaque couleur de jour passe le contraste AA (4,5:1) avec son texte, même en petit.
 
 export const INK = "#1A1A1A";

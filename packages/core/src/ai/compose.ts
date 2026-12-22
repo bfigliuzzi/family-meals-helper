@@ -1,7 +1,8 @@
 import type { Finding, RuleId } from "../domain/finding.ts";
 import type { IngredientRef } from "../domain/ingredient.ts";
 import type { Equipment } from "../equipment/household.ts";
-import type { Menu, SessionDay } from "../domain/menu.ts";
+import { MAX_BATCH_MEALS, canBatchCook, dinnersAfter, mealKey } from "../domain/menu.ts";
+import type { Day, Meal, Menu } from "../domain/menu.ts";
 import { buildIngredientIndex } from "../ingredients/index-lookup.ts";
 import { checkMenu } from "../rules/check-menu.ts";
 import type { MenuCheck } from "../rules/check-menu.ts";
@@ -27,12 +28,14 @@ export interface ComposeInput {
   request: string;
   exclusions: readonly string[];
   month: Month;
-  sessionDay: SessionDay;
+  // Le premier jour de la période, qui est aussi le jour de session.
+  sessionDay: Day;
   maxAttempts: 1 | 2 | 3;
   pinned: readonly string[];
   history: readonly PastMenu[];
-  // Nombre de dîners voulu (entier de 1 à 5) ; absent : le nombre écrit dans la demande ; donné, il n'est jamais lu dans la demande.
-  dinners?: number;
+  // La grille : les repas à couvrir (1 à 5). Absente (CLI) : autant de dîners que la demande en écrit (5 par défaut), à
+  // partir du lendemain de la session. Donnée, rien n'est lu dans la demande.
+  meals?: readonly Meal[];
   // Plafond en euros pour toute la liste de courses (placard non compris), donné à l'IA dans le prompt ; absent : pas de
   // plafond. Il n'entre pas dans les contrôles : le constat `budget` se calcule à part, à l'affichage.
   budget?: number;
@@ -49,12 +52,12 @@ export interface ReviseInput {
   conversation: readonly string[];
   exclusions: readonly string[];
   month: Month;
-  sessionDay: SessionDay;
+  sessionDay: Day;
   maxAttempts: 1 | 2 | 3;
   pinned: readonly string[];
   history: readonly PastMenu[];
-  // Nombre de dîners voulu (entier de 1 à 5) ; absent : le nombre de plats du menu courant. Jamais lu dans le message.
-  dinners?: number;
+  // La grille ; absente : les repas du menu courant. Jamais lue dans le message.
+  meals?: readonly Meal[];
   // Même sens que dans `ComposeInput`.
   budget?: number;
 }
@@ -205,9 +208,17 @@ function pinnedOf(
   return result;
 }
 
-function checkDinners(dinners: number): void {
-  if (!Number.isInteger(dinners) || dinners < 1 || dinners > 5) {
-    throw new Error("Le nombre de dîners doit être un entier de 1 à 5.");
+function checkMeals(meals: readonly Meal[], firstDay: Day): void {
+  const distinct = new Set(meals.map(mealKey)).size === meals.length;
+  if (
+    meals.length < 1 ||
+    meals.length > MAX_BATCH_MEALS ||
+    !distinct ||
+    !meals.every((meal) => canBatchCook(firstDay, meal))
+  ) {
+    throw new Error(
+      `Il faut de 1 à ${MAX_BATCH_MEALS} repas différents, dans la période, sans le déjeuner du premier jour.`,
+    );
   }
 }
 
@@ -278,7 +289,7 @@ async function runCycle(cycle: Cycle, deps: ComposeDeps): Promise<ComposeResult>
       break;
     }
 
-    const parsed = parseMenuReply(reply.text);
+    const parsed = parseMenuReply(reply.text, ctx.meals);
     let attempt: Attempt;
     if (parsed.ok) {
       const check = checkMenu(parsed.menu, ctx);
@@ -370,12 +381,18 @@ async function runCycle(cycle: Cycle, deps: ComposeDeps): Promise<ComposeResult>
   };
 }
 
-// Rejette (avant tout appel) un `dinners` hors des entiers de 1 à 5 ou un `budget` hors de 0,01 à 10000 : c'est une
+// Les repas qu'une composition doit couvrir : la grille de l'entrée ou, sans elle (CLI), les dîners que la demande
+// compte, à partir du lendemain de la session.
+export function mealsToCompose(input: ComposeInput): readonly Meal[] {
+  return input.meals ?? dinnersAfter(input.sessionDay, expectedDinners(input.request));
+}
+
+// Rejette (avant tout appel) une grille invalide ou un `budget` hors de 0,01 à 10000 : c'est une
 // erreur de l'appelant, pas de l'IA.
 // Pour le reste, ne rejette jamais, comme `runCycle`.
 export async function composeMenu(input: ComposeInput, deps: ComposeDeps): Promise<ComposeResult> {
-  const dinners = input.dinners ?? expectedDinners(input.request);
-  checkDinners(dinners);
+  const meals = mealsToCompose(input);
+  checkMeals(meals, input.sessionDay);
   checkBudgetInput(input.budget);
   const inSeason = inSeasonNames(input.month, deps.refs, deps.seasonTable);
   return runCycle(
@@ -385,7 +402,7 @@ export async function composeMenu(input: ComposeInput, deps: ComposeDeps): Promi
         exclusions: input.exclusions,
         month: input.month,
         sessionDay: input.sessionDay,
-        dinners,
+        meals,
         index: buildIngredientIndex(deps.refs),
         seasonTable: deps.seasonTable,
         equipment: deps.equipment,
@@ -397,8 +414,7 @@ export async function composeMenu(input: ComposeInput, deps: ComposeDeps): Promi
           exclusions: input.exclusions,
           month: input.month,
           sessionDay: input.sessionDay,
-          dinners,
-          dinnersFixed: input.dinners !== undefined,
+          meals,
           inSeason,
           pinned,
           history: input.history,
@@ -414,14 +430,14 @@ export async function composeMenu(input: ComposeInput, deps: ComposeDeps): Promi
   );
 }
 
-// Modifie le menu courant selon le message. Rejette (avant tout appel) un `dinners` hors des entiers de 1 à 5 ou un
+// Modifie le menu courant selon le message. Rejette (avant tout appel) une grille invalide ou un
 // `budget` hors de 0,01 à 10000 : c'est une erreur de l'appelant, pas de l'IA. Seul l'arrêt `stop` "pinned-removed" oblige l'appelant à garder le menu
 // courant tel quel. Il survient dans deux cas : le premier essai retire un plat épinglé (arrêt immédiat), ou aucun essai
 // lisible ne garde toutes les épingles (par exemple un premier essai illisible, puis des essais qui en perdent une).
 // `pinnedRemoved` peut aussi être rempli avec "refusal", "truncated" ou "technical-error" (voir `ComposeResult`).
 export async function reviseMenu(input: ReviseInput, deps: ComposeDeps): Promise<ComposeResult> {
-  const dinners = input.dinners ?? input.current.dishes.length;
-  checkDinners(dinners);
+  const meals = input.meals ?? input.current.dishes.flatMap((dish) => dish.meals);
+  checkMeals(meals, input.sessionDay);
   checkBudgetInput(input.budget);
   const inSeason = inSeasonNames(input.month, deps.refs, deps.seasonTable);
   return runCycle(
@@ -433,7 +449,7 @@ export async function reviseMenu(input: ReviseInput, deps: ComposeDeps): Promise
         exclusions: input.exclusions,
         month: input.month,
         sessionDay: input.sessionDay,
-        dinners,
+        meals,
         index: buildIngredientIndex(deps.refs),
         seasonTable: deps.seasonTable,
         equipment: deps.equipment,
@@ -445,8 +461,7 @@ export async function reviseMenu(input: ReviseInput, deps: ComposeDeps): Promise
           exclusions: input.exclusions,
           month: input.month,
           sessionDay: input.sessionDay,
-          dinners,
-          dinnersFixed: input.dinners !== undefined,
+          meals,
           inSeason,
           pinned,
           history: input.history,

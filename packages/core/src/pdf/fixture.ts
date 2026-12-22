@@ -21,7 +21,7 @@ export function fixtureSheetInput(mode: "detail" | "phases"): SheetInput {
     exclusions: [],
     month: 11,
     sessionDay: "sun",
-    dinners: menu.dishes.length,
+    meals: menu.dishes.flatMap((dish) => dish.meals),
     index,
     seasonTable: SEASON_TABLE,
     equipment: HOUSEHOLD_EQUIPMENT,

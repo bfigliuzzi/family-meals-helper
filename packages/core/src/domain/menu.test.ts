@@ -4,10 +4,13 @@ import {
   DAYS,
   DAY_LABELS,
   MenuSchema,
-  SESSION_DAYS,
-  SESSION_DAY_LABELS,
   daysAfterSession,
   batchMeal,
+  dinnersAfter,
+  keepMealsInPeriod,
+  mealLabel,
+  periodMeals,
+  sortMeals,
 } from "./menu.ts";
 
 const validMenu = {
@@ -120,18 +123,66 @@ describe("libellés", () => {
     for (const category of CATEGORIES) expect(CATEGORY_LABELS[category]).toBeTruthy();
     for (const form of FORMS) expect(FORM_LABELS[form]).toBeTruthy();
     for (const day of DAYS) expect(DAY_LABELS[day]).toBeTruthy();
-    for (const day of SESSION_DAYS) expect(SESSION_DAY_LABELS[day]).toBeTruthy();
   });
 });
 
 describe("daysAfterSession", () => {
   it.each([
-    ["sun", 1, 5],
-    ["sat", 2, 6],
-    ["fri", 3, 7],
-    ["mon", 0, 4],
-  ] as const)("session %s : lundi %i, vendredi %i", (session, monday, friday) => {
-    expect(daysAfterSession(session, "mon")).toBe(monday);
-    expect(daysAfterSession(session, "fri")).toBe(friday);
+    ["sun", "mon", 1],
+    ["sun", "fri", 5],
+    ["fri", "mon", 3],
+    ["sat", "mon", 2],
+    ["mon", "mon", 0],
+    ["wed", "wed", 0],
+    ["wed", "sun", 4],
+    ["wed", "mon", 5],
+    ["sat", "thu", 5],
+  ] as const)("session %s, repas %s : %i jour(s)", (session, day, days) => {
+    expect(daysAfterSession(session, day)).toBe(days);
+  });
+});
+
+describe("la période", () => {
+  const short = (meals: readonly { day: string; time: string }[]) =>
+    meals.map((meal) => `${meal.day} ${meal.time}`);
+
+  it("va du déjeuner du premier jour au dîner du cinquième jour suivant", () => {
+    const meals = short(periodMeals("fri"));
+    expect(meals).toHaveLength(12);
+    expect(meals.slice(0, 4)).toEqual(["fri lunch", "fri dinner", "sat lunch", "sat dinner"]);
+    expect(meals.at(-1)).toBe("wed dinner");
+  });
+
+  it("donne les dîners à partir du lendemain de la session", () => {
+    expect(short(dinnersAfter("sun", 5))).toEqual([
+      "mon dinner",
+      "tue dinner",
+      "wed dinner",
+      "thu dinner",
+      "fri dinner",
+    ]);
+    expect(short(dinnersAfter("thu", 2))).toEqual(["fri dinner", "sat dinner"]);
+    expect(dinnersAfter("thu", 1)[0]).toEqual(batchMeal("fri"));
+  });
+
+  it("range les repas dans l'ordre de la période", () => {
+    const meals = [batchMeal("mon"), batchMeal("sat"), batchMeal("sat", "lunch")];
+    expect(short(sortMeals(meals, "fri"))).toEqual(["sat lunch", "sat dinner", "mon dinner"]);
+  });
+
+  it("garde les repas encore dans la période, sans le déjeuner du premier jour", () => {
+    const meals = [batchMeal("mon"), batchMeal("tue", "lunch"), batchMeal("fri")];
+    // Premier jour mardi : lundi est le septième jour, et le déjeuner de mardi n'est pas possible en batch cook.
+    expect(short(keepMealsInPeriod(meals, "tue"))).toEqual(["fri dinner"]);
+    expect(short(keepMealsInPeriod(meals, "mon"))).toEqual([
+      "mon dinner",
+      "tue lunch",
+      "fri dinner",
+    ]);
+  });
+
+  it("nomme un repas par son moment et son jour", () => {
+    expect(mealLabel(batchMeal("mon", "lunch"))).toBe("déjeuner de lundi");
+    expect(mealLabel(batchMeal("sun"))).toBe("dîner de dimanche");
   });
 });

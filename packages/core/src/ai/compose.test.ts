@@ -1,4 +1,4 @@
-import { batchMeal } from "../domain/menu.ts";
+import { dinnersAfter, batchMeal } from "../domain/menu.ts";
 import { HOUSEHOLD_EQUIPMENT } from "../equipment/household.ts";
 import { describe, expect, it } from "vitest";
 import type { Menu, MenuIngredient } from "../domain/menu.ts";
@@ -224,7 +224,7 @@ describe("composeMenu", () => {
     expect(exitCodeOf(result)).toBe(1);
     const text = renderComposeResult(result, input);
     expect(text).toContain(
-      "a. Cabillaud, fondue de poireaux et riz complet (lundi · se garde 2 j au frigo)",
+      "a. Cabillaud, fondue de poireaux et riz complet (dîner de lundi · se garde 2 j au frigo)",
     );
     expect(text).toContain("tomate n'est pas de saison");
     expect(text).toContain("jetons de sortie : 50");
@@ -312,7 +312,7 @@ describe("composeMenu", () => {
     expect(text).toContain("L'IA a refusé la demande.");
   });
 
-  it("contrôle la saison d'un accompagnement du soir même", async () => {
+  it("contrôle la saison d'un accompagnement du jour même", async () => {
     const { model } = fakeModel([reply(menuOf([item("courgette", { sameDay: true })]))]);
     const result = await composeMenu({ ...input, exclusions: [], maxAttempts: 1 }, deps(model));
     expect(result.best?.check.findings.map((finding) => finding.rule)).toEqual(["season"]);
@@ -641,59 +641,46 @@ describe("épinglage et révision", () => {
       expect(result.pinned).toEqual([B]);
     });
 
-    it("sans `dinners`, le nombre de dîners reste celui du menu courant", async () => {
-      const fourDishes = (menu: Menu): void => {
-        menu.dishes.pop();
-      };
+    it("sans grille, les repas à couvrir restent ceux du menu courant", async () => {
       const current = balancedMenu();
-      fourDishes(current);
+      current.dishes.pop();
       const shapeOf = (attempt: Attempt | undefined) =>
         attempt?.check.findings.filter((finding) => finding.rule === "menu-shape") ?? [];
-      for (const message of [
-        "remplace le plat c",
-        "mets du poisson deux soirs",
-        "ajoute un repas végétarien",
-      ]) {
-        const four = fakeModel([replyOf(fourDishes)]);
-        const kept = await reviseMenu(
-          { ...revise, current, message, maxAttempts: 1 },
-          deps(four.model),
-        );
-        expect(shapeOf(kept.attempts[0])).toEqual([]);
-        expect(four.prompts[0]?.user).toContain("Nombre de dîners : 4");
-        const three = fakeModel([
-          replyOf((menu) => {
-            menu.dishes.length = 3;
-          }),
-        ]);
-        const fewer = await reviseMenu(
-          { ...revise, current, message, maxAttempts: 1 },
-          deps(three.model),
-        );
-        expect(shapeOf(fewer.attempts[0])).toHaveLength(1);
-      }
+      const four = fakeModel([
+        replyOf((menu) => {
+          menu.dishes.pop();
+        }),
+      ]);
+      const kept = await reviseMenu(
+        { ...revise, current, message: "ajoute un repas végétarien", maxAttempts: 1 },
+        deps(four.model),
+      );
+      expect(shapeOf(kept.attempts[0])).toEqual([]);
+      expect(four.prompts[0]?.user).toContain("Repas à couvrir (4)");
+      const three = fakeModel([
+        replyOf((menu) => {
+          menu.dishes.length = 3;
+        }),
+      ]);
+      const fewer = await reviseMenu({ ...revise, current, maxAttempts: 1 }, deps(three.model));
+      expect(shapeOf(fewer.attempts[0]).map((finding) => finding.message)).toEqual([
+        "Aucun plat pour le dîner de mardi, qui est à couvrir.",
+      ]);
     });
 
-    it("avec `dinners`, le prompt le dit et le contrôle l'attend ; hors de 1 à 5, rejet sans appel", async () => {
+    it("avec une grille, le prompt la donne et le contrôle l'attend", async () => {
       const current = balancedMenu();
       current.dishes.pop();
       const { model, prompts } = fakeModel([replyOf(() => {})]);
       const result = await reviseMenu(
-        { ...revise, current, dinners: 5, maxAttempts: 1 },
+        { ...revise, current, meals: dinnersAfter("sun", 5), maxAttempts: 1 },
         deps(model),
       );
-      expect(prompts[0]?.user).toContain("Nombre de dîners : 5");
-      expect(prompts[0]?.user).toContain("Le menu passe de 4 à 5 dîners");
+      expect(prompts[0]?.user).toContain("Repas à couvrir (5)");
+      expect(prompts[0]?.user).toContain("Le menu courant ne couvre pas ces repas-là");
       expect(
         result.attempts[0]?.check.findings.some((finding) => finding.rule === "menu-shape"),
       ).toBe(false);
-      for (const dinners of [0, 2.5]) {
-        const fake = fakeModel([replyOf(() => {})]);
-        await expect(reviseMenu({ ...revise, current, dinners }, deps(fake.model))).rejects.toThrow(
-          "entier de 1 à 5",
-        );
-        expect(fake.prompts).toHaveLength(0);
-      }
     });
 
     it("la saison se souvient des demandes précédentes, au-delà des 10 messages du prompt", async () => {
@@ -741,7 +728,7 @@ describe("épinglage et révision", () => {
       expect(result.pinned).toEqual([B]);
     });
 
-    it("rejette sans appel un menu courant de 6 plats quand `dinners` manque", async () => {
+    it("rejette sans appel un menu courant de 6 plats quand la grille manque", async () => {
       const six = balancedMenu();
       six.dishes.push({
         ...structuredClone(six.dishes[0]!),
@@ -750,16 +737,16 @@ describe("épinglage et révision", () => {
       });
       const fake = fakeModel([replyOf(() => {})]);
       await expect(reviseMenu({ ...revise, current: six }, deps(fake.model))).rejects.toThrow(
-        "entier de 1 à 5",
+        "de 1 à 5 repas",
       );
       expect(fake.prompts).toHaveLength(0);
     });
 
-    it("rejette sans appel un menu courant vide quand `dinners` manque", async () => {
+    it("rejette sans appel un menu courant vide quand la grille manque", async () => {
       const fake = fakeModel([replyOf(() => {})]);
       await expect(
         reviseMenu({ ...revise, current: { dishes: [] } }, deps(fake.model)),
-      ).rejects.toThrow("entier de 1 à 5");
+      ).rejects.toThrow("de 1 à 5 repas");
       expect(fake.prompts).toHaveLength(0);
     });
 
@@ -1021,70 +1008,45 @@ describe("épinglage et révision", () => {
   });
 });
 
-describe("nombre de dîners fixé par l'appelant", () => {
-  const FIXED_LINE = "fixé par l'utilisateur";
+describe("la grille des repas", () => {
   const fourDinners: ComposeInput = { ...input, request: "compose-moi 4 dîners" };
-  const fourDishes = variant((menu) => {
-    menu.dishes.pop();
-  });
+  const shaped = (check: { findings: readonly { rule: string }[] } | undefined): boolean =>
+    check?.findings.some((finding) => finding.rule === "menu-shape") ?? false;
 
-  it("`dinners` l'emporte sur la demande : prompt à 5 avec la ligne « fixé », 4 plats refusés, 5 plats acceptés", async () => {
-    const four = fakeModel([reply(fourDishes)]);
-    const refused = await composeMenu(
-      { ...fourDinners, dinners: 5, maxAttempts: 1 },
-      deps(four.model),
-    );
-    expect(four.prompts[0]?.user).toContain("Nombre de dîners : 5");
-    expect(four.prompts[0]?.user).toContain(FIXED_LINE);
-    expect(refused.best?.check.findings.some((finding) => finding.rule === "menu-shape")).toBe(
-      true,
-    );
-
+  it("donnée, elle l'emporte sur la demande", async () => {
     const five = fakeModel([reply(asReply(balancedMenu()))]);
     const accepted = await composeMenu(
-      { ...fourDinners, dinners: 5, maxAttempts: 1 },
+      { ...fourDinners, meals: dinnersAfter("sun", 5), maxAttempts: 1 },
       deps(five.model),
     );
-    expect(accepted.best?.check.findings.some((finding) => finding.rule === "menu-shape")).toBe(
-      false,
+    expect(five.prompts[0]?.user).toContain("Repas à couvrir (5)");
+    expect(shaped(accepted.best?.check)).toBe(false);
+  });
+
+  it("absente, le nombre de dîners vient de la demande, à partir du lendemain de la session", async () => {
+    const { model, prompts } = fakeModel([reply(asReply(balancedMenu()))]);
+    await composeMenu({ ...fourDinners, sessionDay: "wed", maxAttempts: 1 }, deps(model));
+    expect(prompts[0]?.user).toContain(
+      "Repas à couvrir (4), un plat chacun : dîner de jeudi (thu, dinner) ; dîner de vendredi (fri, dinner) ; dîner de samedi (sat, dinner) ; dîner de dimanche (sun, dinner).",
     );
   });
 
-  it("sans `dinners`, rien ne change : le nombre vient de la demande, sans la ligne « fixé »", async () => {
+  it("donne à chaque repas rendu les portions de la grille", async () => {
+    const meals = dinnersAfter("sun", 5).map((meal) => ({ ...meal, portions: 6 }));
+    const { model } = fakeModel([reply(asReply(balancedMenu()))]);
+    const result = await composeMenu({ ...input, meals, maxAttempts: 1 }, deps(model));
+    expect(result.best?.menu?.dishes[0]?.meals[0].portions).toBe(6);
+  });
+
+  it.each([
+    ["vide", []],
+    ["de 6 repas", [...dinnersAfter("sun", 5), batchMeal("sat", "lunch")]],
+    ["avec deux fois le même repas", [batchMeal("mon"), batchMeal("mon")]],
+    ["avec le déjeuner du premier jour", [batchMeal("sun", "lunch")]],
+    ["avec un repas hors de la période", [batchMeal("sat")]],
+  ])("refuse avant tout appel une grille %s", async (_, meals) => {
     const { model, prompts } = fakeModel([reply(asReply(balancedMenu()))]);
-    await composeMenu({ ...fourDinners, maxAttempts: 1 }, deps(model));
-    expect(prompts[0]?.user).toContain("Nombre de dîners : 4");
-    expect(prompts[0]?.user).not.toContain(FIXED_LINE);
-  });
-
-  it("refuse 0, 6 et 2,5 avant tout appel", async () => {
-    for (const dinners of [0, 6, 2.5]) {
-      const { model, prompts } = fakeModel([reply(asReply(balancedMenu()))]);
-      await expect(composeMenu({ ...input, dinners }, deps(model))).rejects.toThrow(
-        "Le nombre de dîners doit être un entier de 1 à 5.",
-      );
-      expect(prompts).toHaveLength(0);
-    }
-  });
-
-  it("une révision avec `dinners` porte la ligne « fixé », sans `dinners` elle ne la porte pas", async () => {
-    const revision: ReviseInput = {
-      initialRequest: "un bœuf bourguignon",
-      message: "remplace le plat c",
-      current: balancedMenu(),
-      conversation: [],
-      exclusions: [],
-      month: 11,
-      sessionDay: "sun",
-      maxAttempts: 1,
-      pinned: [],
-      history: [],
-    };
-    const fixed = fakeModel([reply(asReply(balancedMenu()))]);
-    await reviseMenu({ ...revision, dinners: 5 }, deps(fixed.model));
-    expect(fixed.prompts[0]?.user).toContain(FIXED_LINE);
-    const free = fakeModel([reply(asReply(balancedMenu()))]);
-    await reviseMenu(revision, deps(free.model));
-    expect(free.prompts[0]?.user).not.toContain(FIXED_LINE);
+    await expect(composeMenu({ ...input, meals }, deps(model))).rejects.toThrow("de 1 à 5 repas");
+    expect(prompts).toHaveLength(0);
   });
 });

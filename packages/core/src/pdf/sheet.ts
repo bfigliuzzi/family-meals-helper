@@ -8,8 +8,8 @@ import type {
 import { printable } from "../ai/printable.ts";
 import type { Detail } from "../domain/detail.ts";
 import type { Finding } from "../domain/finding.ts";
-import { APPLIANCES, DAYS, DAY_LABELS, SESSION_DAY_LABELS, dishLetter } from "../domain/menu.ts";
-import type { ApplianceId, Dish, Menu, SessionDay } from "../domain/menu.ts";
+import { APPLIANCES, DAY_LABELS, MEAL_TIME_LABELS, dishLetter, sortMeals } from "../domain/menu.ts";
+import type { ApplianceId, Day, Dish, Meal, Menu } from "../domain/menu.ts";
 import { APPLIANCE_LABELS, phaseUseText } from "../equipment/household.ts";
 import type { Equipment } from "../equipment/household.ts";
 import type { IngredientIndex } from "../ingredients/index-lookup.ts";
@@ -32,7 +32,7 @@ export type SheetSteps =
   | { kind: "phases"; plan: SessionPlan; reason: string };
 
 export interface SheetInput {
-  sessionDay: SessionDay;
+  sessionDay: Day;
   menu: Menu;
   keeping: readonly DishKeeping[];
   steps: SheetSteps;
@@ -130,7 +130,7 @@ export function sessionTooLong(steps: SheetSteps): boolean {
 function warning(steps: SheetSteps, menu: Menu): Content | null {
   if (steps.kind === "phases") {
     return warningBox(
-      `Attention : le détail des étapes n'a pas pu être validé : ${steps.reason}. Cette fiche donne les grandes phases du menu, validées à la composition, sans quantités à chaque étape ni consigne du soir rédigée.`,
+      `Attention : le détail des étapes n'a pas pu être validé : ${steps.reason}. Cette fiche donne les grandes phases du menu, validées à la composition, sans quantités à chaque étape ni consigne du jour même rédigée.`,
     );
   }
   if (!sessionTooLong(steps)) return null;
@@ -414,9 +414,14 @@ function appliancesOf(rows: readonly SheetStep[], letter: string, equipment: Equ
   return labels.length === 0 ? "à la main" : labels.join(" + ");
 }
 
+// « lun. dîner », « sam. déj. » : la colonne « Repas » tient sur une ligne, la fiche sur deux pages.
+function shortMealLabel(meal: Meal): string {
+  return `${DAY_LABELS[meal.day].slice(0, 3)}. ${meal.time === "lunch" ? "déj." : "dîner"}`;
+}
+
 function menuPart(input: SheetInput, rows: readonly SheetStep[]): Content[] {
   const { menu, keeping, index } = input;
-  const header = ["", "Plat", "Jour", "Cuisson", "Frigo", "Congél."].map((text) => ({
+  const header = ["", "Plat", "Repas", "Cuisson", "Frigo", "Congél."].map((text) => ({
     text,
     bold: true,
   }));
@@ -433,8 +438,8 @@ function menuPart(input: SheetInput, rows: readonly SheetStep[]): Content[] {
     return [
       { text: dishLetter(i), bold: true },
       clean(`${dish.name}${isVegetarian(dish, index) ? " (V)" : ""}`),
-      DAY_LABELS[dish.meals[0].day],
-      evening ? "soir" : appliancesOf(rows, dishLetter(i), input.equipment),
+      shortMealLabel(dish.meals[0]),
+      evening ? "jour même" : appliancesOf(rows, dishLetter(i), input.equipment),
       evening ? "—" : keep?.fridgeDays == null ? "non calculé" : `${keep.fridgeDays} j`,
       freeze,
     ];
@@ -442,7 +447,7 @@ function menuPart(input: SheetInput, rows: readonly SheetStep[]): Content[] {
   return [
     heading("Menu"),
     {
-      table: { headerRows: 1, widths: [9, "*", 46, 90, 38, 46], body: [header, ...body] },
+      table: { headerRows: 1, widths: [9, "*", 48, 90, 38, 46], body: [header, ...body] },
       layout: gridLayout(),
     },
     {
@@ -500,7 +505,12 @@ function ingredientsPart(input: SheetInput): Content[] {
 
 function weekCell(input: SheetInput, dish: Dish, i: number): Content[] {
   const { steps, keeping, menu, index } = input;
-  const runs: Content[] = [{ text: `${capitalized(DAY_LABELS[dish.meals[0].day])}. `, bold: true }];
+  const runs: Content[] = [
+    {
+      text: `${capitalized(DAY_LABELS[dish.meals[0].day])}, ${MEAL_TIME_LABELS[dish.meals[0].time]}. `,
+      bold: true,
+    },
+  ];
   if (keeping.find((entry) => entry.dish === i)?.toFreeze === true) {
     runs.push("La veille : passer du congélateur au frigo. ");
   }
@@ -521,9 +531,9 @@ function weekCell(input: SheetInput, dish: Dish, i: number): Content[] {
   } else {
     runs.push(
       isEveningDish(dish)
-        ? "Préparer le plat le soir même."
+        ? "Préparer le plat le jour même."
         : sameDay.length > 0
-          ? "Réchauffer le plat, puis ajouter les ingrédients du soir."
+          ? "Réchauffer le plat, puis ajouter ces ingrédients."
           : "Réchauffer le plat.",
     );
   }
@@ -531,11 +541,10 @@ function weekCell(input: SheetInput, dish: Dish, i: number): Content[] {
 }
 
 function weekPart(input: SheetInput): Content[] {
-  const order = input.menu.dishes
-    .map((dish, i) => ({ dish, i }))
-    .sort(
-      (a, b) => DAYS.indexOf(a.dish.meals[0].day) - DAYS.indexOf(b.dish.meals[0].day) || a.i - b.i,
-    );
+  const order = sortMeals(
+    input.menu.dishes.map((dish, i) => ({ ...dish.meals[0], dish, i })),
+    input.sessionDay,
+  );
   const body: TableCell[][] = [
     [
       { text: "", bold: true },
@@ -609,7 +618,7 @@ export function buildSheetDocument(input: SheetInput): TDocumentDefinitions {
       // L'encadré vient juste après le titre.
       ...(box === null ? [] : [box]),
       {
-        text: `Session du ${SESSION_DAY_LABELS[sessionDay]} · ${dishes} ${dishes > 1 ? "plats" : "plat"} · ${dishes * ADULT_PORTIONS} portions (${ADULT_PORTIONS} pers.) · environ ${durationText(steps.plan.minutes)} (durée calculée) · ${quantities}`,
+        text: `Session du ${DAY_LABELS[sessionDay]} · ${dishes} ${dishes > 1 ? "plats" : "plat"} · ${dishes * ADULT_PORTIONS} portions (${ADULT_PORTIONS} pers.) · environ ${durationText(steps.plan.minutes)} (durée calculée) · ${quantities}`,
         style: "subtitle",
       },
       ...menuPart(input, rows),

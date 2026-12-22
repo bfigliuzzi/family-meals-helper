@@ -2,13 +2,18 @@ import { CATEGORIES } from "../domain/ingredient.ts";
 import type { IngredientRef } from "../domain/ingredient.ts";
 import type { Finding } from "../domain/finding.ts";
 import {
-  DINNER_DAYS,
+  DAYS,
   DAY_LABELS,
-  SESSION_DAY_LABELS,
+  DEFAULT_PORTIONS,
+  MEAL_TIMES,
+  MEAL_TIME_LABELS,
   daysAfterSession,
   dishLetter,
+  mealKey,
+  mealLabel,
+  sortMeals,
 } from "../domain/menu.ts";
-import type { Menu, SessionDay } from "../domain/menu.ts";
+import type { Day, Meal, Menu } from "../domain/menu.ts";
 import type { Equipment } from "../equipment/household.ts";
 import { availableApplianceIds, equipmentPromptLines } from "../equipment/household.ts";
 import { MAX_PHASE_MINUTES, MAX_SESSION_PHASES } from "../scheduling/plan-session.ts";
@@ -36,12 +41,13 @@ export function buildSystemPrompt(
     'Réponds uniquement par un objet JSON {"note","dishes":[{"name","meals":[{"day","time"}],"requested","ingredients":[{"name","qty","unit","form","category","sameDay"}],"phases":[{"id","description","minutes","appliance","attended","after"}]}]}, sans texte autour.',
     "`requested` : true seulement pour un plat que la demande ou le nouveau message nomme (« un bœuf bourguignon »), false sinon.",
     "`note` : une ou deux phrases pour l'utilisateur, en français : ce que tu proposes ou ce que tu as changé. Si tu as dû changer un autre plat que celui visé, nomme-le et dis pourquoi.",
-    "`meals` : le repas du plat, un seul par plat. `day` : mon, tue, wed, thu, fri, un jour différent par plat. `time` : dinner.",
+    `\`meals\` : le repas du plat, un seul par plat, pris dans les « Repas à couvrir » de la demande ; chaque repas de cette liste a exactement un plat. \`day\` : ${DAYS.join(", ")}. \`time\` : ${MEAL_TIMES.map((time) => `${time} (${MEAL_TIME_LABELS[time]})`).join(", ")}. Un déjeuner suit les mêmes règles qu'un dîner.`,
+    `Les « Repas à couvrir » de la demande l'emportent sur les consignes ci-dessus : ce sont les seuls jours et repas du menu. Les quantités d'un plat sont pour ${DEFAULT_PORTIONS} portions adultes pleines.`,
     "`unit` : g, ml, piece.",
     "`form` : fresh, canned, frozen, dry.",
     `Emploie exactement un nom de la liste ci-dessous et mets \`category\` à null ; sinon donne \`category\` parmi : ${CATEGORIES.join(", ")}.`,
-    `Les accompagnements préparés le soir même sont des ingrédients du plat avec \`sameDay\` à true ; tous les autres ont \`sameDay\` à false. ${PASTA_SESSION_EXCEPTION_FR}`,
-    `\`phases\` : les grandes phases du plat pendant la session de cuisine (préparation, cuisson), pas ce qui se fait le soir même. Un plat dont tous les ingrédients sont \`sameDay\` a \`phases\` vide. Pas plus de ${MAX_SESSION_PHASES} phases pour tout le menu.`,
+    `Les accompagnements préparés le jour même sont des ingrédients du plat avec \`sameDay\` à true ; tous les autres ont \`sameDay\` à false. ${PASTA_SESSION_EXCEPTION_FR}`,
+    `\`phases\` : les grandes phases du plat pendant la session de cuisine (préparation, cuisson), pas ce qui se fait le jour même. Un plat dont tous les ingrédients sont \`sameDay\` a \`phases\` vide. Pas plus de ${MAX_SESSION_PHASES} phases pour tout le menu.`,
     `\`id\` : lettre du plat et numéro (a1, a2, b1…), unique dans le menu. \`minutes\` : nombre entier de minutes, de 1 à ${MAX_PHASE_MINUTES}.`,
     `\`appliance\` : ${["none (à la main, ou attente comme une marinade)", ...availableApplianceIds(equipment)].join(", ")}.`,
     "`attended` : true si la phase t'occupe tout du long (éplucher, couper, saisir, mixer), false si l'appareil tourne seul (four, mijotage, vapeur).",
@@ -78,6 +84,12 @@ function replyMenuJson(menu: Menu): string {
   });
 }
 
+// Le menu couvre les repas de la grille, ni plus ni moins.
+function sameMeals(menu: Menu, meals: readonly Meal[]): boolean {
+  const keys = (list: readonly Meal[]): string => list.map(mealKey).sort().join(" ");
+  return keys(menu.dishes.flatMap((dish) => dish.meals)) === keys(meals);
+}
+
 export function findingLine(finding: Finding, menu: Menu | null): string {
   const dish = finding.dish === null ? undefined : menu?.dishes[finding.dish];
   if (finding.dish === null || dish === undefined) {
@@ -106,10 +118,9 @@ export function buildUserPrompt(input: {
   request: string;
   exclusions: readonly string[];
   month: Month;
-  sessionDay: SessionDay;
-  dinners: number;
-  // Le nombre vient d'un champ de l'utilisateur : un autre nombre écrit dans la demande ne compte pas.
-  dinnersFixed?: boolean;
+  sessionDay: Day;
+  // La grille : les repas à couvrir.
+  meals: readonly Meal[];
   inSeason: readonly string[];
   // Plafond en euros pour toute la liste de courses ; absent : pas de plafond.
   budget?: number;
@@ -125,7 +136,7 @@ export function buildUserPrompt(input: {
       : [
           `Demande d'origine : ${revision.initialRequest}`,
           `Menu courant : ${replyMenuJson(revision.current)}`,
-          `Plats du menu courant, avec la lettre que voit l'utilisateur : ${revision.current.dishes.map((dish, index) => `${dishLetter(index)}. ${printable(dish.name)} (${DAY_LABELS[dish.meals[0].day]})`).join(" ; ")}.`,
+          `Plats du menu courant, avec la lettre que voit l'utilisateur : ${revision.current.dishes.map((dish, index) => `${dishLetter(index)}. ${printable(dish.name)} (${mealLabel(dish.meals[0])})`).join(" ; ")}.`,
           "Une lettre dans le nouveau message désigne le plat qui porte cette lettre dans cette liste. Une lettre dans un message plus ancien visait le menu affiché à ce moment-là, qui a pu changer depuis.",
           ...(revision.conversation.length === 0
             ? []
@@ -136,21 +147,20 @@ export function buildUserPrompt(input: {
           `Nouveau message : ${input.request}`,
           "Modifie le menu courant selon le nouveau message : ne change que ce qu'il vise, sauf si une règle l'exige (dis-le dans `note`). Renvoie le menu complet.",
         ];
-  lines.push(`Nombre de dîners : ${input.dinners}`);
-  if (input.dinnersFixed === true) {
+  const meals = sortMeals(input.meals, input.sessionDay);
+  lines.push(
+    `Repas à couvrir (${meals.length}), un plat chacun : ${meals.map((meal) => `${mealLabel(meal)} (${meal.day}, ${meal.time})`).join(" ; ")}.`,
+    "Cette liste l'emporte sur les consignes, la demande et les messages : un autre nombre de repas ou d'autres jours écrits ne comptent pas.",
+  );
+  if (revision !== undefined && !sameMeals(revision.current, meals)) {
     lines.push(
-      "Ce nombre est fixé par l'utilisateur : un autre nombre de dîners écrit dans la demande ou dans un message ne compte pas.",
-    );
-  }
-  if (revision !== undefined && revision.current.dishes.length !== input.dinners) {
-    lines.push(
-      `Le menu passe de ${revision.current.dishes.length} à ${input.dinners} dîners : ajoute ou retire des plats en gardant les épinglés.`,
+      "Le menu courant ne couvre pas ces repas-là : ajoute, retire ou déplace des plats pour suivre la liste, en gardant les épinglés.",
     );
   }
   if (input.budget !== undefined) lines.push(budgetPromptLine(input.budget));
   lines.push(
     `Mois : ${monthName(input.month)}`,
-    `Session de cuisine : ${SESSION_DAY_LABELS[input.sessionDay]}. Jours écoulés au dîner : ${DINNER_DAYS.map((day) => `${DAY_LABELS[day]} ${daysAfterSession(input.sessionDay, day)}`).join(", ")}.`,
+    `Session de cuisine : ${DAY_LABELS[input.sessionDay]}. Jours écoulés à chaque repas : ${meals.map((meal) => `${mealLabel(meal)} ${daysAfterSession(input.sessionDay, meal.day)}`).join(", ")}.`,
     `De saison ce mois-ci (fruits et légumes frais) : ${input.inSeason.join(", ")}`,
     `Ingrédients exclus : ${input.exclusions.length === 0 ? "aucun" : input.exclusions.join(", ")}`,
   );
