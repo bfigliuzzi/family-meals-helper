@@ -1,3 +1,4 @@
+import { batchMeal } from "../domain/menu.ts";
 import { describe, expect, it } from "vitest";
 import type { TDocumentDefinitions } from "pdfmake/interfaces.js";
 import { fixtureSheetInput } from "../pdf/fixture.ts";
@@ -156,7 +157,7 @@ function nominalInput(phases: (index: number) => string): SheetInput {
   const index = fixtureSheetInput("detail").index;
   const dishes = NAMES.map((names, i): Dish => ({
     name: `Plat nominal ${i + 1} au nom de longueur ordinaire`,
-    day: (["mon", "tue", "wed", "thu", "fri"] as const)[i]!,
+    meals: [batchMeal((["mon", "tue", "wed", "thu", "fri"] as const)[i]!)],
     ingredients: names.map((name, j): MenuIngredient => ({
       name,
       qty: 150 + 10 * j,

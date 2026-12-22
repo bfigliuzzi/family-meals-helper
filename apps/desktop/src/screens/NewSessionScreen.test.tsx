@@ -6,7 +6,6 @@ import userEvent from "@testing-library/user-event";
 import {
   INSEE_TABLE,
   MenuReplySchema,
-  MenuSchema,
   REFERENTIAL,
   buildIngredientIndex,
   checkBudget,
@@ -35,6 +34,7 @@ import {
 import menuReply from "../test/fixtures/menu-reply.json";
 import { renderWithMantine } from "../test/render.tsx";
 import { NewSessionScreen } from "./NewSessionScreen.tsx";
+import { menuFromReply } from "../test/menu.ts";
 
 const MENU = JSON.stringify(menuReply);
 const FIRST_DISH = "a. Cabillaud, fondue de poireaux et riz complet";
@@ -653,7 +653,7 @@ describe("refus d'un doublon", () => {
 const BUDGET_ERROR = "Entrez un montant supérieur à 0 et au plus 10 000 €, ou laissez vide.";
 const budgetField = () => screen.getByRole<HTMLInputElement>("textbox", { name: /^Budget max/ });
 // Le coût du menu d'exemple, avec la seule table INSEE : la table de l'utilisateur n'est pas lue dans ces tests.
-const MENU_COST = menuCost(MenuSchema.parse(menuReply), buildIngredientIndex(REFERENTIAL), [
+const MENU_COST = menuCost(menuFromReply(menuReply), buildIngredientIndex(REFERENTIAL), [
   inseeLookup(INSEE_TABLE),
 ]);
 

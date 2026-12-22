@@ -2,7 +2,7 @@ import { CATEGORIES } from "../domain/ingredient.ts";
 import type { IngredientRef } from "../domain/ingredient.ts";
 import type { Finding } from "../domain/finding.ts";
 import {
-  DAYS,
+  DINNER_DAYS,
   DAY_LABELS,
   SESSION_DAY_LABELS,
   daysAfterSession,
@@ -33,10 +33,10 @@ export function buildSystemPrompt(
 ): string {
   const names = refs.map((ref) => ref.name).sort();
   const format = [
-    'Réponds uniquement par un objet JSON {"note","dishes":[{"name","day","requested","ingredients":[{"name","qty","unit","form","category","sameDay"}],"phases":[{"id","description","minutes","appliance","attended","after"}]}]}, sans texte autour.',
+    'Réponds uniquement par un objet JSON {"note","dishes":[{"name","meals":[{"day","time"}],"requested","ingredients":[{"name","qty","unit","form","category","sameDay"}],"phases":[{"id","description","minutes","appliance","attended","after"}]}]}, sans texte autour.',
     "`requested` : true seulement pour un plat que la demande ou le nouveau message nomme (« un bœuf bourguignon »), false sinon.",
     "`note` : une ou deux phrases pour l'utilisateur, en français : ce que tu proposes ou ce que tu as changé. Si tu as dû changer un autre plat que celui visé, nomme-le et dis pourquoi.",
-    "`day` : mon, tue, wed, thu, fri, un jour différent par plat.",
+    "`meals` : le repas du plat, un seul par plat. `day` : mon, tue, wed, thu, fri, un jour différent par plat. `time` : dinner.",
     "`unit` : g, ml, piece.",
     "`form` : fresh, canned, frozen, dry.",
     `Emploie exactement un nom de la liste ci-dessous et mets \`category\` à null ; sinon donne \`category\` parmi : ${CATEGORIES.join(", ")}.`,
@@ -66,6 +66,16 @@ export function buildSystemPrompt(
     "",
     `Ingrédients connus : ${names.join(", ")}.`,
   ].join("\n");
+}
+
+// Un menu redonné à l'IA, sous la forme de sa réponse : de chaque repas, le jour et le moment seulement.
+function replyMenuJson(menu: Menu): string {
+  return JSON.stringify({
+    dishes: menu.dishes.map((dish) => ({
+      ...dish,
+      meals: dish.meals.map(({ day, time }) => ({ day, time })),
+    })),
+  });
 }
 
 export function findingLine(finding: Finding, menu: Menu | null): string {
@@ -114,8 +124,8 @@ export function buildUserPrompt(input: {
       ? [`Demande : ${input.request}`]
       : [
           `Demande d'origine : ${revision.initialRequest}`,
-          `Menu courant : ${JSON.stringify(revision.current)}`,
-          `Plats du menu courant, avec la lettre que voit l'utilisateur : ${revision.current.dishes.map((dish, index) => `${dishLetter(index)}. ${printable(dish.name)} (${DAY_LABELS[dish.day]})`).join(" ; ")}.`,
+          `Menu courant : ${replyMenuJson(revision.current)}`,
+          `Plats du menu courant, avec la lettre que voit l'utilisateur : ${revision.current.dishes.map((dish, index) => `${dishLetter(index)}. ${printable(dish.name)} (${DAY_LABELS[dish.meals[0].day]})`).join(" ; ")}.`,
           "Une lettre dans le nouveau message désigne le plat qui porte cette lettre dans cette liste. Une lettre dans un message plus ancien visait le menu affiché à ce moment-là, qui a pu changer depuis.",
           ...(revision.conversation.length === 0
             ? []
@@ -140,7 +150,7 @@ export function buildUserPrompt(input: {
   if (input.budget !== undefined) lines.push(budgetPromptLine(input.budget));
   lines.push(
     `Mois : ${monthName(input.month)}`,
-    `Session de cuisine : ${SESSION_DAY_LABELS[input.sessionDay]}. Jours écoulés au dîner : ${DAYS.map((day) => `${DAY_LABELS[day]} ${daysAfterSession(input.sessionDay, day)}`).join(", ")}.`,
+    `Session de cuisine : ${SESSION_DAY_LABELS[input.sessionDay]}. Jours écoulés au dîner : ${DINNER_DAYS.map((day) => `${DAY_LABELS[day]} ${daysAfterSession(input.sessionDay, day)}`).join(", ")}.`,
     `De saison ce mois-ci (fruits et légumes frais) : ${input.inSeason.join(", ")}`,
     `Ingrédients exclus : ${input.exclusions.length === 0 ? "aucun" : input.exclusions.join(", ")}`,
   );
@@ -161,7 +171,7 @@ export function buildUserPrompt(input: {
       "",
       previous.menu === null
         ? `Ta réponse précédente était illisible : ${previous.rawText.slice(0, 2000)}`
-        : `Ton menu précédent : ${JSON.stringify(previous.menu)}`,
+        : `Ton menu précédent : ${replyMenuJson(previous.menu)}`,
       "Constats à corriger :",
       ...previous.findings.map((finding) => findingLine(finding, previous.menu)),
       "Corrige tous les [error]. Pour chaque [warning], corrige si tu le peux sans créer d'[error] et sans retirer un plat que la demande nomme.",

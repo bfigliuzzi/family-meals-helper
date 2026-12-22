@@ -2,7 +2,7 @@ import { Alert, Badge, Button, Group, List, Stack, Text, Title } from "@mantine/
 import {
   APPLIANCE_LABELS,
   CATEGORY_LABELS,
-  DAYS,
+  DINNER_DAYS,
   DAY_LABELS,
   MAX_SESSION_MINUTES,
   RULE_LABELS,
@@ -114,7 +114,7 @@ function DishRow({
     <AvoidIngredient key={position} ingredient={item} settings={settings} onAvoided={onAvoided} />
   );
   const keepingText = [
-    capitalized(DAY_LABELS[dish.day]),
+    capitalized(DAY_LABELS[dish.meals[0].day]),
     keeping?.fridgeDays == null ? null : `Se garde ${String(keeping.fridgeDays)} j au frigo`,
     keeping?.toFreeze === true ? "À congeler" : null,
   ]
@@ -122,7 +122,7 @@ function DishRow({
     .join(" · ");
   return (
     <WeekRow
-      day={dish.day}
+      day={dish.meals[0].day}
       highlighted={pinned}
       aside={
         <PinToggle
@@ -136,7 +136,7 @@ function DishRow({
       }
     >
       <div className="fmh-dish-title">
-        <DishMark index={index} day={dish.day} />
+        <DishMark index={index} day={dish.meals[0].day} />
         <Text component="h4" fw={800} fz={17} lh={1.25} style={{ overflowWrap: "anywhere" }}>
           <span className="fmh-visually-hidden">{dishLetter(index)}.</span> {printable(dish.name)}
         </Text>
@@ -483,7 +483,7 @@ function EmptyWeek({ onOpenSettings }: { onOpenSettings: () => void }) {
         <Title order={3}>{TEXTS.menuTitle}</Title>
       </div>
       <WeekGrid label={TEXTS.menuTitle}>
-        {DAYS.map((day) => (
+        {DINNER_DAYS.map((day) => (
           <WeekRow key={day} day={day}>
             <span className="fmh-empty-line" aria-hidden="true" />
           </WeekRow>

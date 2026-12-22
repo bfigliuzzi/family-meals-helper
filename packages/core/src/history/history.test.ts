@@ -14,15 +14,26 @@ import {
 } from "./history.ts";
 import type { HistoryEntry } from "./history.ts";
 
-function entryOf(overrides: Partial<Extract<HistoryEntry, { version: 1 }>> = {}): HistoryEntry {
+function entryOf(overrides: Partial<HistoryEntry> = {}): HistoryEntry {
   return {
-    version: 1,
+    version: 3,
     date: "2026-11-16",
     request: "un bœuf bourguignon",
     sessionDay: "sun",
     menu: balancedMenu(),
     sheet: "detail",
     ...overrides,
+  };
+}
+
+// Une entrée telle qu'écrite avant la version 3 : chaque plat porte un jour, pas de repas.
+function oldEntry(version: 1 | 2, extra: Record<string, unknown> = {}): Record<string, unknown> {
+  const { dishes } = balancedMenu();
+  return {
+    ...entryOf(),
+    version,
+    menu: { dishes: dishes.map(({ meals, ...dish }) => ({ ...dish, day: meals[0].day })) },
+    ...extra,
   };
 }
 
@@ -36,12 +47,12 @@ describe("serializeHistoryEntry et readHistory", () => {
     expect(items).toEqual([{ id: 3, entry, checked: "[]" }]);
   });
 
-  it("une ligne illisible, une version 3, un menu invalide, une date 2026-02-30 : 4 ignorées, les autres dans l'ordre", () => {
+  it("une ligne illisible, une version 4, un menu invalide, une date 2026-02-30 : 4 ignorées, les autres dans l'ordre", () => {
     const good = (id: number) => row(id, serializeHistoryEntry(entryOf()));
     const rows = [
       good(6),
       row(5, "{pas du json"),
-      row(4, JSON.stringify({ ...entryOf(), version: 3 })),
+      row(4, JSON.stringify({ ...entryOf(), version: 4 })),
       good(3),
       row(2, JSON.stringify({ ...entryOf(), menu: { dishes: "oups" } })),
       row(1, JSON.stringify({ ...entryOf(), date: "2026-02-30" })),
@@ -52,23 +63,42 @@ describe("serializeHistoryEntry et readHistory", () => {
     expect(items.map((item) => item.id)).toEqual([6, 3, 0]);
   });
 
-  it("version 2 : les consignes de la conversation font l'aller-retour ; une entrée de version 1 se lit sans perte", () => {
-    const v2: HistoryEntry = { ...entryOf(), version: 2, instructions: "Cuisine végétarien." };
-    const v1 = entryOf();
-    const { items, unreadable } = readHistory([
-      row(2, serializeHistoryEntry(v2)),
-      row(1, JSON.stringify(v1)),
+  it("écrit les repas de chaque plat", () => {
+    const written = JSON.parse(serializeHistoryEntry(entryOf())) as HistoryEntry;
+    expect(written.version).toBe(3);
+    expect(written.menu.dishes[1]?.meals).toEqual([
+      { day: "thu", time: "dinner", mode: "batch", portions: 4 },
     ]);
-    expect(unreadable).toBe(0);
-    expect(items.map((item) => item.entry)).toEqual([v2, v1]);
   });
 
-  it("version 2 sans consignes, ou avec des consignes vides : illisible", () => {
+  it("versions 1 et 2 : le jour de chaque plat devient un dîner en batch cook à 4 portions", () => {
+    const { items, unreadable } = readHistory([
+      row(2, JSON.stringify(oldEntry(2, { instructions: "Cuisine végétarien." }))),
+      row(1, JSON.stringify(oldEntry(1))),
+    ]);
+    expect(unreadable).toBe(0);
+    expect(items.map((item) => item.entry)).toEqual([
+      entryOf({ instructions: "Cuisine végétarien." }),
+      entryOf(),
+    ]);
+  });
+
+  it("les consignes de la conversation font l'aller-retour", () => {
+    const entry = entryOf({ instructions: "Cuisine végétarien." });
+    const { items } = readHistory([row(1, serializeHistoryEntry(entry))]);
+    expect(items.map((item) => item.entry)).toEqual([entry]);
+  });
+
+  it("version 2 sans consignes, ou avec des consignes vides ; version 3 avec des consignes vides, un plat sans repas : illisible", () => {
+    const menu = balancedMenu();
+    const noMeal = { dishes: menu.dishes.map((dish) => ({ ...dish, meals: [] })) };
     const rows = [
-      row(2, JSON.stringify({ ...entryOf(), version: 2 })),
-      row(1, JSON.stringify({ ...entryOf(), version: 2, instructions: "" })),
+      row(4, JSON.stringify(oldEntry(2))),
+      row(3, JSON.stringify(oldEntry(2, { instructions: "" }))),
+      row(2, JSON.stringify({ ...entryOf(), instructions: "" })),
+      row(1, JSON.stringify({ ...entryOf(), menu: noMeal })),
     ];
-    expect(readHistory(rows)).toEqual({ items: [], unreadable: 2 });
+    expect(readHistory(rows)).toEqual({ items: [], unreadable: 4 });
   });
 
   it("ne lève jamais, même pour du texte qui n'est pas un objet", () => {
@@ -98,12 +128,13 @@ describe("serializeHistoryEntry et readHistory", () => {
 });
 
 describe("HistoryEntrySchema", () => {
-  it("les consignes d'une entrée de version 2 tiennent en MAX_INSTRUCTIONS_LENGTH caractères", () => {
-    const withLength = (length: number) =>
-      HistoryEntrySchema.safeParse({ ...entryOf(), version: 2, instructions: "a".repeat(length) })
-        .success;
-    expect(withLength(MAX_INSTRUCTIONS_LENGTH)).toBe(true);
-    expect(withLength(MAX_INSTRUCTIONS_LENGTH + 1)).toBe(false);
+  it("les consignes d'une entrée tiennent en MAX_INSTRUCTIONS_LENGTH caractères", () => {
+    for (const entry of [entryOf(), oldEntry(2)]) {
+      const withLength = (length: number) =>
+        HistoryEntrySchema.safeParse({ ...entry, instructions: "a".repeat(length) }).success;
+      expect(withLength(MAX_INSTRUCTIONS_LENGTH)).toBe(true);
+      expect(withLength(MAX_INSTRUCTIONS_LENGTH + 1)).toBe(false);
+    }
   });
 
   it("vraies dates seulement, années bissextiles comprises", () => {
@@ -117,14 +148,12 @@ describe("HistoryEntrySchema", () => {
 
   it("les messages sont en français", () => {
     const broken: Record<string, unknown> = {
-      version: { ...entryOf(), version: 3 },
-      "consignes absentes": { ...entryOf(), version: 2 },
-      "consignes vides": { ...entryOf(), version: 2, instructions: "" },
-      "consignes trop longues": {
-        ...entryOf(),
-        version: 2,
+      version: { ...entryOf(), version: 4 },
+      "consignes absentes": oldEntry(2),
+      "consignes vides": oldEntry(2, { instructions: "" }),
+      "consignes trop longues": entryOf({
         instructions: "a".repeat(MAX_INSTRUCTIONS_LENGTH + 1),
-      },
+      }),
       date: { ...entryOf(), date: "2026-02-30" },
       "date absente": { ...entryOf(), date: undefined },
       request: { ...entryOf(), request: 3 },

@@ -37,7 +37,7 @@ function Recall({ validated }: { validated: ValidatedMenu }) {
       </Text>
       <WeekGrid label="Menu validé" dense>
         {validated.menu.dishes.map((dish, index) => (
-          <WeekRow key={`${String(index)}-${dish.name}`} day={dish.day}>
+          <WeekRow key={`${String(index)}-${dish.name}`} day={dish.meals[0].day}>
             <Text size="sm" fw={700}>
               {dishLetter(index)}. {printable(dish.name)}
             </Text>

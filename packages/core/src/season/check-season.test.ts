@@ -1,3 +1,4 @@
+import { batchMeal } from "../domain/menu.ts";
 import { HOUSEHOLD_EQUIPMENT } from "../equipment/household.ts";
 import { describe, expect, it } from "vitest";
 import type { Category, Form } from "../domain/ingredient.ts";
@@ -29,7 +30,7 @@ function menuOf(name: string, form: Form = "fresh", category: Category | null = 
     dishes: [
       {
         name: "Plat",
-        day: "mon",
+        meals: [batchMeal("mon")],
         ingredients: [{ name, qty: 1, unit: "piece", form, category, sameDay: false }],
         phases: [],
       },

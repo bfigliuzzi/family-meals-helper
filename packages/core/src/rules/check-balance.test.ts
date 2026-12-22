@@ -2,7 +2,7 @@ import { HOUSEHOLD_EQUIPMENT } from "../equipment/household.ts";
 import { describe, expect, it } from "vitest";
 import type { Finding, RuleId } from "../domain/finding.ts";
 import type { Day, Menu, MenuIngredient } from "../domain/menu.ts";
-import { DAYS } from "../domain/menu.ts";
+import { DINNER_DAYS, batchMeal } from "../domain/menu.ts";
 import { buildIngredientIndex } from "../ingredients/index-lookup.ts";
 import { REFERENTIAL } from "../ingredients/referential.ts";
 import { SEASON_TABLE } from "../season/season-table.ts";
@@ -41,7 +41,7 @@ function menuOf(...dishes: DishSpec[]): Menu {
   return {
     dishes: dishes.map((dish, i) => ({
       name: dish.name ?? `Plat ${i + 1}`,
-      day: dish.day ?? DAYS[i]!,
+      meals: [batchMeal(dish.day ?? DINNER_DAYS[i]!)],
       ingredients: dish.ingredients,
       phases: [],
     })),

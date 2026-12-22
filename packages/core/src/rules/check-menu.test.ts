@@ -1,7 +1,7 @@
 import { HOUSEHOLD_EQUIPMENT } from "../equipment/household.ts";
 import { describe, expect, it } from "vitest";
 import type { Day, Menu, MenuIngredient } from "../domain/menu.ts";
-import { DAYS } from "../domain/menu.ts";
+import { DINNER_DAYS, batchMeal } from "../domain/menu.ts";
 import { buildIngredientIndex } from "../ingredients/index-lookup.ts";
 import { REFERENTIAL } from "../ingredients/referential.ts";
 import { SEASON_TABLE } from "../season/season-table.ts";
@@ -34,9 +34,9 @@ const carrot: MenuIngredient = {
 
 function menuWith(extra: MenuIngredient[]): Menu {
   return {
-    dishes: DAYS.map((day: Day, i) => ({
+    dishes: DINNER_DAYS.map((day: Day, i) => ({
       name: `Plat ${i}`,
-      day,
+      meals: [batchMeal(day)],
       ingredients: i === 0 ? [carrot, ...extra] : [carrot],
       phases: [],
     })),

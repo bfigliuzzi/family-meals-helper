@@ -77,7 +77,7 @@ function describeMenu(menu: Menu, keeping: readonly DishKeeping[]): string[] {
   for (const [i, dish] of menu.dishes.entries()) {
     const days = keeping[i]?.fridgeDays ?? null;
     const detail = days === null ? "" : ` · se garde ${days} j au frigo`;
-    lines.push(`${dishLetter(i)}. ${dish.name} (${DAY_LABELS[dish.day]}${detail})`);
+    lines.push(`${dishLetter(i)}. ${dish.name} (${DAY_LABELS[dish.meals[0].day]}${detail})`);
     const main = dish.ingredients.filter((ingredient) => !ingredient.sameDay);
     const sameDay = dish.ingredients.filter((ingredient) => ingredient.sameDay);
     if (main.length > 0) lines.push(`   ${main.map(describeIngredient).join(" · ")}`);

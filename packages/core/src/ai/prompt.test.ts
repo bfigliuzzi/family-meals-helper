@@ -1,3 +1,4 @@
+import { batchMeal } from "../domain/menu.ts";
 import { describe, expect, it } from "vitest";
 import type { Finding } from "../domain/finding.ts";
 import type { Menu } from "../domain/menu.ts";
@@ -17,6 +18,16 @@ const base = {
   dinners: 5,
   inSeason: ["potimarron", "poireau"],
 };
+
+// Un menu tel que le prompt le redonne à l'IA : de chaque repas, le jour et le moment seulement.
+function replyForm(menu: Menu): string {
+  return JSON.stringify({
+    dishes: menu.dishes.map((dish) => ({
+      ...dish,
+      meals: dish.meals.map(({ day }) => ({ day, time: "dinner" })),
+    })),
+  });
+}
 
 describe("buildSystemPrompt", () => {
   const system = buildSystemPrompt(REFERENTIAL, HOUSEHOLD_EQUIPMENT);
@@ -194,7 +205,7 @@ describe("buildUserPrompt", () => {
   });
   it("renvoie le menu précédent et chaque constat dans une correction", () => {
     const menu: Menu = {
-      dishes: [{ name: "Gratin", day: "mon", ingredients: [], phases: [] }],
+      dishes: [{ name: "Gratin", meals: [batchMeal("mon")], ingredients: [], phases: [] }],
     };
     const findings: Finding[] = [
       {
@@ -213,7 +224,7 @@ describe("buildUserPrompt", () => {
       },
     ];
     const user = buildUserPrompt({ ...base, previous: { menu, rawText: "", findings } });
-    expect(user).toContain(JSON.stringify(menu));
+    expect(user).toContain(replyForm(menu));
     expect(user).toContain(
       "- [error] [season] plat a « Gratin » : tomate n'est pas de saison en novembre (saison : juin à septembre).",
     );
@@ -289,7 +300,7 @@ describe("buildSystemPrompt : requested et note", () => {
   const system = buildSystemPrompt(REFERENTIAL, HOUSEHOLD_EQUIPMENT);
   it("décrit `requested` et `note` dans le format de réponse", () => {
     expect(system).toContain(
-      'Réponds uniquement par un objet JSON {"note","dishes":[{"name","day","requested","ingredients":',
+      'Réponds uniquement par un objet JSON {"note","dishes":[{"name","meals":[{"day","time"}],"requested","ingredients":',
     );
     expect(system).toContain(
       "`requested` : true seulement pour un plat que la demande ou le nouveau message nomme (« un bœuf bourguignon »), false sinon.",
@@ -364,7 +375,7 @@ describe("buildUserPrompt : épingles, historique, révision", () => {
       },
     });
     expect(user).toContain("Demande d'origine : un bœuf bourguignon, 5 dîners");
-    expect(user).toContain(`Menu courant : ${JSON.stringify(current)}`);
+    expect(user).toContain(`Menu courant : ${replyForm(current)}`);
     expect(user).toContain("Conversation (messages précédents) :\n- a\n- b");
     expect(user).toContain("Nouveau message : remplace le plat c");
     expect(user).toContain("Modifie le menu courant selon le nouveau message");
@@ -378,7 +389,7 @@ describe("buildUserPrompt : épingles, historique, révision", () => {
       current.dishes = current.dishes.slice(0, 3).map((dish, i) => ({
         ...dish,
         name: names[i] ?? dish.name,
-        day: (["mon", "tue", "wed"] as const)[i] ?? dish.day,
+        meals: [batchMeal((["mon", "tue", "wed"] as const)[i] ?? dish.meals[0].day)],
       }));
       return { dishes: current.dishes };
     };
@@ -402,7 +413,7 @@ describe("buildUserPrompt : épingles, historique, révision", () => {
       expect(user).toContain(
         "Une lettre dans le nouveau message désigne le plat qui porte cette lettre dans cette liste. Une lettre dans un message plus ancien visait le menu affiché à ce moment-là, qui a pu changer depuis.",
       );
-      expect(user).toContain(`Menu courant : ${JSON.stringify(named(names))}`);
+      expect(user).toContain(`Menu courant : ${replyForm(named(names))}`);
     });
 
     it("garde l'ordre de la liste, malgré les jours, les identifiants de phases et les épingles", () => {
@@ -410,9 +421,9 @@ describe("buildUserPrompt : épingles, historique, révision", () => {
       const [first, second, third] = current.dishes;
       if (first === undefined || second === undefined || third === undefined)
         throw new Error("menu");
-      first.day = "wed";
+      first.meals = [batchMeal("wed")];
       first.phases = first.phases.map((phase) => ({ ...phase, id: "c1" }));
-      second.day = "mon";
+      second.meals = [batchMeal("mon")];
       const user = buildUserPrompt({
         ...base,
         request: "remplace le plat c par un plat végétarien",

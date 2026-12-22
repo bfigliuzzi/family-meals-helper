@@ -54,7 +54,7 @@ function EntryCard({
         </Text>
         <WeekGrid label={`Plats du ${fullDate(entry.date)}`} dense>
           {entry.menu.dishes.map((dish, index) => (
-            <WeekRow key={`${String(index)}-${dish.name}`} day={dish.day}>
+            <WeekRow key={`${String(index)}-${dish.name}`} day={dish.meals[0].day}>
               <Text size="sm" fw={700}>
                 {dishLetter(index)}. {printable(dish.name)}
               </Text>

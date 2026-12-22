@@ -2,7 +2,6 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   INSEE_TABLE,
-  MenuSchema,
   REFERENTIAL,
   buildIngredientIndex,
   createCheckKeeper,
@@ -36,6 +35,7 @@ import {
 import detailReply from "./test/fixtures/detail-reply.json";
 import menuReply from "./test/fixtures/menu-reply.json";
 import { renderWithMantine } from "./test/render.tsx";
+import { menuFromReply } from "./test/menu.ts";
 
 function setup(
   replies: string[] = [],
@@ -642,7 +642,7 @@ describe("coût de la fiche", () => {
     expect(render.calls).toHaveLength(1);
     const text = JSON.stringify(render.calls[0]!.doc.content);
     const expected = sheetCostText(
-      menuCost(MenuSchema.parse(menuReply), buildIngredientIndex(REFERENTIAL), [
+      menuCost(menuFromReply(menuReply), buildIngredientIndex(REFERENTIAL), [
         manualLookup([manual]),
         inseeLookup(INSEE_TABLE),
       ]),
@@ -681,7 +681,7 @@ describe("coût de la fiche avec Open Prices", () => {
     expect(history.added).toHaveLength(1);
     const text = JSON.stringify(render.calls[0]!.doc.content);
     const expected = sheetCostText(
-      menuCost(MenuSchema.parse(menuReply), buildIngredientIndex(REFERENTIAL), [
+      menuCost(menuFromReply(menuReply), buildIngredientIndex(REFERENTIAL), [
         openPricesLookup(summary),
         inseeLookup(INSEE_TABLE),
       ]),

@@ -185,7 +185,7 @@ function conservationFindings(
   const keeping: DishKeeping[] = [];
   for (const [i, dish] of menu.dishes.entries()) {
     const trait = traits[i]!;
-    const served = daysAfterSession(ctx.sessionDay, dish.day);
+    const served = daysAfterSession(ctx.sessionDay, dish.meals[0].day);
     const verdict = judge(trait, served);
     keeping.push({
       dish: i,
@@ -227,7 +227,7 @@ function orderFinding(
 ): Finding | null {
   const order = menu.dishes.map((_, i) => i);
   const days = menu.dishes
-    .map((dish) => dish.day)
+    .map((dish) => dish.meals[0].day)
     .sort((a, b) => DAYS.indexOf(a) - DAYS.indexOf(b));
   order.sort((a, b) => {
     const left = traits[a]!;
@@ -238,7 +238,9 @@ function orderFinding(
     if (left.freeze !== right.freeze) return FREEZE_RANK[right.freeze] - FREEZE_RANK[left.freeze];
     return a - b;
   });
-  const currentServed = menu.dishes.map((dish) => daysAfterSession(ctx.sessionDay, dish.day));
+  const currentServed = menu.dishes.map((dish) =>
+    daysAfterSession(ctx.sessionDay, dish.meals[0].day),
+  );
   const current = scoreOf(traits, currentServed);
   const candidateServed = new Array<number>(menu.dishes.length);
   for (const [position, dishIndex] of order.entries()) {

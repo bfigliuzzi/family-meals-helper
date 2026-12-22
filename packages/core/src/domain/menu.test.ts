@@ -7,13 +7,14 @@ import {
   SESSION_DAYS,
   SESSION_DAY_LABELS,
   daysAfterSession,
+  batchMeal,
 } from "./menu.ts";
 
 const validMenu = {
   dishes: [
     {
       name: "Bœuf bourguignon",
-      day: "mon",
+      meals: [batchMeal("mon")],
       ingredients: [
         {
           name: "bœuf à braiser",
@@ -59,9 +60,22 @@ describe("MenuSchema", () => {
     expect(MenuSchema.safeParse(validMenu).success).toBe(true);
   });
 
-  it("refuse un jour hors liste", () => {
+  it("accepte les sept jours, les deux moments et les deux modes", () => {
+    for (const day of ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]) {
+      const menu = structuredClone(validMenu);
+      menu.dishes[0]!.meals = [{ day, time: "lunch", mode: "minute", portions: 6 } as never];
+      expect(MenuSchema.safeParse(menu).success, day).toBe(true);
+    }
+  });
+
+  it.each([
+    ["un jour", { day: "xyz" }],
+    ["un moment", { time: "brunch" }],
+    ["un mode", { mode: "frais" }],
+    ["un nombre de portions", { portions: 0 }],
+  ])("refuse %s hors liste", (_, over) => {
     const menu = structuredClone(validMenu);
-    menu.dishes[0]!.day = "sat";
+    menu.dishes[0]!.meals = [{ ...batchMeal("mon"), ...over } as never];
     expect(MenuSchema.safeParse(menu).success).toBe(false);
   });
 

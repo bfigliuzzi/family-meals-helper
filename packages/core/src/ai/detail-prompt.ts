@@ -65,7 +65,7 @@ function describeDish(menu: Menu, index: number): string {
             `${phase.id} ${phase.description}, ${phase.minutes} min, ${phaseUseText(phase)}${phase.after.length === 0 ? "" : `, après ${phase.after.join(" ")}`}`,
         )
         .join(" ; ")}`;
-  return `${letter}. ${dish.name} (${DAY_LABELS[dish.day]}) — ${ingredients} — ${phases}`;
+  return `${letter}. ${dish.name} (${DAY_LABELS[dish.meals[0].day]}) — ${ingredients} — ${phases}`;
 }
 
 export function buildDetailUserPrompt(input: {

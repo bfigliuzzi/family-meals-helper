@@ -3,7 +3,6 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   INSEE_TABLE,
-  MenuSchema,
   createCheckKeeper,
   createPriceKeeper,
   createSession,
@@ -38,6 +37,7 @@ import menuReply from "../test/fixtures/menu-reply.json";
 import { renderWithMantine } from "../test/render.tsx";
 import { theme } from "../theme.ts";
 import { IngredientsScreen } from "./IngredientsScreen.tsx";
+import { menuFromReply } from "../test/menu.ts";
 
 const INVISIBLE = /[\u202E\u200B]/;
 const PDF = new TextEncoder().encode("%PDF-1.7 exemple");
@@ -73,15 +73,11 @@ function withPantry(dishes = menuReply.dishes) {
     ],
   }));
 }
-const MENU = MenuSchema.parse({ ...menuReply, dishes: withPantry() });
+const MENU = menuFromReply({ ...menuReply, dishes: withPantry() });
 
-function rowOf(
-  id: number,
-  overrides: Partial<Extract<HistoryEntry, { version: 1 }>> = {},
-  checked = "[]",
-): HistoryRow {
+function rowOf(id: number, overrides: Partial<HistoryEntry> = {}, checked = "[]"): HistoryRow {
   const entry: HistoryEntry = {
-    version: 1,
+    version: 3,
     date: "2026-11-17",
     request: "fiche d'exemple",
     sessionDay: "sun",
@@ -90,6 +86,12 @@ function rowOf(
     ...overrides,
   };
   return { id, entry: serializeHistoryEntry(entry), checked };
+}
+// La même entrée telle qu'écrite avant la version 3 : un jour par plat, pas de repas.
+function oldRowOf(id: number): HistoryRow {
+  const entry = JSON.parse(rowOf(id).entry) as HistoryEntry;
+  const dishes = entry.menu.dishes.map(({ meals, ...dish }) => ({ ...dish, day: meals[0].day }));
+  return { id, entry: JSON.stringify({ ...entry, version: 1, menu: { dishes } }), checked: "[]" };
 }
 const broken = (id: number): HistoryRow => ({ id, entry: "{pas du json", checked: "[]" });
 
@@ -168,6 +170,15 @@ describe("IngredientsScreen : états", () => {
     expect(screen.queryByText("Chargement de la liste de courses…")).toBeNull();
   });
 
+  it("une ancienne entrée : la même liste, avec le jour de chaque plat", async () => {
+    setup([oldRowOf(1)]);
+    await screen.findByRole("heading", { level: 3, name: "Liste de courses" });
+    expect(screen.getByText("Session le dimanche · 5 dîners")).toBeTruthy();
+    expect(screen.getByText("lundi")).toBeTruthy();
+    expect(screen.getByText("vendredi")).toBeTruthy();
+    expect(carrot()).toBeTruthy();
+  });
+
   it("historique vide : le texte et « Aller à Composer »", async () => {
     const { onNewSession, user } = setup();
     expect(await screen.findByText(/Aucun menu validé pour l'instant/)).toBeTruthy();
@@ -244,7 +255,7 @@ describe("IngredientsScreen : la liste", () => {
     setup([
       rowOf(1, {
         request: "un bœuf\u202E bourguignon\u200B",
-        menu: MenuSchema.parse({
+        menu: menuFromReply({
           ...menuReply,
           dishes: withPantry().map((dish, at) =>
             at === 0 ? { ...dish, name: "Cabil\u200Blaud\u202E" } : dish,
@@ -303,7 +314,7 @@ describe("IngredientsScreen : la liste", () => {
   });
 
   it("sans placard : pas de case, une phrase", async () => {
-    setup([rowOf(1, { menu: MenuSchema.parse(menuReply) })]);
+    setup([rowOf(1, { menu: menuFromReply(menuReply) })]);
     await screen.findByRole("heading", { name: "Liste de courses" });
     expect(boxes()).toHaveLength(10);
     expect(screen.getByText("Aucun ingrédient de placard dans ce menu.")).toBeTruthy();
@@ -318,7 +329,7 @@ describe("IngredientsScreen : la liste", () => {
           }
         : dish,
     );
-    setup([rowOf(1, { menu: MenuSchema.parse({ ...menuReply, dishes }) })]);
+    setup([rowOf(1, { menu: menuFromReply({ ...menuReply, dishes }) })]);
     await screen.findByRole("heading", { name: "Liste de courses" });
     expect(screen.getByText(/^à confirmer : ingrédient inconnu de l'app/)).toBeTruthy();
   });
@@ -335,7 +346,7 @@ describe("IngredientsScreen : la liste", () => {
           }
         : dish,
     );
-    setup([rowOf(1, { menu: MenuSchema.parse({ ...menuReply, dishes }) })]);
+    setup([rowOf(1, { menu: menuFromReply({ ...menuReply, dishes }) })]);
     await screen.findByRole("heading", { name: "Liste de courses" });
     expect(box(/^Pintade /)).toBeTruthy();
     expect(document.body.textContent).not.toMatch(INVISIBLE);
@@ -394,7 +405,7 @@ describe("IngredientsScreen : noms accessibles et zone de clic", () => {
           }
         : dish,
     );
-    setup([rowOf(1, { menu: MenuSchema.parse({ ...menuReply, dishes }) })]);
+    setup([rowOf(1, { menu: menuFromReply({ ...menuReply, dishes }) })]);
     await screen.findByRole("heading", { name: "Liste de courses" });
     const names = boxes().map((input) => labelText(input));
     const corn = names.filter((name) => name.startsWith("Maïs"));
@@ -621,7 +632,7 @@ const carrotRow: ManualPriceRow = {
 };
 
 // Le menu d'exemple avec, en plus, 2 carottes en pièces : la ligne carotte a alors deux unités (g et pièce).
-const MENU_WITH_PIECES = MenuSchema.parse({
+const MENU_WITH_PIECES = menuFromReply({
   ...menuReply,
   dishes: withPantry().map((dish, at) =>
     at === 0
@@ -738,7 +749,7 @@ describe("IngredientsScreen : produit sans prix personnel possible", () => {
           }
         : dish,
     );
-    setup([rowOf(1, { menu: MenuSchema.parse({ ...menuReply, dishes }) })]);
+    setup([rowOf(1, { menu: menuFromReply({ ...menuReply, dishes }) })]);
     await screen.findByRole("heading", { name: "Liste de courses" });
     expect(
       screen.getAllByText(

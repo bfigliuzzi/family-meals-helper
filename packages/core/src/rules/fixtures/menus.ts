@@ -1,5 +1,14 @@
 import type { Form } from "../../domain/ingredient.ts";
-import type { ApplianceId, Menu, MenuIngredient, Phase, Unit } from "../../domain/menu.ts";
+import { batchMeal } from "../../domain/menu.ts";
+import type {
+  ApplianceId,
+  Day,
+  MealTime,
+  Menu,
+  MenuIngredient,
+  Phase,
+  Unit,
+} from "../../domain/menu.ts";
 
 function item(
   name: string,
@@ -36,7 +45,7 @@ export function balancedMenu(): Menu {
     dishes: [
       {
         name: "Cabillaud, fondue de poireaux et riz complet",
-        day: "mon",
+        meals: [batchMeal("mon")],
         ingredients: [
           item("poireau", 600),
           item("cabillaud", 600, { form: "frozen", sameDay: true }),
@@ -49,7 +58,7 @@ export function balancedMenu(): Menu {
       },
       {
         name: "Poulet aux carottes",
-        day: "thu",
+        meals: [batchMeal("thu")],
         ingredients: [item("cuisse de poulet", 600), item("carotte", 500), item("oignon", 100)],
         phases: [
           phase("b1", 20, "none", true, [], "Éplucher et couper carottes et oignon"),
@@ -59,7 +68,7 @@ export function balancedMenu(): Menu {
       },
       {
         name: "Bœuf braisé aux carottes",
-        day: "wed",
+        meals: [batchMeal("wed")],
         ingredients: [item("bœuf à braiser", 600), item("carotte", 600)],
         phases: [
           phase("c1", 15, "oven", false, [], "Préchauffer le four"),
@@ -69,7 +78,7 @@ export function balancedMenu(): Menu {
       },
       {
         name: "Dal de lentilles corail au potiron",
-        day: "tue",
+        meals: [batchMeal("tue")],
         ingredients: [item("lentilles corail", 250, { form: "dry" }), item("potiron", 600)],
         phases: [
           phase("d1", 20, "none", true, [], "Éplucher et couper le potiron (dal et soupe)"),
@@ -78,7 +87,7 @@ export function balancedMenu(): Menu {
       },
       {
         name: "Soupe de potiron et navet",
-        day: "fri",
+        meals: [batchMeal("fri")],
         ingredients: [item("potiron", 600), item("navet", 400)],
         phases: [
           phase("e1", 10, "none", true, [], "Couper le navet"),
@@ -101,7 +110,7 @@ export function autumnMenu(): Menu {
     dishes: [
       {
         name: "Cabillaud, fondue de poireaux et riz complet",
-        day: "mon",
+        meals: [batchMeal("mon")],
         ingredients: [
           item("poireau", 600),
           item("cabillaud", 600, { form: "frozen", sameDay: true }),
@@ -115,7 +124,7 @@ export function autumnMenu(): Menu {
       },
       {
         name: "Poulet aux carottes",
-        day: "thu",
+        meals: [batchMeal("thu")],
         ingredients: [
           item("cuisse de poulet", 600),
           item("carotte", 500),
@@ -130,7 +139,7 @@ export function autumnMenu(): Menu {
       },
       {
         name: "Bœuf braisé aux carottes",
-        day: "wed",
+        meals: [batchMeal("wed")],
         ingredients: [item("bœuf à braiser", 600), item("carotte", 600), oil(20)],
         phases: [
           phase("c1", 15, "oven", false, [], "Préchauffer le four"),
@@ -140,7 +149,7 @@ export function autumnMenu(): Menu {
       },
       {
         name: "Dal de lentilles corail au potiron",
-        day: "tue",
+        meals: [batchMeal("tue")],
         ingredients: [
           item("potiron", 600),
           item("lentilles corail", 250, { form: "dry" }),
@@ -154,7 +163,7 @@ export function autumnMenu(): Menu {
       },
       {
         name: "Soupe de potiron et navet",
-        day: "fri",
+        meals: [batchMeal("fri")],
         ingredients: [item("potiron", 400), item("navet", 400)],
         phases: [
           phase("e1", 10, "none", true, [], "Couper le navet"),
@@ -170,11 +179,21 @@ export function autumnMenu(): Menu {
 export function asReplyValue(
   menu: Menu,
   options: { note?: string; requested?: readonly string[] } = {},
-): { note: string; dishes: (Menu["dishes"][number] & { requested: boolean })[] } {
+): {
+  note: string;
+  dishes: (Omit<Menu["dishes"][number], "meals"> & {
+    meals: { day: Day; time: MealTime }[];
+    requested: boolean;
+  })[];
+} {
   const { note = "", requested = [] } = options;
   return {
     note,
-    dishes: menu.dishes.map((dish) => ({ ...dish, requested: requested.includes(dish.name) })),
+    dishes: menu.dishes.map((dish) => ({
+      ...dish,
+      meals: dish.meals.map(({ day, time }) => ({ day, time })),
+      requested: requested.includes(dish.name),
+    })),
   };
 }
 

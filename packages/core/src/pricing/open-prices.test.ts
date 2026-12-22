@@ -1,3 +1,4 @@
+import { batchMeal } from "../domain/menu.ts";
 import { readFileSync } from "node:fs";
 import { once } from "node:events";
 import { constants, createGzip, gzipSync } from "node:zlib";
@@ -217,7 +218,7 @@ describe("estimation sur l'extrait Open Prices", () => {
         [item("huile d'olive", 30, { unit: "ml" })],
       ].map((ingredients, i) => ({
         name: `Plat ${i}`,
-        day: (["mon", "tue", "wed"] as const)[i]!,
+        meals: [batchMeal((["mon", "tue", "wed"] as const)[i]!)],
         ingredients,
         phases: [],
       })),

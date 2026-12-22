@@ -147,7 +147,7 @@ function checkCuredMeat(menu: Menu, profiles: readonly DishProfile[]): Finding[]
 function checkSameProtein(menu: Menu, profiles: readonly DishProfile[]): Finding[] {
   const findings: Finding[] = [];
   const byDay = menu.dishes
-    .map((dish, i) => ({ i, day: DAYS.indexOf(dish.day) }))
+    .map((dish, i) => ({ i, day: DAYS.indexOf(dish.meals[0].day) }))
     .sort((a, b) => a.day - b.day);
   for (const [position, second] of byDay.entries()) {
     const first = byDay[position - 1];
@@ -160,7 +160,7 @@ function checkSameProtein(menu: Menu, profiles: readonly DishProfile[]): Finding
       warning(
         "same-protein",
         second.i,
-        `deux soirs de suite avec la même protéine principale (${PROTEIN_LABELS[protein]}) : « ${firstDish.name} » (${DAY_LABELS[firstDish.day]}) et « ${secondDish.name} » (${DAY_LABELS[secondDish.day]}) ; change-en un. ${KEEP_REQUESTED_DISH_FR}`,
+        `deux soirs de suite avec la même protéine principale (${PROTEIN_LABELS[protein]}) : « ${firstDish.name} » (${DAY_LABELS[firstDish.meals[0].day]}) et « ${secondDish.name} » (${DAY_LABELS[secondDish.meals[0].day]}) ; change-en un. ${KEEP_REQUESTED_DISH_FR}`,
       ),
     );
   }

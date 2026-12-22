@@ -7,7 +7,7 @@ const json = JSON.stringify({
   dishes: [
     {
       name: "Soupe",
-      day: "mon",
+      meals: [{ day: "mon", time: "dinner" }],
       requested: false,
       ingredients: [
         { name: "poireau", qty: 3, unit: "piece", form: "fresh", category: null, sameDay: false },
@@ -42,10 +42,35 @@ describe("parseMenuReply", () => {
   });
   it("refuse un JSON hors schéma avec le message de z.prettifyError", () => {
     const result = parseMenuReply(
-      '{"note":"","dishes":[{"name":"X","day":"sat","requested":false,"ingredients":[],"phases":[]}]}',
+      '{"note":"","dishes":[{"name":"X","meals":[{"day":"sat","time":"dinner"}],"requested":false,"ingredients":[],"phases":[]}]}',
     );
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error).toContain("day");
+    if (!result.ok) expect(result.error).toContain("meals");
+  });
+  it("complète chaque repas dit par l'IA : batch cook, 4 portions, même si elle en dit autrement", () => {
+    const result = parseMenuReply(
+      json.replace('"time":"dinner"', '"time":"dinner","mode":"minute","portions":12'),
+    );
+    if (!result.ok) throw new Error(result.error);
+    expect(result.menu.dishes[0]?.meals).toEqual([
+      { day: "mon", time: "dinner", mode: "batch", portions: 4 },
+    ]);
+  });
+  it.each([
+    ["aucun repas", []],
+    [
+      "deux repas",
+      [
+        { day: "mon", time: "dinner" },
+        { day: "tue", time: "dinner" },
+      ],
+    ],
+    ["un déjeuner", [{ day: "mon", time: "lunch" }]],
+    ["un samedi", [{ day: "sat", time: "dinner" }]],
+  ])("refuse un plat avec %s", (_, meals) => {
+    const reply = JSON.parse(json) as { note: string; dishes: Record<string, unknown>[] };
+    const dishes = reply.dishes.map((dish) => ({ ...dish, meals }));
+    expect(parseMenuReply(JSON.stringify({ ...reply, dishes })).ok).toBe(false);
   });
   it("lit les phases d'un plat", () => {
     const result = parseMenuReply(json);
@@ -54,7 +79,7 @@ describe("parseMenuReply", () => {
   });
   it("refuse un JSON sans phases en citant `phases`", () => {
     const result = parseMenuReply(
-      '{"note":"","dishes":[{"name":"X","day":"mon","requested":false,"ingredients":[]}]}',
+      '{"note":"","dishes":[{"name":"X","meals":[{"day":"mon","time":"dinner"}],"requested":false,"ingredients":[]}]}',
     );
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error).toContain("phases");
@@ -89,7 +114,12 @@ describe("parseMenuReply : requested et note", () => {
       note,
       dishes: [
         { ...soup, requested: false },
-        { ...soup, name: "Bœuf bourguignon", day: "tue", requested: true },
+        {
+          ...soup,
+          name: "Bœuf bourguignon",
+          meals: [{ day: "tue", time: "dinner" }],
+          requested: true,
+        },
       ],
     });
   };
@@ -101,7 +131,7 @@ describe("parseMenuReply : requested et note", () => {
     expect(result.requested).toEqual(["Bœuf bourguignon"]);
     expect(result.menu.dishes).toHaveLength(2);
     for (const dish of result.menu.dishes) {
-      expect(Object.keys(dish).sort()).toEqual(["day", "ingredients", "name", "phases"]);
+      expect(Object.keys(dish).sort()).toEqual(["ingredients", "meals", "name", "phases"]);
     }
   });
 

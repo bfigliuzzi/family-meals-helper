@@ -70,7 +70,7 @@ function pastRow(id: number, date: string, dishName: string): HistoryRow {
   const menu = balancedMenu();
   menu.dishes[0]!.name = dishName;
   const entry: HistoryEntry = {
-    version: 1,
+    version: 3,
     date,
     request: "x",
     sessionDay: "sun",

@@ -433,7 +433,7 @@ function menuPart(input: SheetInput, rows: readonly SheetStep[]): Content[] {
     return [
       { text: dishLetter(i), bold: true },
       clean(`${dish.name}${isVegetarian(dish, index) ? " (V)" : ""}`),
-      DAY_LABELS[dish.day],
+      DAY_LABELS[dish.meals[0].day],
       evening ? "soir" : appliancesOf(rows, dishLetter(i), input.equipment),
       evening ? "—" : keep?.fridgeDays == null ? "non calculé" : `${keep.fridgeDays} j`,
       freeze,
@@ -500,7 +500,7 @@ function ingredientsPart(input: SheetInput): Content[] {
 
 function weekCell(input: SheetInput, dish: Dish, i: number): Content[] {
   const { steps, keeping, menu, index } = input;
-  const runs: Content[] = [{ text: `${capitalized(DAY_LABELS[dish.day])}. `, bold: true }];
+  const runs: Content[] = [{ text: `${capitalized(DAY_LABELS[dish.meals[0].day])}. `, bold: true }];
   if (keeping.find((entry) => entry.dish === i)?.toFreeze === true) {
     runs.push("La veille : passer du congélateur au frigo. ");
   }
@@ -533,7 +533,9 @@ function weekCell(input: SheetInput, dish: Dish, i: number): Content[] {
 function weekPart(input: SheetInput): Content[] {
   const order = input.menu.dishes
     .map((dish, i) => ({ dish, i }))
-    .sort((a, b) => DAYS.indexOf(a.dish.day) - DAYS.indexOf(b.dish.day) || a.i - b.i);
+    .sort(
+      (a, b) => DAYS.indexOf(a.dish.meals[0].day) - DAYS.indexOf(b.dish.meals[0].day) || a.i - b.i,
+    );
   const body: TableCell[][] = [
     [
       { text: "", bold: true },

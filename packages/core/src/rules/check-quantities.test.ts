@@ -1,3 +1,4 @@
+import { batchMeal } from "../domain/menu.ts";
 import { HOUSEHOLD_EQUIPMENT } from "../equipment/household.ts";
 import { describe, expect, it } from "vitest";
 import type { Menu, MenuIngredient } from "../domain/menu.ts";
@@ -24,7 +25,7 @@ function item(name: string, qty: number, over: Partial<MenuIngredient> = {}): Me
 }
 
 function oneDish(...ingredients: MenuIngredient[]): Menu {
-  return { dishes: [{ name: "Plat", day: "mon", ingredients, phases: [] }] };
+  return { dishes: [{ name: "Plat", meals: [batchMeal("mon")], ingredients, phases: [] }] };
 }
 
 describe("checkQuantities", () => {

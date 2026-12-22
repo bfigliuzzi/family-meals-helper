@@ -1,3 +1,4 @@
+import { batchMeal } from "../domain/menu.ts";
 import { HOUSEHOLD_EQUIPMENT } from "../equipment/household.ts";
 import { describe, expect, it } from "vitest";
 import type { Menu } from "../domain/menu.ts";
@@ -31,7 +32,7 @@ const menu: Menu = {
   dishes: [
     {
       name: "Bœuf bourguignon",
-      day: "mon",
+      meals: [batchMeal("mon")],
       ingredients: [
         {
           name: "bœuf à braiser",
@@ -48,7 +49,7 @@ const menu: Menu = {
     },
     {
       name: "Ratatouille",
-      day: "tue",
+      meals: [batchMeal("tue")],
       ingredients: [
         {
           name: "courgette",
@@ -352,7 +353,7 @@ describe("renderComposeResult : texte complet", () => {
     menu.dishes[1]!.name = "Poulet tandoori";
     menu.dishes[2] = {
       name: "Poulet basquaise",
-      day: "wed",
+      meals: [batchMeal("wed")],
       ingredients: [
         {
           name: "cuisse de poulet",
@@ -450,10 +451,10 @@ describe("de la composition au rendu, sans réseau", () => {
   it("rend la soupe à congeler et le warning des pâtes", async () => {
     const menu = balancedMenu();
     // Les pâtes (2 j, ne se congèlent pas) prennent le mardi ; le dal passe au jeudi.
-    menu.dishes[3]!.day = "thu";
+    menu.dishes[3]!.meals = [batchMeal("thu")];
     menu.dishes[1] = {
       name: "Pâtes à la bolognaise",
-      day: "tue",
+      meals: [batchMeal("tue")],
       ingredients: [
         { name: "pâtes", qty: 400, unit: "g", form: "dry", category: null, sameDay: false },
         {
@@ -674,7 +675,7 @@ describe("renderCostLines", () => {
     dishes: [
       {
         name: "Plat",
-        day: "mon",
+        meals: [batchMeal("mon")],
         ingredients: [
           ingredient("carotte", 600, "g"),
           ingredient("tomate", 400, "g"),
@@ -728,7 +729,7 @@ describe("renderCostLines", () => {
       dishes: [
         {
           name: "Plat",
-          day: "mon",
+          meals: [batchMeal("mon")],
           ingredients: [
             { ...ingredient("maïs", 200, "g"), form: "canned" },
             { ...ingredient("maïs", 300, "g"), form: "fresh" },

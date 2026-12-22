@@ -1,3 +1,4 @@
+import { batchMeal } from "../domain/menu.ts";
 import { describe, expect, it } from "vitest";
 import type { Menu } from "../domain/menu.ts";
 import { checkPinned, dishKey } from "./check-pinned.ts";
@@ -6,7 +7,7 @@ function menuNamed(...names: string[]): Menu {
   return {
     dishes: names.map((name, i) => ({
       name,
-      day: (["mon", "tue", "wed", "thu", "fri"] as const)[i]!,
+      meals: [batchMeal((["mon", "tue", "wed", "thu", "fri"] as const)[i]!)],
       ingredients: [],
       phases: [],
     })),

@@ -477,23 +477,24 @@ describe("verrou de la validation", () => {
 });
 
 describe("consignes de la conversation dans l'historique (§5.5)", () => {
-  it("consignes permanentes telles quelles : entrée de version 1, sans consignes", async () => {
+  it("consignes permanentes telles quelles : entrée sans consignes", async () => {
     const h = await harness();
     await h.showMenu();
     await h.session.validate();
     const entry = entryOf(h);
-    expect(entry.version).toBe(1);
+    expect(entry.version).toBe(3);
+    expect(entry).not.toHaveProperty("instructions");
     expect(JSON.parse(h.history.added[0]!.entry)).not.toHaveProperty("instructions");
   });
 
-  it("consignes de la conversation différentes : entrée de version 2 avec le texte", async () => {
+  it("consignes de la conversation différentes : entrée avec le texte", async () => {
     const h = await harness();
     h.session.setInstructions("Cuisine végétarien.");
     await h.showMenu();
     await h.session.validate();
     const entry = entryOf(h);
-    expect(entry.version).toBe(2);
-    expect(entry.version === 2 && entry.instructions).toBe("Cuisine végétarien.");
+    expect(entry.version).toBe(3);
+    expect(entry.instructions).toBe("Cuisine végétarien.");
   });
 
   it("« Garder pour les prochaines fois » : la copie égale les permanentes, rien de plus", async () => {
@@ -502,7 +503,7 @@ describe("consignes de la conversation dans l'historique (§5.5)", () => {
     h.session.setInstructions("Cuisine rapide.");
     expect(h.session.keepInstructions()).toEqual({ ok: true });
     await h.session.validate();
-    expect(entryOf(h).version).toBe(1);
+    expect(entryOf(h)).not.toHaveProperty("instructions");
   });
 
   it("la comparaison se fait avec les permanentes lues au clic « Valider »", async () => {
@@ -511,7 +512,7 @@ describe("consignes de la conversation dans l'historique (§5.5)", () => {
     h.keeper.apply((settings) => ({ ...settings, instructions: "Autre texte." }));
     await h.session.validate();
     const entry = entryOf(h);
-    expect(entry.version === 2 && entry.instructions).toBe(COMPOSITION_RULES_FR);
+    expect(entry.instructions).toBe(COMPOSITION_RULES_FR);
   });
 
   it("les consignes sont figées au clic : une modification pendant la reprise n'atteint pas l'entrée", async () => {
@@ -522,7 +523,7 @@ describe("consignes de la conversation dans l'historique (§5.5)", () => {
     h.session.setInstructions("Cuisine rapide.");
     await h.session.keepSheet();
     const entry = entryOf(h);
-    expect(entry.version === 2 && entry.instructions).toBe("Cuisine végétarien.");
+    expect(entry.instructions).toBe("Cuisine végétarien.");
   });
 });
 

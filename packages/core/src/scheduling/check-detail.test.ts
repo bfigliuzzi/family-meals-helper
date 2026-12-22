@@ -424,7 +424,7 @@ describe("stepsAsMenu", () => {
     const result = stepsAsMenu(menu, balancedDetail());
     for (const [i, dish] of result.dishes.entries()) {
       expect(dish.name).toBe(menu.dishes[i]!.name);
-      expect(dish.day).toBe(menu.dishes[i]!.day);
+      expect(dish.meals).toEqual(menu.dishes[i]!.meals);
       expect(dish.ingredients).toEqual(menu.dishes[i]!.ingredients);
     }
   });

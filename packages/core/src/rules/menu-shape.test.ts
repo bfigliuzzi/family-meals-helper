@@ -1,7 +1,7 @@
 import { HOUSEHOLD_EQUIPMENT } from "../equipment/household.ts";
 import { describe, expect, it } from "vitest";
 import type { Day, Menu, MenuIngredient } from "../domain/menu.ts";
-import { DAYS } from "../domain/menu.ts";
+import { DINNER_DAYS, batchMeal, type Meal } from "../domain/menu.ts";
 import { buildIngredientIndex } from "../ingredients/index-lookup.ts";
 import { REFERENTIAL } from "../ingredients/referential.ts";
 import { SEASON_TABLE } from "../season/season-table.ts";
@@ -29,10 +29,11 @@ const ingredient: MenuIngredient = {
 };
 
 function dish(day: Day, ingredients: MenuIngredient[] = [ingredient], name = "Plat") {
-  return { name, day, ingredients, phases: [] };
+  const meal = batchMeal(day);
+  return { name, meals: [meal] satisfies [Meal], ingredients, phases: [] };
 }
 
-const goodMenu: Menu = { dishes: DAYS.map((day) => dish(day)) };
+const goodMenu: Menu = { dishes: DINNER_DAYS.map((day) => dish(day)) };
 
 describe("expectedDinners", () => {
   it("lit le nombre de dîners dans la demande", () => {
@@ -65,12 +66,12 @@ describe("checkMenuShape", () => {
     expect(findings[0]).toMatchObject({ level: "error", rule: "menu-shape" });
   });
   it("refuse cinq plats le même jour", () => {
-    const menu = { dishes: DAYS.map(() => dish("mon")) };
+    const menu = { dishes: DINNER_DAYS.map(() => dish("mon")) };
     expect(checkMenuShape(menu, ctx)).toHaveLength(4);
   });
   it("refuse un ingrédient sans nom", () => {
     const menu: Menu = {
-      dishes: DAYS.map((day, i) =>
+      dishes: DINNER_DAYS.map((day, i) =>
         dish(day, i === 0 ? [{ ...ingredient, name: " ", category: "other" }] : [ingredient]),
       ),
     };
@@ -88,7 +89,9 @@ describe("checkMenuShape", () => {
   it("exige les grammes pour la viande, le poisson et la charcuterie", () => {
     const beef = { ...ingredient, name: "bœuf à braiser", form: "fresh" as const };
     const withBeef = (over: Partial<MenuIngredient>): Menu => ({
-      dishes: DAYS.map((day, i) => dish(day, i === 0 ? [{ ...beef, ...over }] : [ingredient])),
+      dishes: DINNER_DAYS.map((day, i) =>
+        dish(day, i === 0 ? [{ ...beef, ...over }] : [ingredient]),
+      ),
     });
     const inPieces = checkMenuShape(withBeef({ qty: 2, unit: "piece" }), ctx);
     expect(inPieces).toHaveLength(1);
@@ -107,7 +110,9 @@ describe("checkMenuShape", () => {
   });
   it("accepte les œufs en pièces", () => {
     const egg = { ...ingredient, name: "œuf", qty: 4, unit: "piece" as const };
-    const menu: Menu = { dishes: DAYS.map((day, i) => dish(day, i === 0 ? [egg] : [ingredient])) };
+    const menu: Menu = {
+      dishes: DINNER_DAYS.map((day, i) => dish(day, i === 0 ? [egg] : [ingredient])),
+    };
     expect(checkMenuShape(menu, ctx)).toEqual([]);
   });
   it.each([
@@ -116,7 +121,7 @@ describe("checkMenuShape", () => {
     ["un sélecteur de variante", "\ufe0f"],
   ])("refuse un nom de plat vide une fois imprimé : %s", (_, name) => {
     const menu: Menu = {
-      dishes: DAYS.map((day, i) => dish(day, [ingredient], i === 1 ? name : "Plat")),
+      dishes: DINNER_DAYS.map((day, i) => dish(day, [ingredient], i === 1 ? name : "Plat")),
     };
     expect(checkMenuShape(menu, ctx)).toEqual([
       expect.objectContaining({
@@ -129,7 +134,7 @@ describe("checkMenuShape", () => {
   });
   it("refuse un nom d'ingrédient vide une fois imprimé (trait d'union conditionnel seul)", () => {
     const menu: Menu = {
-      dishes: DAYS.map((day, i) =>
+      dishes: DINNER_DAYS.map((day, i) =>
         dish(day, i === 0 ? [{ ...ingredient, name: "\u00ad", category: "other" }] : [ingredient]),
       ),
     };

@@ -18,6 +18,8 @@ export const DAY_COLORS: Record<Day, { background: string; text: string; short: 
   wed: { background: "#2B8039", text: "#FFFFFF", short: "MER" },
   thu: { background: "#2E6FD8", text: "#FFFFFF", short: "JEU" },
   fri: { background: "#7B4FC9", text: "#FFFFFF", short: "VEN" },
+  sat: { background: "#0F7480", text: "#FFFFFF", short: "SAM" },
+  sun: { background: "#A8327A", text: "#FFFFFF", short: "DIM" },
 };
 
 const ink: MantineColorsTuple = [

@@ -557,18 +557,15 @@ export function createSession(deps: SessionDeps): Session {
     }
     let id: number;
     try {
-      const base = {
+      const entry = serializeHistoryEntry({
+        version: 3,
         date: localDateText(fixed.at),
         request: fixed.request,
         sessionDay: fixed.sessionDay,
         menu: fixed.menu,
         sheet: keep.sheet,
-      };
-      const entry = serializeHistoryEntry(
-        fixed.instructions === null
-          ? { version: 1, ...base }
-          : { version: 2, ...base, instructions: fixed.instructions },
-      );
+        ...(fixed.instructions === null ? {} : { instructions: fixed.instructions }),
+      });
       id = await deps.history.add(fixed.token, entry, keep.bytes);
     } catch (error) {
       return { validation: { step: "save-failed", message: messageOf(error) } };

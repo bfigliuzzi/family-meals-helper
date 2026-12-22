@@ -1,3 +1,4 @@
+import { batchMeal } from "../domain/menu.ts";
 import { describe, expect, it } from "vitest";
 import type { Dish, Menu, MenuIngredient } from "../domain/menu.ts";
 import { buildIngredientIndex } from "../ingredients/index-lookup.ts";
@@ -25,7 +26,7 @@ function menuOf(...dishes: MenuIngredient[][]): Menu {
   return {
     dishes: dishes.map((ingredients, i): Dish => ({
       name: `Plat ${i}`,
-      day: (["mon", "tue", "wed", "thu", "fri"] as const)[i]!,
+      meals: [batchMeal((["mon", "tue", "wed", "thu", "fri"] as const)[i]!)],
       ingredients,
       phases: [],
     })),

@@ -175,7 +175,7 @@ function ChecklistView({
           </Text>
           <WeekGrid label={TEXTS.menuOfList} dense>
             {entry.menu.dishes.map((dish, at) => (
-              <WeekRow key={`${String(at)}-${dish.name}`} day={dish.day}>
+              <WeekRow key={`${String(at)}-${dish.name}`} day={dish.meals[0].day}>
                 <Text size="sm" fw={700}>
                   {dishLetter(at)}. {printable(dish.name)}
                 </Text>

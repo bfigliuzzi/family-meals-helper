@@ -1,3 +1,4 @@
+import { batchMeal } from "../domain/menu.ts";
 import { HOUSEHOLD_EQUIPMENT } from "../equipment/household.ts";
 import { describe, expect, it } from "vitest";
 import type { Menu, MenuIngredient } from "../domain/menu.ts";
@@ -383,7 +384,7 @@ describe("composeMenu : constats souples", () => {
     const twoBeef = variant((menu) => {
       menu.dishes[1] = {
         name: "Bœuf bourguignon",
-        day: menu.dishes[1]!.day,
+        meals: menu.dishes[1]!.meals,
         ingredients: [item("bœuf à braiser", { qty: 1200 }), item("carotte", { qty: 500 })],
         phases: menu.dishes[1]!.phases,
       };
@@ -742,7 +743,11 @@ describe("épinglage et révision", () => {
 
     it("rejette sans appel un menu courant de 6 plats quand `dinners` manque", async () => {
       const six = balancedMenu();
-      six.dishes.push({ ...structuredClone(six.dishes[0]!), name: "Sixième", day: "fri" });
+      six.dishes.push({
+        ...structuredClone(six.dishes[0]!),
+        name: "Sixième",
+        meals: [batchMeal("fri")],
+      });
       const fake = fakeModel([replyOf(() => {})]);
       await expect(reviseMenu({ ...revise, current: six }, deps(fake.model))).rejects.toThrow(
         "entier de 1 à 5",
@@ -784,7 +789,10 @@ describe("épinglage et révision", () => {
       );
       const user = prompts[0]!.user;
       expect(user).toContain("Demande d'origine : un bœuf bourguignon, 5 dîners");
-      expect(user).toContain(`Menu courant : ${JSON.stringify(revise.current)}`);
+      expect(user).toContain('Menu courant : {"dishes":[{"name":"Cabillaud');
+      // Des repas du menu courant, l'IA ne revoit que le jour et le moment.
+      expect(user).toContain('"meals":[{"day":"mon","time":"dinner"}]');
+      expect(user).not.toContain('"portions"');
       expect(user).toContain("Nouveau message : remplace le plat c");
       expect(user).toContain(`Plats épinglés, à garder sous ce nom : ${B}.`);
       expect(user).toContain("2026-11-09 : Lasagnes");

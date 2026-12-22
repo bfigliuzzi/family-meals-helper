@@ -1,3 +1,4 @@
+import { batchMeal } from "../domain/menu.ts";
 import { describe, expect, it } from "vitest";
 import type { Dish, MenuIngredient } from "../domain/menu.ts";
 import { buildIngredientIndex } from "../ingredients/index-lookup.ts";
@@ -11,7 +12,7 @@ function item(name: string, qty: number, over: Partial<MenuIngredient> = {}): Me
 }
 
 function dishOf(...ingredients: MenuIngredient[]): Dish {
-  return { name: "Plat", day: "mon", ingredients, phases: [] };
+  return { name: "Plat", meals: [batchMeal("mon")], ingredients, phases: [] };
 }
 
 describe("categoryOf", () => {

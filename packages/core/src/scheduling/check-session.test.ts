@@ -1,3 +1,4 @@
+import { batchMeal } from "../domain/menu.ts";
 import { describe, expect, it } from "vitest";
 import type { Dish, Menu, Phase } from "../domain/menu.ts";
 import { HOUSEHOLD_EQUIPMENT } from "../equipment/household.ts";
@@ -7,7 +8,7 @@ import { checkSession, isEveningDish } from "./check-session.ts";
 function dishOf(name: string, phases: Phase[], sameDay = false): Dish {
   return {
     name,
-    day: "mon",
+    meals: [batchMeal("mon")],
     ingredients: [{ name: "carotte", qty: 500, unit: "g", form: "fresh", category: null, sameDay }],
     phases,
   };

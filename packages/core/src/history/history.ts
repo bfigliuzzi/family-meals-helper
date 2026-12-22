@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { PastMenu } from "../ai/compose.ts";
 import { instructionsProblem } from "../ai/composition-rules.ts";
-import { MenuSchema, SESSION_DAYS } from "../domain/menu.ts";
+import { DINNER_DAYS, DishSchema, MenuSchema, SESSION_DAYS, batchMeal } from "../domain/menu.ts";
 import type { HistoryRow } from "../ports/history-store.ts";
 
 const DATE_ERROR = "La date de l'entrée est illisible.";
@@ -19,47 +19,81 @@ export function isRealDate(text: string): boolean {
 
 const ENTRY_ERROR = "L'entrée de l'historique est illisible.";
 
-// Les champs communs à toutes les versions.
+// Les champs communs à toutes les versions, menu à part.
 const entryFields = {
   date: z.string({ error: DATE_ERROR }).refine(isRealDate, { error: DATE_ERROR }),
   request: z.string({ error: "La demande de l'entrée est illisible." }),
   sessionDay: z.enum(SESSION_DAYS, { error: "Le jour de session de l'entrée est inconnu." }),
-  menu: MenuSchema,
   sheet: z.enum(["detail", "too-long", "fallback"], {
     error: "Le type de fiche de l'entrée est inconnu.",
   }),
 };
 
+const instructionsField = z
+  .string({ error: "Les consignes de l'entrée sont illisibles." })
+  .refine((text) => instructionsProblem(text) !== "too-long", {
+    error: "Les consignes de l'entrée sont trop longues.",
+    abort: true,
+  })
+  .refine((text) => instructionsProblem(text) !== "empty", {
+    error: "Les consignes de l'entrée sont vides.",
+  });
+
+// Le format écrit, version 3 : chaque plat porte ses repas. Les consignes de la conversation (§5.5) n'y sont que
+// lorsqu'elles diffèrent des consignes permanentes.
+const CurrentEntrySchema = z.object(
+  {
+    version: z.literal(3),
+    ...entryFields,
+    menu: MenuSchema,
+    instructions: instructionsField.optional(),
+  },
+  { error: ENTRY_ERROR },
+);
+export type HistoryEntry = z.infer<typeof CurrentEntrySchema>;
+
+// Versions 1 et 2 : chaque plat porte un seul jour. La version 2 ajoute les consignes à la version 1.
+const OldMenuSchema = z.object({
+  dishes: z.array(DishSchema.omit({ meals: true }).extend({ day: z.enum(DINNER_DAYS) })),
+});
+
+// Une ancienne entrée se lit sous le format courant : son jour devient un dîner en batch cook à 4 portions.
+function upgradeMenu(menu: z.infer<typeof OldMenuSchema>): HistoryEntry["menu"] {
+  return {
+    dishes: menu.dishes.map(({ day, name, ingredients, phases }) => ({
+      name,
+      meals: [batchMeal(day)],
+      ingredients,
+      phases,
+    })),
+  };
+}
+
+const oldFields = { ...entryFields, menu: OldMenuSchema };
+const upgrade = <T extends { menu: z.infer<typeof OldMenuSchema> }>(entry: T) => ({
+  ...entry,
+  version: 3 as const,
+  menu: upgradeMenu(entry.menu),
+});
+
 // Document de `history.entry`, validé à la lecture. `version` change à toute modification de forme.
-// Version 1 : l'entrée de base. Version 2 : en plus, les consignes de la conversation (§5.5), écrites seulement
-// quand elles diffèrent des consignes permanentes ; une entrée de version 1 reste lisible telle quelle.
 export const HistoryEntrySchema = z.discriminatedUnion(
   "version",
   [
-    z.object({ version: z.literal(1), ...entryFields }, { error: ENTRY_ERROR }),
-    z.object(
-      {
-        version: z.literal(2),
-        ...entryFields,
-        instructions: z
-          .string({ error: "Les consignes de l'entrée sont illisibles." })
-          .refine((text) => instructionsProblem(text) !== "too-long", {
-            error: "Les consignes de l'entrée sont trop longues.",
-            abort: true,
-          })
-          .refine((text) => instructionsProblem(text) !== "empty", {
-            error: "Les consignes de l'entrée sont vides.",
-          }),
-      },
-      { error: ENTRY_ERROR },
-    ),
+    z.object({ version: z.literal(1), ...oldFields }, { error: ENTRY_ERROR }).transform(upgrade),
+    z
+      .object(
+        { version: z.literal(2), ...oldFields, instructions: instructionsField },
+        { error: ENTRY_ERROR },
+      )
+      .transform(upgrade),
+    CurrentEntrySchema,
   ],
   {
     error: (issue) =>
       issue.code === "invalid_union" ? "La version de l'entrée est inconnue." : ENTRY_ERROR,
   },
 );
-export type HistoryEntry = z.infer<typeof HistoryEntrySchema>;
 
 // Le message de tout refus à l'écriture, y compris ceux de `MenuSchema` (qu'on ne touche pas : ses messages repartent
 // vers l'IA). `readHistory` n'a pas cette option : il jette le diagnostic et ne garde que le compte des refus.
@@ -78,7 +112,7 @@ export function localDateText(at: Date): string {
 }
 
 export function serializeHistoryEntry(entry: HistoryEntry): string {
-  return JSON.stringify(HistoryEntrySchema.parse(entry, PARSE_OPTIONS));
+  return JSON.stringify(CurrentEntrySchema.parse(entry, PARSE_OPTIONS));
 }
 
 // Ne lève jamais : une ligne illisible (JSON cassé, version inconnue, menu ou date invalides) est comptée et

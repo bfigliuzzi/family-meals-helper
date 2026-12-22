@@ -1,6 +1,7 @@
+import { batchMeal } from "../domain/menu.ts";
 import { HOUSEHOLD_EQUIPMENT } from "../equipment/household.ts";
 import { describe, expect, it } from "vitest";
-import type { Day, Menu, MenuIngredient } from "../domain/menu.ts";
+import type { Day, Menu, MenuIngredient, Dish } from "../domain/menu.ts";
 import { buildIngredientIndex } from "../ingredients/index-lookup.ts";
 import { REFERENTIAL } from "../ingredients/referential.ts";
 import { SEASON_TABLE } from "../season/season-table.ts";
@@ -26,7 +27,7 @@ function item(name: string, over: Partial<MenuIngredient> = {}): MenuIngredient 
 
 // Un menu d'un seul plat, servi le jour donné.
 function oneDish(day: Day, ...ingredients: MenuIngredient[]): Menu {
-  return { dishes: [{ name: "Plat", day, ingredients, phases: [] }] };
+  return { dishes: [{ name: "Plat", meals: [batchMeal(day)], ingredients, phases: [] }] };
 }
 
 function rules(menu: Menu, rule: string, level?: string, context: CheckContext = ctx): string[] {
@@ -113,7 +114,7 @@ describe("conservation : un aliment qui se congèle mal", () => {
 
 describe("conservation : lasagnes, tomate et salade", () => {
   const dishNamed = (name: string, day: Day, ...ingredients: MenuIngredient[]): Menu => ({
-    dishes: [{ name, day, ingredients, phases: [] }],
+    dishes: [{ name, meals: [batchMeal(day)], ingredients, phases: [] }],
   });
   it("congèle des lasagnes le jeudi avec un avertissement et sans erreur", () => {
     const menu = dishNamed(
@@ -313,7 +314,7 @@ describe("poisson", () => {
 describe("réchauffage", () => {
   const pasta = item("pâtes");
   const dishNamed = (name: string, ...ingredients: MenuIngredient[]): Menu => ({
-    dishes: [{ name, day: "mon", ingredients, phases: [] }],
+    dishes: [{ name, meals: [batchMeal("mon")], ingredients, phases: [] }],
   });
   it("avertit pour des pâtes préparées d'avance dans « Pâtes à la bolognaise »", () => {
     expect(rules(dishNamed("Pâtes à la bolognaise", pasta), "reheat", "warning")).toHaveLength(1);
@@ -337,7 +338,9 @@ describe("réchauffage", () => {
   it("ne prend pas un légume dont le nom cite des pâtes pour des pâtes", () => {
     const squash = item("courge spaghetti", { category: "vegetable" });
     const thursday: Menu = {
-      dishes: [{ name: "Courge rôtie", day: "thu", ingredients: [squash], phases: [] }],
+      dishes: [
+        { name: "Courge rôtie", meals: [batchMeal("thu")], ingredients: [squash], phases: [] },
+      ],
     };
     expect(rules(thursday, "reheat")).toEqual([]);
     const zoodles = item("spaghetti de courgette", { category: "vegetable" });
@@ -352,7 +355,7 @@ describe("réchauffage", () => {
       dishes: [
         {
           name: "Gratin de spaghetti de courgette",
-          day: "fri",
+          meals: [batchMeal("fri")],
           ingredients: [zoodles],
           phases: [],
         },
@@ -366,7 +369,7 @@ describe("réchauffage", () => {
       dishes: [
         {
           name: "Cannelloni ricotta épinards",
-          day: "thu",
+          meals: [batchMeal("thu")],
           ingredients: [item("cannelloni", { category: "refined-starch" })],
           phases: [],
         },
@@ -394,14 +397,24 @@ describe("ordre des jours", () => {
   // Session le lundi : lundi 0 j, mardi 1 j, mercredi 2 j, jeudi 3 j.
   const mondayCtx: CheckContext = { ...ctx, sessionDay: "mon" };
   // Un plat que rien ne limite (pâte brisée).
-  const tart = { name: "Tarte", day: "mon" as Day, ingredients: [item("pâte brisée")], phases: [] };
+  const tart: Dish = {
+    name: "Tarte",
+    meals: [batchMeal("mon")],
+    ingredients: [item("pâte brisée")],
+    phases: [],
+  };
 
   it("propose un meilleur ordre quand un plat sans limite de durée occupe le lundi", () => {
     const menu: Menu = {
       dishes: [
         tart,
-        { name: "Poulet", day: "tue", ingredients: [item("cuisse de poulet")], phases: [] },
-        { name: "Poireaux", day: "wed", ingredients: [item("poireau")], phases: [] },
+        {
+          name: "Poulet",
+          meals: [batchMeal("tue")],
+          ingredients: [item("cuisse de poulet")],
+          phases: [],
+        },
+        { name: "Poireaux", meals: [batchMeal("wed")], ingredients: [item("poireau")], phases: [] },
       ],
     };
     expect(rules(menu, "day-order")).toEqual([
@@ -414,11 +427,16 @@ describe("ordre des jours", () => {
   it("met le plat de 1 j le lundi quand des plats de 2 j le précèdent", () => {
     const menu: Menu = {
       dishes: [
-        { name: "Poulet", day: "mon", ingredients: [item("cuisse de poulet")], phases: [] },
-        { name: "Poireaux", day: "tue", ingredients: [item("poireau")], phases: [] },
+        {
+          name: "Poulet",
+          meals: [batchMeal("mon")],
+          ingredients: [item("cuisse de poulet")],
+          phases: [],
+        },
+        { name: "Poireaux", meals: [batchMeal("tue")], ingredients: [item("poireau")], phases: [] },
         {
           name: "Champignons",
-          day: "wed",
+          meals: [batchMeal("wed")],
           ingredients: [item("champignon de Paris")],
           phases: [],
         },
@@ -431,17 +449,17 @@ describe("ordre des jours", () => {
   it("met le chou non congelable le mercredi et les légumes le jeudi, jamais le chou le jeudi", () => {
     const menu: Menu = {
       dishes: [
-        { name: "Légumes", day: "mon", ingredients: [item("carotte")], phases: [] },
-        { name: "Chou", day: "tue", ingredients: [item("chou vert")], phases: [] },
+        { name: "Légumes", meals: [batchMeal("mon")], ingredients: [item("carotte")], phases: [] },
+        { name: "Chou", meals: [batchMeal("tue")], ingredients: [item("chou vert")], phases: [] },
         {
           name: "Champignons 1",
-          day: "wed",
+          meals: [batchMeal("wed")],
           ingredients: [item("champignon de Paris")],
           phases: [],
         },
         {
           name: "Champignons 2",
-          day: "thu",
+          meals: [batchMeal("thu")],
           ingredients: [item("champignon de Paris")],
           phases: [],
         },
@@ -457,20 +475,20 @@ describe("ordre des jours", () => {
       dishes: [
         {
           name: "Poulet un",
-          day: "mon",
+          meals: [batchMeal("mon")],
           ingredients: [item("cuisse de poulet")],
           phases: [],
         },
-        { ...tart, day: "tue" },
+        { ...tart, meals: [batchMeal("tue")] },
         {
           name: "Poulet deux",
-          day: "wed",
+          meals: [batchMeal("wed")],
           ingredients: [item("blanc de poulet")],
           phases: [],
         },
         {
           name: "Champignons",
-          day: "thu",
+          meals: [batchMeal("thu")],
           ingredients: [item("champignon de Paris")],
           phases: [],
         },
@@ -487,9 +505,9 @@ describe("ordre des jours", () => {
     expect(rules(other, "day-order")).toHaveLength(1);
   });
   describe("paires de même protéine", () => {
-    const dishNamed = (name: string, day: Day, ...ingredients: MenuIngredient[]) => ({
+    const dishNamed = (name: string, day: Day, ...ingredients: MenuIngredient[]): Dish => ({
       name,
-      day,
+      meals: [batchMeal(day)],
       ingredients,
       phases: [],
     });

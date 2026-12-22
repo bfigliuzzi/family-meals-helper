@@ -58,12 +58,13 @@ export function checkMenuShape(menu: Menu, ctx: CheckContext): Finding[] {
   }
   const seenDays = new Set<string>();
   for (const [index, dish] of menu.dishes.entries()) {
-    if (seenDays.has(dish.day)) {
+    const { day } = dish.meals[0];
+    if (seenDays.has(day)) {
       findings.push(
-        error(index, null, `Le jour ${DAY_LABELS[dish.day]} est déjà pris par un autre plat.`),
+        error(index, null, `Le jour ${DAY_LABELS[day]} est déjà pris par un autre plat.`),
       );
     }
-    seenDays.add(dish.day);
+    seenDays.add(day);
     if (isBlankWhenPrinted(dish.name)) findings.push(error(index, null, "Le plat n'a pas de nom."));
     if (dish.ingredients.length === 0) {
       findings.push(error(index, null, "Le plat n'a aucun ingrédient."));

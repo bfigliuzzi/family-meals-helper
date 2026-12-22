@@ -1,3 +1,4 @@
+import { batchMeal } from "../domain/menu.ts";
 import { HOUSEHOLD_EQUIPMENT } from "../equipment/household.ts";
 import { describe, expect, it } from "vitest";
 import type { Category, IngredientRef } from "../domain/ingredient.ts";
@@ -35,7 +36,7 @@ function menuWith(ingredient: string, options: Options): Menu {
     dishes: [
       {
         name: dish,
-        day: "mon",
+        meals: [batchMeal("mon")],
         ingredients: [
           { name: ingredient, qty: 1, unit: "piece", form: "fresh", category, sameDay },
         ],

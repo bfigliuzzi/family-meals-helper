@@ -1,3 +1,4 @@
+import { batchMeal } from "../domain/menu.ts";
 import { describe, expect, it } from "vitest";
 import type { Detail, DetailStep } from "../domain/detail.ts";
 import type { Menu, MenuIngredient } from "../domain/menu.ts";
@@ -485,7 +486,7 @@ function phaseMenu(...dishes: PhaseSpec[][]): Menu {
   return {
     dishes: dishes.map((phases, i) => ({
       name: `Plat ${i}`,
-      day: (["mon", "tue", "wed", "thu", "fri"] as const)[i]!,
+      meals: [batchMeal((["mon", "tue", "wed", "thu", "fri"] as const)[i]!)],
       ingredients: [item("carotte", 300)],
       phases: phases.map(([id, minutes, appliance, attended, after = []]) => ({
         id,
@@ -532,7 +533,7 @@ function menuOf(...dishes: MenuIngredient[][]): Menu {
   return {
     dishes: dishes.map((ingredients, i) => ({
       name: `Plat ${i}`,
-      day: (["mon", "tue", "wed", "thu", "fri"] as const)[i]!,
+      meals: [batchMeal((["mon", "tue", "wed", "thu", "fri"] as const)[i]!)],
       ingredients,
       phases: [],
     })),

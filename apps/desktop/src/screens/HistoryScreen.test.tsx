@@ -1,7 +1,7 @@
 import { MantineProvider } from "@mantine/core";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MenuSchema, serializeHistoryEntry } from "core";
+import { serializeHistoryEntry } from "core";
 import type { HistoryEntry, HistoryRow, HistoryStore } from "core";
 import { describe, expect, it, vi } from "vitest";
 import { PDF_GONE, fakeHistoryStore } from "../test/fakes.ts";
@@ -9,18 +9,16 @@ import menuReply from "../test/fixtures/menu-reply.json";
 import { theme } from "../theme.ts";
 import { renderWithMantine } from "../test/render.tsx";
 import { HistoryScreen } from "./HistoryScreen.tsx";
+import { menuFromReply } from "../test/menu.ts";
 
-const MENU = MenuSchema.parse(menuReply);
+const MENU = menuFromReply(menuReply);
 const FIRST_DISH = "a. Cabillaud, fondue de poireaux et riz complet";
 const PDF = new TextEncoder().encode("%PDF-1.7 exemple");
 const INVISIBLE = /[\u202E\u200B]/;
 
-function rowOf(
-  id: number,
-  overrides: Partial<Extract<HistoryEntry, { version: 1 }>> = {},
-): HistoryRow {
+function rowOf(id: number, overrides: Partial<HistoryEntry> = {}): HistoryRow {
   const entry: HistoryEntry = {
-    version: 1,
+    version: 3,
     date: "2026-11-16",
     request: "un bœuf bourguignon",
     sessionDay: "sun",
@@ -29,6 +27,13 @@ function rowOf(
     ...overrides,
   };
   return { id, entry: serializeHistoryEntry(entry), checked: "[]" };
+}
+
+// La même entrée telle qu'écrite avant la version 3 : un jour par plat, pas de repas.
+function oldRowOf(id: number, date: string): HistoryRow {
+  const entry = JSON.parse(rowOf(id, { date }).entry) as HistoryEntry;
+  const dishes = entry.menu.dishes.map(({ meals, ...dish }) => ({ ...dish, day: meals[0].day }));
+  return { id, entry: JSON.stringify({ ...entry, version: 1, menu: { dishes } }), checked: "[]" };
 }
 
 const broken = (id: number): HistoryRow => ({ id, entry: "{pas du json", checked: "[]" });
@@ -83,7 +88,7 @@ describe("HistoryScreen : états", () => {
     setup([
       rowOf(2, {
         request: "un bœuf\u202E bourguignon\u200B",
-        menu: MenuSchema.parse({
+        menu: menuFromReply({
           dishes: menuReply.dishes.map((dish, index) =>
             index === 0 ? { ...dish, name: "Cabil\u200Blaud\u202E" } : dish,
           ),
@@ -107,6 +112,16 @@ describe("HistoryScreen : états", () => {
     expect(screen.getByText("a. Cabillaud")).toBeTruthy();
     expect(screen.getAllByText(FIRST_DISH)).toHaveLength(1);
     expect(document.body.textContent).not.toMatch(INVISIBLE);
+  });
+
+  it("une ancienne entrée et une nouvelle : mêmes plats, mêmes jours", async () => {
+    setup([rowOf(2), oldRowOf(1, "2026-11-09")]);
+    await screen.findAllByRole("heading", { level: 3 });
+    expect(cards()).toHaveLength(2);
+    expect(screen.getAllByText("Session le dimanche · 5 dîners")).toHaveLength(2);
+    expect(screen.getAllByText(FIRST_DISH)).toHaveLength(2);
+    expect(screen.getAllByText("lundi")).toHaveLength(2);
+    expect(screen.queryByText(/illisible/)).toBeNull();
   });
 
   it("une année avant 100 ne s'affiche pas en 19xx", async () => {
