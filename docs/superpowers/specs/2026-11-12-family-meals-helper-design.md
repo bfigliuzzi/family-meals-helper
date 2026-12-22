@@ -2,9 +2,11 @@
 
 Source de vérité du produit : ce document décrit ce que fait l'outil aujourd'hui. Validé par l'utilisateur le 12/11/2026, puis tenu à jour. L'histoire des changements, lot par lot, est dans `docs/roadmap.md` et dans git. Les mots du domaine sont définis dans `GLOSSARY.md`.
 
+> **Pas encore dans le code** (décidé par l'utilisateur le 2026-12-22) : la grille des repas, les déjeuners et le week-end, le premier jour libre, les repas minute et express, les repas boostés, un plat servi à deux repas. Les sections 3.1, 5, 6, 7 et 9 décrivent déjà ces règles. Jusqu'à leur livraison, l'app compose de 1 à 5 dîners du lundi au vendredi, tous à 4 portions. Retirer cette note à la livraison.
+
 ## 1. Intention
 
-L'utilisateur fait chaque semaine un **batch cook** : une session de cuisine de 2 à 3 h où il prépare à l'avance les dîners de la semaine. Il reprenait jusqu'ici les menus de cuisine-addict.com et en a fait le tour.
+L'utilisateur fait chaque semaine un **batch cook** : une session de cuisine de 2 à 3 h où il prépare à l'avance plusieurs repas des jours suivants. Il veut aussi des recettes à cuisiner juste avant de manger, seules ou à côté du batch cook. Il reprenait jusqu'ici les menus de cuisine-addict.com et en a fait le tour.
 
 L'outil compose des menus nouveaux à partir d'une envie (« un bœuf bourguignon », « du potimarron »). Il respecte les contraintes du foyer, la saison et les règles de méthode de cuisine-addict. Il produit ensuite la liste de courses, qui sert à commander au drive, et une fiche PDF à suivre en cuisine.
 
@@ -25,11 +27,18 @@ Les termes du domaine (menu courant, constat, règle bloquante, appareil d'appoi
 ### 3.1 Personnes et repas
 
 - 4 personnes : 2 adultes qui mangent de tout, 2 enfants de 5 et 8 ans sans goût particulier.
-- **Quantités pour 4 portions adultes pleines.** Les restes servent au déjeuner du lendemain.
-- Le menu couvre uniquement les dîners de semaine, du lundi au vendredi. Le nombre de dîners va de 1 à 5, 5 par défaut. Dans l'app, il vient du champ « Nombre de dîners » ; seule la CLI le lit dans la demande.
+- **La grille des repas** : l'utilisateur coche les repas à couvrir, déjeuners et dîners, de 1 à 10. L'IA remplit exactement les repas cochés. Un déjeuner suit les mêmes règles qu'un dîner.
+- **La période** commence au **premier jour**, n'importe quel jour de la semaine, et va jusqu'au dîner du cinquième jour suivant (J+5). Le déjeuner du premier jour n'est possible qu'en repas minute.
+- **Le mode de chaque repas** est choisi par l'utilisateur, jamais par l'IA :
+  - **batch cook** (par défaut) : préparé pendant la session de cuisine ;
+  - **minute** : cuisiné juste avant de manger, sans limite de durée ;
+  - **minute express** : 15 min de préparation au plus, et 30 min au plus avant de manger, cuisson comprise.
+- **Portions** : 4 portions adultes pleines par repas. L'utilisateur peut booster un repas à 6, 8, 10 ou 12 portions, pour avoir des restes. Ces restes sont libres : le menu ne les affecte à aucun repas.
+- **Au lancement de l'app** : premier jour le dimanche, les 5 dîners du lundi au vendredi cochés, en batch cook, à 4 portions. La grille n'est pas gardée d'un lancement à l'autre. Quand le premier jour change, les repas cochés encore dans la période le restent, les autres sont retirés.
+- **CLI** : pas de grille. Elle compose de 1 à 5 dîners (nombre lu dans la demande, 5 par défaut), en batch cook, à 4 portions, à partir du lendemain de la session.
 - Une alimentation variée, équilibrée et healthy, selon mangerbouger.fr (§6.3). Les plats hors de ces recommandations (très riches, frits) apparaissent seulement si la demande les mentionne.
 - La session de cuisine dure 3 h au maximum. L'objectif est 2 h à 2 h 30.
-- La session de cuisine a lieu le **dimanche** par défaut (décision de l'utilisateur, 2026-11-13). Elle peut aussi avoir lieu le vendredi, le samedi ou le lundi : champ « Jour de la session de cuisine » dans l'app, option `--session-day` en CLI. Le nombre de jours entre la session et chaque dîner décide de la conservation (§6.2). Une session en milieu de semaine n'est pas prévue : elle tomberait après certains dîners.
+- La session de cuisine a lieu le premier jour, s'il y a au moins un repas batch cook ; sinon il n'y a pas de session. Ce jour est le **dimanche** par défaut (décision de l'utilisateur, 2026-11-13) : champ « Premier jour » dans l'app, option `--session-day` en CLI. Le nombre de jours entre la session et chaque repas batch cook décide de la conservation (§6.2).
 
 **Aliments à éviter**, toujours appliqués :
 
@@ -39,7 +48,7 @@ Les termes du domaine (menu courant, constat, règle bloquante, appareil d'appoi
 ### 3.2 Équipement
 
 - **Toujours disponible** : le four, une plaque induction 4 feux, un Thermomix TM5 et un Kenwood Cooking Chef. Le Kenwood chauffe (mijotage, sauces) et sert aussi à trancher et à râper. S'y ajoutent des casseroles, une poêle en inox et un mixeur plongeant.
-- **Appareils d'appoint, un par session de cuisine au maximum** :
+- **Appareils d'appoint, un au maximum par session de cuisine et un par repas minute** :
   - un Cookeo, pour la cuisson sous pression ;
   - un cuiseur vapeur multi-étages Cuisinart ;
   - un airfryer, petit modèle, pour de petites quantités.
@@ -57,7 +66,7 @@ Les termes du domaine (menu courant, constat, règle bloquante, appareil d'appoi
 - Une liste de courses utilisable telle quelle au drive, et une fiche utilisable telle quelle en cuisine.
 - Un code qui grandit par ajout de modules, et une logique qui passe sur un serveur web sans être réécrite.
 
-**Hors périmètre pour cette version** : plusieurs utilisateurs ou des comptes ; des prix exacts du magasin ou une commande au drive ; les déjeuners, les week-ends, les desserts, les goûters ; le calcul des nutriments ; le mobile ; une version web ; la reprise des recettes de cuisine-addict (on n'en reprend que les règles).
+**Hors périmètre pour cette version** : plusieurs utilisateurs ou des comptes ; des prix exacts du magasin ou une commande au drive ; les desserts, les goûters ; le calcul des nutriments ; le mobile ; une version web ; la reprise des recettes de cuisine-addict (on n'en reprend que les règles).
 
 **Ce qui fait jeter un menu à l'utilisateur, même s'il est valide** :
 
@@ -76,7 +85,7 @@ Pour le premier point, c'est l'utilisateur qui juge, car l'outil ne connaît pas
 L'utilisateur écrit en langage libre :
 
 - un plat imposé (« un bœuf bourguignon, compose-moi 4 dîners avec ») ;
-- des contraintes combinées : plat, style, nombre de dîners ;
+- des contraintes combinées : plat, style, temps de préparation ;
 - ou un seul ingrédient.
 
 Le budget ne se donne pas dans la demande : seul le champ « Budget max (€) » (ou `--budget`) fixe le plafond (§6.6). « 60 € » écrit dans la demande ne compte pas.
@@ -91,10 +100,10 @@ Cette priorité tient au **prompt**, pas au code (décision de l'utilisateur, 20
 
 ### 5.2 La composition
 
-1. L'IA propose un menu : les plats, le jour prévu pour chacun, les accompagnements préparés le soir même. Pour chaque plat, elle donne aussi ses grandes phases (préparation, cuisson) avec durée, appareil et présence de l'utilisateur requise ou non.
+1. L'IA propose un menu : les plats, le ou les repas prévus pour chacun, les accompagnements préparés le jour même. Un plat batch cook sert à 2 repas au plus, jamais deux repas de suite ; un repas minute a toujours son propre plat. Un menu a 5 plats batch cook au plus. Pour chaque plat, elle donne aussi ses grandes phases (préparation, cuisson) avec durée, appareil et présence de l'utilisateur requise ou non.
 2. Le code vérifie le menu (§6) et construit un premier planning (§6.4).
 3. S'il y a des constats `error`, ou des constats `warning` pas encore soumis à l'IA, `core` renvoie les constats à l'IA pour correction. Un constat `warning` n'est renvoyé qu'une fois par règle (pas par plat). Ce cycle va jusqu'à 3 essais. Pendant ce temps, l'utilisateur voit « vérification en cours ». Après 3 essais, il voit le meilleur menu obtenu avec ses constats : celui qui a le moins de constats `error`, puis le moins de `warning`.
-4. L'utilisateur voit le menu courant : les plats, le jour, la conservation, la durée de session calculée, le coût estimé et les avertissements.
+4. L'utilisateur voit le menu courant : les plats, leurs repas, la conservation, la durée de session calculée (s'il y a une session), le coût estimé et les avertissements.
 
 ### 5.3 La conversation
 
@@ -102,14 +111,15 @@ Cette priorité tient au **prompt**, pas au code (décision de l'utilisateur, 20
 - Une demande ciblée (« remplace le plat 3 ») ne change que ce qu'elle vise. L'IA peut toucher un autre plat si une règle l'exige, par exemple pour garder un ingrédient partagé ; elle nomme alors ce plat et dit pourquoi.
 - L'IA reçoit le menu courant en données structurées, un résumé de la conversation et les plats des 5 derniers menus de l'historique.
 - Sur un ingrédient du menu, l'action « éviter cet ingrédient » l'ajoute aux aliments à éviter, avec une raison. L'aliment compte à partir du message suivant et à la validation ; rien n'est retiré du menu affiché. Les raisons ne sont pas données à l'IA.
-- Un changement du jour de session ou du nombre de dîners compte à partir du message suivant et à la validation.
+- Un changement du premier jour, des repas cochés ou de leur mode compte à partir du message suivant et à la validation.
+- Un changement de portions s'applique tout de suite, sans appel à l'IA : le code recalcule les quantités en proportion, depuis celles que l'IA a données, et arrondit les pièces au-dessus. Il refait les contrôles et le coût. Les durées des étapes ne changent pas : une ligne dit que la durée affichée n'a pas été recalculée.
 
 ### 5.4 Après la validation
 
 Dans l'app :
 
-1. Au clic « Valider ce menu », le menu est contrôlé de nouveau avec les réglages, le jour de session et le nombre de dîners affichés. Un constat `error` bloque, sans appel à l'IA.
-2. L'IA rédige le détail : les étapes de la session de cuisine, avec des repères d'ingrédients, et une ligne par soir pour « Dans la semaine ». Cela prend 1 à 3 appels ; le nombre réel est affiché.
+1. Au clic « Valider ce menu », le menu est contrôlé de nouveau avec les réglages, le premier jour et la grille des repas affichés. Un constat `error` bloque, sans appel à l'IA.
+2. L'IA rédige le détail : les étapes de la session de cuisine, avec des repères d'ingrédients, une ligne par repas batch cook pour « Dans la semaine », et la recette complète de chaque repas minute, avec autant d'étapes qu'il en faut. Cela prend 1 à 3 appels ; le nombre réel est affiché.
 3. Le code recalcule le planning à partir des étapes et contrôle le détail : repères, exclusions, appareils, 3 h. S'il échoue, l'IA corrige les étapes sans changer les plats, en 3 essais au plus.
 4. Si le planning dépasse encore 3 h, ou si le détail est inutilisable, l'app demande, avec deux boutons égaux :
    - « Revenir au menu » : le détail payé est abandonné ;
@@ -131,8 +141,8 @@ Les **consignes à l'IA** sont le texte de règles de composition que l'IA reço
 
 Règles :
 
-- Seul ce texte est modifiable. Le format de réponse, les tables de conservation, d'équilibre et d'équipement, et la liste des ingrédients connus restent fixes : le code les relit ou les vérifie. Les consignes du détail (§5.4) ne sont pas modifiables.
-- Un changement des consignes de la conversation compte à partir du message suivant, comme le jour de session (§5.3) ; il ne relance rien.
+- Seul ce texte est modifiable. La grille des repas (jours, modes, portions) est envoyée à part et l'emporte sur lui ; le texte d'origine ne parle ni de jours ni de portions. Le format de réponse, les tables de conservation, d'équilibre et d'équipement, et la liste des ingrédients connus restent fixes : le code les relit ou les vérifie. Les consignes du détail (§5.4) ne sont pas modifiables.
+- Un changement des consignes de la conversation compte à partir du message suivant, comme le premier jour (§5.3) ; il ne relance rien.
 - « Garder pour les prochaines fois » copie les consignes de la conversation dans les consignes permanentes, sans rien relancer.
 - « Rétablir le texte d'origine » remet le texte de l'app, dans Réglages comme dans Composer.
 - Quand une version de l'app change le texte d'origine et que l'utilisateur a modifié ses consignes permanentes, son texte est gardé ; Réglages signale que le texte d'origine a changé, avec un moyen de le voir et de le rétablir.
@@ -156,7 +166,7 @@ Source : `docs/research/cuisine-addict-regles.md`. Ce fichier extrait 17 guides 
 - **un texte de règles pour le prompt**, qui couvre :
   - la composition : 1 ou 2 ingrédients de saison phares partagés entre les plats, des préparations communes, au plus une cuisson longue, des cuissons réparties entre les appareils ;
   - l'organisation de la session de cuisine ;
-  - ce qui se prépare le soir même : pâtes, riz, risotto, œufs, grillades, poisson ; le fromage et la crème s'ajoutent ce jour-là ;
+  - ce qui se prépare le jour même : pâtes, riz, risotto, œufs, grillades, poisson ; le fromage et la crème s'ajoutent ce jour-là ;
   - le réchauffage et les aliments à ne pas réchauffer ;
 - **des tables de données pour le code** (`packages/core/src/rules/conservation-table.ts`) : la congélation par catégorie d'aliment, avec des exceptions par nom d'ingrédient, la liste des aliments qui ne se congèlent pas, la liste des aliments qui ne se réchauffent pas.
 
@@ -174,24 +184,27 @@ Le risotto, le riz et le reste de §6.1 passent seulement par le prompt.
 - Les durées au frigo viennent des sources sanitaires françaises et européennes (`docs/research/conservation-sources-officielles.md`), pas de cuisine-addict (décision de l'utilisateur, 2026-12-18, après un plat tourné au 3e jour). Plafond : **2 jours** pour tout ce qui est préparé d'avance (ANSES : « une durée inférieure à 3 jours est fréquemment recommandée » ; ministère de l'Agriculture : 48 h). Riz cuit : 1 jour. Poisson, fruits de mer, champignons : 1 jour.
 - Un plat se conserve aussi longtemps que son ingrédient le plus fragile. La durée vient de la catégorie de l'ingrédient (ou de son exception), pas du type de plat.
 - La durée se compte depuis le jour de session (§3.1) : avec une session le dimanche, le lundi est à 1 jour, le vendredi à 5 jours.
-- Les ingrédients préparés le soir même (`sameDay`) ne comptent pas pour la conservation. L'IA les marque elle-même ; le code la croit.
+- Un repas minute n'est pas concerné : tout y est préparé le jour même.
+- Un plat servi à deux repas est jugé pour chacun : la part du second peut être à congeler quand celle du premier reste au frigo.
+- Les ingrédients préparés le jour même (`sameDay`) ne comptent pas pour la conservation. L'IA les marque elle-même ; le code la croit.
 - Si un plat est prévu après la fin de sa conservation au frigo, il est **à congeler** dès la fin de la session, avec sa consigne de décongélation. C'est le code qui le calcule, jamais l'IA qui le déclare.
 - S'il ne se congèle pas du tout, c'est un constat `error`. S'il se congèle mal (pomme de terre, légumes secs, fromage…), c'est un `warning`.
-- **L'ordre des dîners** suit la fragilité (poisson et viande en début de semaine, plats 100 % légumes en fin de semaine), mais ce n'est pas une règle bloquante. Le code propose, en `warning` (règle `day-order`), un ordre du plus fragile au moins fragile quand il fait congeler moins de plats. Il ne propose jamais un ordre qui ajoute une `error`, mais il ne trouve pas toujours le meilleur.
+- **Restes d'un repas boosté** : la fiche dit comment les garder, d'après un calcul du code. En batch cook, le surplus est mis à part et congelé dès la fin de la session ; si le plat ne se congèle pas, la fiche donne le dernier jour pour le finir. Pour un repas minute, les restes vont au frigo pour la durée du plat, 2 jours au plus, comptée depuis ce repas.
+- **L'ordre des repas** suit la fragilité (poisson et viande en début de semaine, plats 100 % légumes en fin de semaine), mais ce n'est pas une règle bloquante. Le code propose, en `warning` (règle `day-order`), un ordre du plus fragile au moins fragile quand il fait congeler moins de plats. Il ne déplace que des plats batch cook, entre repas batch cook. Il ne propose jamais un ordre qui ajoute une `error`, mais il ne trouve pas toujours le meilleur.
 - La fiche porte une note de sécurité : 2 h maximum à température ambiante, refroidir avant de mettre au frigo, ne pas recongeler.
 
 ### 6.3 Équilibre mangerbouger.fr (règles souples)
 
 Source : `docs/research/mangerbouger-recommandations.md`. Les seuils chiffrés sont recopiés du texte brut des pages, avec leur URL, dans la section « Citations vérifiées (2026-11-13) », et l'utilisateur les a relus.
 
-Les recommandations du site portent sur la semaine entière, tous repas confondus. Le menu ne couvre que les dîners et les restes du midi. D'où les contrôles suivants :
+Les recommandations du site portent sur la semaine entière, tous repas confondus. Le menu n'en couvre qu'une partie, de 1 à 10 repas. Les plafonds restent les mêmes quel que soit ce nombre (décision de l'utilisateur, 2026-12-22). Les plafonds en nombre de plats se comptent en repas : un plat servi deux fois compte pour 2. Les quantités par adulte se calculent plat par plat, avec ses portions réelles : booster un repas ne déclenche pas d'avertissement. D'où les contrôles suivants :
 
-- des légumes à chaque dîner, dans le plat ou en accompagnement (l'ail, l'oignon et l'échalote ne comptent pas) ;
-- au moins un plat à base de légumes secs (le site en recommande au moins 2 par semaine) ;
-- au plus 500 g de viande hors volaille par adulte sur la semaine, et au plus 2 plats de viande rouge ou de porc. Les quantités du menu sont pour 4 portions adultes : le code divise le total du menu par 4 pour le comparer au seuil par adulte (2 000 g sur le menu) ;
-- au plus un plat avec de la charcuterie, en petite quantité (le site fixe 150 g par semaine pour un adulte, et la réserve à l'exception pour un enfant ; 600 g sur le menu). Les saucisses comptent comme de la charcuterie, comme sur le site ;
-- jamais la même protéine principale deux soirs de suite ;
-- au moins un féculent complet ou semi-complet.
+- des légumes à chaque repas, dans le plat ou en accompagnement (l'ail, l'oignon et l'échalote ne comptent pas) ;
+- à partir de 4 repas, au moins un plat à base de légumes secs (le site en recommande au moins 2 par semaine) ;
+- au plus 500 g de viande hors volaille par adulte sur la semaine, et au plus 2 plats de viande rouge ou de porc. ;
+- au plus un plat avec de la charcuterie, en petite quantité (le site fixe 150 g par semaine pour un adulte, et la réserve à l'exception pour un enfant). Les saucisses comptent comme de la charcuterie, comme sur le site ;
+- jamais la même protéine principale à deux repas du menu qui se suivent, à un jour d'écart au plus ;
+- à partir de 4 repas, au moins un féculent complet ou semi-complet.
 
 Deux consignes vont seulement dans le prompt : la viande en quantité moindre que l'accompagnement, et un sel modéré.
 
@@ -200,8 +213,8 @@ Deux consignes vont seulement dans le prompt : la viande en quantité moindre qu
 - le poisson et les fruits de mer sont facultatifs et peu fréquents ;
 - ils sont **seulement surgelés ou en conserve, jamais frais** : une autre forme donne un constat `error` (règle `fish`) ;
 - **aucun constat pour un menu sans poisson**, et aucun poisson gras demandé ;
-- un poisson préparé d'avance suit les règles normales (1 jour au frigo, se congèle). Le prompt conseille de cuire le poisson surgelé le soir même, en 15 minutes au plus ; le code ne contrôle pas cette durée ;
-- les fruits de mer ne se réchauffent pas : ils sont ajoutés le soir même (`sameDay`), sinon constat `error` (règle `reheat`) ;
+- un poisson préparé d'avance suit les règles normales (1 jour au frigo, se congèle). Le prompt conseille de cuire le poisson surgelé le jour même, en 15 minutes au plus ; le code ne contrôle pas cette durée ;
+- les fruits de mer ne se réchauffent pas : ils sont ajoutés le jour même (`sameDay`), sinon constat `error` (règle `reheat`) ;
 - le thon en conserve est accepté ; la sardine et le maquereau, que le foyer n'aime pas, ne sont pas interdits dans le code : ils passent par les aliments à éviter.
 
 ### 6.4 Planning de session (règles bloquantes)
@@ -222,7 +235,7 @@ Un menu a 60 grandes phases au plus.
 - le refroidissement et la vaisselle ne sont pas des étapes ;
 - une étape correspond à une seule occupation physique d'un appareil.
 
-**Le calcul** : les plats dont tous les ingrédients sont préparés le soir même sont hors planning (ils se font le soir, avec `phases` vide). Un plat qui ne l'est pas entièrement doit avoir au moins une grande phase. Le planificateur est un glouton par insertion : il essaie deux ordres et garde le planning le plus court. La durée affichée est toujours celle du planning calculé par le code.
+**Le calcul** : les plats des repas minute sont hors planning de session. Leurs étapes servent à la recette et au contrôle d'un repas express. Un plat batch cook doit avoir au moins une grande phase. Le planificateur est un glouton par insertion : il essaie deux ordres et garde le planning le plus court. La durée affichée est toujours celle du planning calculé par le code.
 
 **Le planificateur respecte** deux contraintes, sans constat : aucun appareil ne dépasse sa capacité (4 feux, 1 ou 2 plats au four, 1 Thermomix…), et l'utilisateur n'a qu'une tâche manuelle à la fois.
 
@@ -230,7 +243,8 @@ Un menu a 60 grandes phases au plus.
 
 - `phases` : la forme des étapes, et les dépendances circulaires ;
 - `equipment` : une étape utilise un appareil absent de l'équipement (ou rendu indisponible dans les Réglages) ;
-- `extra-appliance` : plus d'un appareil d'appoint ;
+- `extra-appliance` : plus d'un appareil d'appoint pour la session, ou pour un même repas minute ;
+- `express` : un repas express demande plus de 15 min de travail à la main, ou plus de 30 min en tout, d'après ses étapes. C'est un `warning`, renvoyé une fois à l'IA ;
 - `session-length` : plus de 3 h (180 minutes) donne un `error`, dont le message nomme le plat qui finit le plus tard.
 
 L'objectif de 2 h à 2 h 30 ne déclenche aucun constat : il est demandé dans le prompt et rappelé dans l'affichage et dans le message `session-length`.
@@ -249,7 +263,7 @@ L'objectif de 2 h à 2 h 30 ne déclenche aucun constat : il est demandé dans l
 
 **Quantités** :
 
-- Le code donne, par groupe de catégories, une fourchette de quantité plausible par portion adulte, en poids cru. Par exemple, 100 à 200 g de viande (bœuf, porc, volaille). Elle se calcule par plat : le total du groupe divisé par 4 portions. Une quantité hors fourchette donne un constat `warning`. Les ingrédients du placard (sel, huile, farine…) ne comptent pas.
+- Le code donne, par groupe de catégories, une fourchette de quantité plausible par portion adulte, en poids cru. Par exemple, 100 à 200 g de viande (bœuf, porc, volaille). Elle se calcule par plat : le total du groupe divisé par les portions du plat (la somme de ses repas). Une quantité hors fourchette donne un constat `warning`. Les ingrédients du placard (sel, huile, farine…) ne comptent pas.
 - Ces fourchettes sont des bornes de vraisemblance pour attraper une erreur de l'IA, pas des recommandations nutritionnelles. Elles sont dans `packages/core/src/rules/quantity-table.ts`, par groupe et non par ingrédient du référentiel.
 - La viande, la volaille, la charcuterie, le poisson et les fruits de mer doivent être donnés en grammes : sinon, constat `error` (règle `menu-shape`), car les plafonds ne se calculent pas sans grammes. Les œufs se comptent en pièces (une pièce vaut 50 g).
 
@@ -266,9 +280,9 @@ L'objectif de 2 h à 2 h 30 ne déclenche aucun constat : il est demandé dans l
 **Ce que porte chaque ingrédient d'une recette** :
 
 - un nom normalisé du référentiel ;
-- une quantité pour 4 portions adultes, en g, en ml ou en pièces ;
+- une quantité pour toutes les portions du plat (4 par repas, plus si le repas est boosté), en g, en ml ou en pièces ;
 - une **forme** : `frais`, `conserve`, `surgelé` ou `sec`. Le référentiel donne la forme par défaut, et l'IA la précise au besoin (« maïs en conserve ») ;
-- la marque « préparé le soir même » (`sameDay`).
+- la marque « préparé le jour même » (`sameDay`).
 
 **Ce que contient le référentiel**, pour chaque ingrédient :
 
@@ -332,9 +346,9 @@ La CLI (`compose`, `batch`) n'emploie que l'INSEE ; elle ne lit ni mon prix ni O
 
 ## 9. Ce que l'outil produit
 
-**L'interface**, en Mantine, pensée d'abord pour le téléphone puis élargie pour l'ordinateur (décision du 2026-11-29). Son style, « menu de cantine » (une couleur franche par soir de la semaine), est décrit dans `apps/desktop/DESIGN.md`. Une barre d'onglets en bas sur téléphone, un rail à gauche sur ordinateur, mènent à quatre écrans :
+**L'interface**, en Mantine, pensée d'abord pour le téléphone puis élargie pour l'ordinateur (décision du 2026-11-29). Son style, « menu de cantine » (une couleur franche par jour de la semaine), est décrit dans `apps/desktop/DESIGN.md`. Une barre d'onglets en bas sur téléphone, un rail à gauche sur ordinateur, mènent à quatre écrans :
 
-- **Composer** : la conversation avec l'IA, et le menu courant affiché à côté (dessous sur téléphone), mis à jour à chaque modification. On y règle le jour de la session de cuisine, le nombre de dîners et le budget, et on y épingle des plats. Le menu courant affiche le coût estimé avec ses sources, et l'avertissement `budget` s'il y a dépassement.
+- **Composer** : la conversation avec l'IA, et le menu courant affiché à côté (dessous sur téléphone), mis à jour à chaque modification. On y règle le premier jour, la grille des repas (repas cochés, mode, portions) et le budget, et on y épingle des plats. Le menu courant affiche le coût estimé avec ses sources, et l'avertissement `budget` s'il y a dépassement.
 - **Courses** : la liste de courses du dernier menu validé seulement, par ordre alphabétique, sans rayon.
   - Chaque ligne donne le nom, puis la quantité et la répartition entre plats, puis `≈ prix · prix unitaire · source` ou « prix inconnu ».
   - Une case à cocher par ligne, et une seule pour tout le placard. Les cases cochées sont gardées avec le menu dans l'historique.
@@ -344,7 +358,7 @@ La CLI (`compose`, `batch`) n'emploie que l'INSEE ; elle ne lit ni mon prix ni O
 - **Réglages**, enregistrés immédiatement, en trois sections : « Connexion à Claude » (clé d'API et modèle), « Aliments à éviter » et « Équipement ». La table de prix n'y est pas : elle se modifie depuis l'écran Courses.
 - **Historique** : les 5 derniers menus validés. Chaque entrée montre la date, la demande, les plats et un badge d'avertissement, avec « Ouvrir la fiche » (Aperçu) et « Exporter dans Téléchargements ». Les plats de ces 5 menus sont donnés à l'IA pour qu'elle ne les reprenne pas.
 
-**La fiche**, sur le modèle des fiches cuisine-addict : A4 portrait, 1 à 2 feuilles. Contenu :
+**La fiche**, sur le modèle des fiches cuisine-addict : A4 portrait, 1 à 2 feuilles, plus s'il y a beaucoup de repas minute. Sans repas batch cook, elle n'a ni déroulé de session ni durée de session. Contenu :
 
 - titre et durée de session calculée (une fois, sans horaires) ;
 - avertissement de la fiche, s'il y a lieu (plus de 3 h, ou fiche de repli) ;
@@ -353,7 +367,9 @@ La CLI (`compose`, `batch`) n'emploie que l'INSEE ; elle ne lit ni mon prix ni O
 - ingrédients regroupés, placard, appareils ;
 - déroulé par sections : étapes numérotées avec case à cocher, quantités au moment de l'usage, indications d'enchaînement, conservation calculée, étape finale de rangement ;
 - note de sécurité (§6.2) ;
-- « Dans la semaine » : ce qu'il reste à faire chaque soir.
+- « Dans la semaine » : ce qu'il reste à faire à chaque repas batch cook ;
+- « Repas minute » : la recette complète de chaque repas minute, rangée par jour ;
+- la conservation des restes des repas boostés (§6.2).
 
 Il n'y a ni liste par rayon ni boîtes de conservation. Le coût est calculé au clic sur « Valider ce menu », avec les prix du moment, et la fiche le garde : elle ne change plus ensuite, alors que l'écran Courses recalcule.
 

@@ -9,7 +9,7 @@ Les personnes pour qui l'on cuisine, avec leurs aliments à éviter et leur équ
 _Éviter_ : famille, utilisateurs, compte
 
 **Batch cook** :
-La méthode du foyer : cuisiner en une fois, à l'avance, les dîners de la semaine.
+La méthode du foyer : cuisiner en une fois, à l'avance, plusieurs repas des jours suivants.
 _Éviter_ : meal prep, cuisine du dimanche
 
 **Session de cuisine** :
@@ -17,16 +17,48 @@ Le moment, un seul jour, où le foyer fait son batch cook ; elle dure 3 h au plu
 _Éviter_ : session (seul, ambigu avec la conversation), séance
 
 **Jour de session** :
-Le jour où a lieu la session de cuisine (dimanche par défaut, sinon vendredi, samedi ou lundi), d'où l'on compte la conservation.
+Le jour où a lieu la session de cuisine, n'importe lequel de la semaine (dimanche par défaut), d'où l'on compte la conservation.
 _Éviter_ : jour de cuisine
 
+**Repas** :
+Un déjeuner ou un dîner d'un jour donné, que l'utilisateur a choisi de faire couvrir par le menu.
+_Éviter_ : créneau, soir
+
+**Premier jour** :
+Le jour, choisi par l'utilisateur, où commence la période que le menu peut couvrir ; elle va jusqu'au dîner du cinquième jour suivant. C'est aussi le jour de session dès qu'un repas est en batch cook.
+_Éviter_ : jour de départ, date de début
+
+**Repas batch cook** :
+Un repas dont le plat est préparé pendant la session de cuisine.
+_Éviter_ : repas préparé
+
+**Repas minute** :
+Un repas dont le plat est cuisiné juste avant de manger, hors de toute session de cuisine.
+_Éviter_ : repas frais, repas du jour, plat du soir
+
+**Repas express** :
+Un repas minute vite fait et vite servi : 15 min de préparation au plus, à table en 30 min au plus.
+_Éviter_ : repas rapide, sur le pouce
+
+**Déjeuner** :
+Le repas du midi, traité comme un dîner.
+_Éviter_ : midi, lunch
+
 **Dîner** :
-Un soir de semaine (lundi à vendredi) couvert par le menu ; ses restes font le déjeuner du lendemain.
-_Éviter_ : repas, soir
+Le repas du soir.
+_Éviter_ : soir
 
 **Portion adulte** :
-L'unité de quantité des recettes ; un menu est toujours compté pour 4 portions adultes.
+L'unité de quantité des recettes ; un repas est compté pour 4 portions adultes, sauf s'il est boosté.
 _Éviter_ : part, couvert
+
+**Repas boosté** :
+Un repas pour lequel l'utilisateur demande plus de 4 portions adultes, afin d'avoir des restes.
+_Éviter_ : repas doublé, grande quantité
+
+**Restes** :
+Le surplus d'un repas boosté, que le menu n'affecte à aucun autre repas.
+_Éviter_ : portions en plus
 
 **Aliment à éviter** :
 Un ingrédient que le foyer ne veut jamais voir dans un menu, nommé un par un, avec une raison facultative.
@@ -69,7 +101,7 @@ L'échange entre l'utilisateur et l'IA qui part d'une demande et modifie le menu
 _Éviter_ : session, chat, discussion
 
 **Menu** :
-Un ensemble de plats, chacun prévu pour un dîner de la semaine.
+Un ensemble de plats qui couvre les repas choisis par l'utilisateur.
 _Éviter_ : planning (qui désigne autre chose), programme
 
 **Menu courant** :
@@ -81,7 +113,7 @@ Un menu que l'utilisateur a accepté, avec son détail, sa liste de courses et s
 _Éviter_ : menu final, menu enregistré
 
 **Plat** :
-Une recette du menu, prévue pour un dîner, repérée par une lettre (a), (b), (c)…
+Une recette du menu, prévue pour un ou plusieurs repas, repérée par une lettre (a), (b), (c)…
 _Éviter_ : recette (pour l'élément du menu), dish
 
 **Plat épinglé** :
@@ -96,8 +128,8 @@ _Éviter_ : plat veggie
 La source de protéines qui pèse le plus dans un plat.
 _Éviter_ : protéine (seul), base du plat
 
-**Préparé le soir même** :
-Se dit d'un ingrédient ajouté ou cuit le jour du dîner, et non pendant la session de cuisine.
+**Préparé le jour même** :
+Se dit d'un ingrédient ajouté ou cuit le jour du repas, et non pendant la session de cuisine.
 _Éviter_ : à la minute, frais
 
 **Historique** :
@@ -161,11 +193,11 @@ Le nombre de jours qu'un plat tient au frigo, fixé par son ingrédient le plus 
 _Éviter_ : DLC, durée de vie
 
 **À congeler** :
-Se dit d'un plat dont le dîner tombe après la fin de sa conservation au frigo : il part au congélateur dès la fin de la session de cuisine.
+Se dit d'un plat, ou de sa part pour un repas, quand ce repas tombe après la fin de sa conservation au frigo : il part au congélateur dès la fin de la session de cuisine.
 _Éviter_ : surgelé (qui est une forme)
 
 **Équilibre** :
-Les règles souples tirées des recommandations de mangerbouger.fr, ramenées aux seuls dîners.
+Les règles souples tirées des recommandations de mangerbouger.fr, ramenées aux seuls repas du menu.
 _Éviter_ : nutrition, diététique
 
 ## Planning et fiche
@@ -175,7 +207,7 @@ Une étape grossière d'un plat (préparation, cuisson) donnée avant la validat
 _Éviter_ : phase (seul, ambigu avec les titres de la fiche), tâche
 
 **Détail** :
-Ce que l'IA rédige après la validation : les étapes de la session de cuisine et ce qu'il reste à faire chaque soir.
+Ce que l'IA rédige après la validation : les étapes de la session de cuisine, ce qu'il reste à faire à chaque repas batch cook, et la recette des repas minute.
 _Éviter_ : recette détaillée, instructions
 
 **Étape** :
@@ -203,7 +235,7 @@ Une fiche bâtie sur les grandes phases, quand le détail est inutilisable.
 _Éviter_ : fiche dégradée
 
 **Dans la semaine** :
-Ce qu'il reste à faire chaque soir : la préparation à sortir, ce qu'on ajoute, la façon de réchauffer.
+Ce qu'il reste à faire à chaque repas batch cook : la préparation à sortir, ce qu'on ajoute, la façon de réchauffer.
 _Éviter_ : instructions du soir
 
 ## Courses et prix
