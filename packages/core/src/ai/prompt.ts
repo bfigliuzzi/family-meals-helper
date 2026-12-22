@@ -4,7 +4,6 @@ import type { Finding } from "../domain/finding.ts";
 import {
   DAYS,
   DAY_LABELS,
-  DEFAULT_PORTIONS,
   MEAL_TIMES,
   MEAL_TIME_LABELS,
   daysAfterSession,
@@ -42,7 +41,7 @@ export function buildSystemPrompt(
     "`requested` : true seulement pour un plat que la demande ou le nouveau message nomme (« un bœuf bourguignon »), false sinon.",
     "`note` : une ou deux phrases pour l'utilisateur, en français : ce que tu proposes ou ce que tu as changé. Si tu as dû changer un autre plat que celui visé, nomme-le et dis pourquoi.",
     `\`meals\` : le repas du plat, un seul par plat, pris dans les « Repas à couvrir » de la demande ; chaque repas de cette liste a exactement un plat. \`day\` : ${DAYS.join(", ")}. \`time\` : ${MEAL_TIMES.map((time) => `${time} (${MEAL_TIME_LABELS[time]})`).join(", ")}. Un déjeuner suit les mêmes règles qu'un dîner.`,
-    `Les « Repas à couvrir » de la demande l'emportent sur les consignes ci-dessus : ce sont les seuls jours et repas du menu. Les quantités d'un plat sont pour ${DEFAULT_PORTIONS} portions adultes pleines.`,
+    `Les « Repas à couvrir » de la demande l'emportent sur les consignes ci-dessus : ce sont les seuls jours et repas du menu. Chaque repas y est suivi de son nombre de portions adultes pleines : les quantités d'un plat sont pour toutes ses portions (la somme de ses repas).`,
     "`unit` : g, ml, piece.",
     "`form` : fresh, canned, frozen, dry.",
     `Emploie exactement un nom de la liste ci-dessous et mets \`category\` à null ; sinon donne \`category\` parmi : ${CATEGORIES.join(", ")}.`,
@@ -149,7 +148,7 @@ export function buildUserPrompt(input: {
         ];
   const meals = sortMeals(input.meals, input.sessionDay);
   lines.push(
-    `Repas à couvrir (${meals.length}), un plat chacun : ${meals.map((meal) => `${mealLabel(meal)} (${meal.day}, ${meal.time})`).join(" ; ")}.`,
+    `Repas à couvrir (${meals.length}), un plat chacun : ${meals.map((meal) => `${mealLabel(meal)} (${meal.day}, ${meal.time}) : ${meal.portions} portions`).join(" ; ")}.`,
     "Cette liste l'emporte sur les consignes, la demande et les messages : un autre nombre de repas ou d'autres jours écrits ne comptent pas.",
   );
   if (revision !== undefined && !sameMeals(revision.current, meals)) {

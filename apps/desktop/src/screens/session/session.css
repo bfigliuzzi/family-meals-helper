@@ -473,6 +473,14 @@
   min-height: 44px;
 }
 
+.fmh-meal-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 6px 0;
+}
+
 .fmh-meal-row .fmh-band {
   align-self: stretch;
   font-size: 14px;
@@ -484,4 +492,8 @@
 
 .fmh-settings-grid {
   grid-column: 1 / -1;
+}
+
+.fmh-portions {
+  width: max-content;
 }

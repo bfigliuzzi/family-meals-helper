@@ -137,6 +137,7 @@ export const TEXTS = {
     "Un plat épinglé ne peut pas être retiré par Claude. Quand Claude reconnaît un plat nommé dans votre demande, il l'épingle ; vérifiez les cases. Décochez « Épinglé » pour pouvoir retirer un plat.",
   avoidHelp: "Cliquez sur un ingrédient pour l'ajouter aux aliments à éviter.",
   sameDay: "Le jour même :",
+  durationNotRecalculated: "Portions changées : la durée affichée n'a pas été recalculée.",
   dishMore: "Ingrédients et appareils",
   findings: "Constats",
   noFinding: "Aucun constat détecté.",

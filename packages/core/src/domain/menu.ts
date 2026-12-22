@@ -9,6 +9,8 @@ export const COOKING_MODES = ["batch", "minute"] as const;
 export type CookingMode = (typeof COOKING_MODES)[number];
 // Portions adultes d'un repas quand l'utilisateur ne l'a pas boosté.
 export const DEFAULT_PORTIONS = 4;
+// Les portions que l'utilisateur peut donner à un repas : 4, ou davantage pour avoir des restes.
+export const PORTION_CHOICES: readonly number[] = [DEFAULT_PORTIONS, 6, 8, 10, 12];
 export const UNITS = ["g", "ml", "piece"] as const;
 export type Unit = (typeof UNITS)[number];
 
@@ -174,4 +176,42 @@ export function dinnersAfter(firstDay: Day, count: number): Meal[] {
 // Les plats sont désignés par une lettre : a, b, c…
 export function dishLetter(index: number): string {
   return String.fromCharCode(97 + index);
+}
+
+// Les portions adultes d'un plat : la somme de ses repas.
+export function dishPortions(dish: Dish): number {
+  return dish.meals.reduce((sum, meal) => sum + meal.portions, 0);
+}
+
+// « · 8 portions » derrière le nom d'un plat boosté ; rien pour un plat à 4 portions par repas.
+export function portionsNote(dish: Dish): string {
+  const boosted = dish.meals.some((meal) => meal.portions !== DEFAULT_PORTIONS);
+  return boosted ? ` · ${dishPortions(dish)} portions` : "";
+}
+
+// Une copie de `composed` (le menu tel que l'IA l'a donné) où chaque repas prend les portions de `meals`, et les
+// quantités suivent en proportion ; les pièces sont arrondies au-dessus. Toujours partir du menu de l'IA, jamais d'un
+// résultat déjà recalculé : les arrondis ne s'accumulent pas. Les durées des phases ne changent pas.
+export function withPortions(composed: Menu, meals: readonly Meal[]): Menu {
+  const portions = new Map(meals.map((meal) => [mealKey(meal), meal.portions]));
+  const resized = (meal: Meal): Meal => ({
+    ...meal,
+    portions: portions.get(mealKey(meal)) ?? meal.portions,
+  });
+  return {
+    dishes: composed.dishes.map((dish) => {
+      const [first, ...others] = dish.meals;
+      const scaled: Dish = { ...dish, meals: [resized(first), ...others.map(resized)] };
+      const factor = dishPortions(scaled) / dishPortions(dish);
+      if (factor === 1) return scaled;
+      return {
+        ...scaled,
+        ingredients: dish.ingredients.map((ingredient) => {
+          const qty = ingredient.qty * factor;
+          // La tolérance absorbe l'erreur des flottants (6 × 1,5 ne donne pas 10 pièces).
+          return { ...ingredient, qty: ingredient.unit === "piece" ? Math.ceil(qty - 1e-6) : qty };
+        }),
+      };
+    }),
+  };
 }

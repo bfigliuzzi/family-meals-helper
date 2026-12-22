@@ -1,10 +1,9 @@
 import type { Category } from "../domain/ingredient.ts";
 import type { Finding, RuleId } from "../domain/finding.ts";
-import { dishLetter, followingMeals, mealLabel } from "../domain/menu.ts";
+import { dishLetter, dishPortions, followingMeals, mealLabel } from "../domain/menu.ts";
 import type { Menu } from "../domain/menu.ts";
 import { containsWords } from "../ingredients/index-lookup.ts";
 import {
-  ADULT_PORTIONS,
   AROMATICS,
   CURED_MEAT_DISHES_MAX,
   CURED_MEAT_MAX_G_PER_ADULT,
@@ -26,6 +25,18 @@ function warning(rule: RuleId, dish: number | null, message: string): Finding {
 
 function gramsIn(profile: DishProfile, categories: readonly Category[]): number {
   return categories.reduce((sum, category) => sum + (profile.grams.get(category) ?? 0), 0);
+}
+
+// Les grammes par adulte sur tout le menu : plat par plat, avec ses portions réelles (conception §6.3).
+function gramsPerAdult(
+  menu: Menu,
+  profiles: readonly DishProfile[],
+  categories: readonly Category[],
+): number {
+  return profiles.reduce(
+    (sum, profile, i) => sum + gramsIn(profile, categories) / dishPortions(menu.dishes[i]!),
+    0,
+  );
 }
 
 function hasAny(profile: DishProfile, categories: readonly Category[]): boolean {
@@ -84,7 +95,7 @@ function checkMeat(menu: Menu, profiles: readonly DishProfile[]): Finding[] {
   const findings: Finding[] = [];
   const categories: Category[] = ["red-meat", "pork"];
   const total = profiles.reduce((sum, profile) => sum + gramsIn(profile, categories), 0);
-  const perAdult = total / ADULT_PORTIONS;
+  const perAdult = gramsPerAdult(menu, profiles, categories);
   if (perAdult > MEAT_MAX_G_PER_ADULT) {
     const contributors = profiles.flatMap((profile, i) =>
       gramsIn(profile, categories) > 0 ? [i] : [],
@@ -93,7 +104,7 @@ function checkMeat(menu: Menu, profiles: readonly DishProfile[]): Finding[] {
       capFinding(
         menu,
         "meat",
-        `Viande hors volaille : ${formatGrams(total)} g sur le menu, soit ${formatGrams(perAdult)} g par adulte ; au plus ${MEAT_MAX_G_PER_ADULT} g par adulte (${formatGrams(MEAT_MAX_G_PER_ADULT * ADULT_PORTIONS)} g sur le menu).`,
+        `Viande hors volaille : ${formatGrams(total)} g sur le menu, soit ${formatGrams(perAdult)} g par adulte ; au plus ${MEAT_MAX_G_PER_ADULT} g par adulte.`,
         contributors,
       ),
     );
@@ -127,7 +138,7 @@ function checkCuredMeat(menu: Menu, profiles: readonly DishProfile[]): Finding[]
     );
   }
   const total = profiles.reduce((sum, profile) => sum + gramsIn(profile, categories), 0);
-  const perAdult = total / ADULT_PORTIONS;
+  const perAdult = gramsPerAdult(menu, profiles, categories);
   if (perAdult > CURED_MEAT_MAX_G_PER_ADULT) {
     const contributors = profiles.flatMap((profile, i) =>
       gramsIn(profile, categories) > 0 ? [i] : [],
@@ -136,7 +147,7 @@ function checkCuredMeat(menu: Menu, profiles: readonly DishProfile[]): Finding[]
       capFinding(
         menu,
         "cured-meat",
-        `Charcuterie : ${formatGrams(total)} g sur le menu, soit ${formatGrams(perAdult)} g par adulte ; au plus ${CURED_MEAT_MAX_G_PER_ADULT} g par adulte (${formatGrams(CURED_MEAT_MAX_G_PER_ADULT * ADULT_PORTIONS)} g sur le menu).`,
+        `Charcuterie : ${formatGrams(total)} g sur le menu, soit ${formatGrams(perAdult)} g par adulte ; au plus ${CURED_MEAT_MAX_G_PER_ADULT} g par adulte.`,
         contributors,
       ),
     );

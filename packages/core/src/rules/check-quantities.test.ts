@@ -44,6 +44,18 @@ describe("checkQuantities", () => {
       },
     ]);
   });
+  it("compte les portions réelles du plat : booster seul n'avertit pas", () => {
+    const boosted = oneDish(item("bœuf à braiser", 1200));
+    boosted.dishes[0]!.meals[0].portions = 8;
+    expect(checkQuantities(boosted, ctx)).toEqual([]);
+    boosted.dishes[0]!.meals[0].portions = 12;
+    expect(checkQuantities(boosted, ctx)).toEqual([]);
+    const small = oneDish(item("bœuf à braiser", 600));
+    small.dishes[0]!.meals[0].portions = 12;
+    expect(checkQuantities(small, ctx)[0]?.message).toBe(
+      "viande : 600 g pour 12 portions, soit 50 g par adulte ; attendu 100 à 200 g.",
+    );
+  });
   it("ne dit rien d'un hachis aux pois chiches en conserve (800 g), au thon en conserve (300 g) et aux carottes (300 g)", () => {
     const menu = oneDish(
       item("pois chiche", 800, { form: "canned" }),

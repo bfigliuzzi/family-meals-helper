@@ -9,6 +9,7 @@ import {
 } from "core";
 import type { Day, Meal, MealSlot, MealTime } from "core";
 import { useId } from "react";
+import { PortionsSelect } from "./PortionsSelect.tsx";
 import { DayBand } from "../../ui/week.tsx";
 import { capitalized, TEXTS } from "./texts.ts";
 
@@ -19,15 +20,17 @@ export function MealGrid({
   meals,
   disabled,
   onToggle,
+  onPortions,
 }: {
   firstDay: Day;
   meals: readonly Meal[];
   disabled: boolean;
   onToggle: (day: Day, time: MealTime) => void;
+  onPortions: (day: Day, time: MealTime, portions: number) => void;
 }) {
   const labelId = useId();
   const hintId = useId();
-  const checked = new Set(meals.map(mealKey));
+  const checked = new Map(meals.map((meal) => [mealKey(meal), meal]));
   const full = meals.length >= MAX_BATCH_MEALS;
   const days = new Map<Day, MealSlot[]>();
   for (const slot of periodMeals(firstDay)) {
@@ -46,19 +49,31 @@ export function MealGrid({
           <li key={day} className="fmh-meal-row">
             <DayBand day={day} />
             {slots.map((slot) => {
-              const isChecked = checked.has(mealKey(slot));
+              const meal = checked.get(mealKey(slot));
+              const isChecked = meal !== undefined;
               return (
-                <Checkbox
-                  key={slot.time}
-                  color="ink"
-                  label={capitalized(MEAL_TIME_LABELS[slot.time])}
-                  aria-label={capitalized(mealLabel(slot))}
-                  checked={isChecked}
-                  disabled={disabled || (!isChecked && (full || !canBatchCook(firstDay, slot)))}
-                  onChange={() => {
-                    onToggle(slot.day, slot.time);
-                  }}
-                />
+                <div key={slot.time} className="fmh-meal-cell">
+                  <Checkbox
+                    color="ink"
+                    label={capitalized(MEAL_TIME_LABELS[slot.time])}
+                    aria-label={capitalized(mealLabel(slot))}
+                    checked={isChecked}
+                    disabled={disabled || (!isChecked && (full || !canBatchCook(firstDay, slot)))}
+                    onChange={() => {
+                      onToggle(slot.day, slot.time);
+                    }}
+                  />
+                  {meal !== undefined && (
+                    <PortionsSelect
+                      label={`Portions du ${mealLabel(slot)}`}
+                      portions={meal.portions}
+                      disabled={disabled}
+                      onChange={(portions) => {
+                        onPortions(slot.day, slot.time, portions);
+                      }}
+                    />
+                  )}
+                </div>
               );
             })}
           </li>

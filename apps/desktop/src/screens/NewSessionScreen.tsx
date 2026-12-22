@@ -250,6 +250,9 @@ export function NewSessionScreen({
                   onToggle={(day, time) => {
                     session.toggleMeal(day, time);
                   }}
+                  onPortions={(day, time, portions) => {
+                    session.setPortions(day, time, portions);
+                  }}
                 />
               </div>
               <NumberInput

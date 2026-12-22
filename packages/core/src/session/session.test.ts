@@ -991,3 +991,59 @@ describe("champs", () => {
     expect(snap.outcomes).toBe(1);
   });
 });
+
+describe("portions boostées (§5.3)", () => {
+  const eggs = faulty({
+    name: "œuf",
+    qty: 5,
+    unit: "piece",
+    form: "fresh",
+    category: null,
+    sameDay: false,
+  });
+  const quantities = (h: Harness) =>
+    snapshotOf(h).current?.menu.dishes[0]?.ingredients.map((ingredient) => ingredient.qty);
+
+  it("`setPortions` règle un repas de la grille, limité à 4, 6, 8, 10 et 12", async () => {
+    const h = await harness([valid()]);
+    for (const portions of [6, 5, 14, 2, 0]) h.session.setPortions("mon", "dinner", portions);
+    expect(snapshotOf(h).meals[0]?.portions).toBe(6);
+    await h.say(FIRST);
+    expect(h.calls[0]?.user).toContain("dîner de lundi (mon, dinner) : 6 portions");
+  });
+
+  it("recalcule le menu affiché sans appel, pièces au-dessus, et revient aux quantités de l'IA", async () => {
+    const h = await harness([eggs]);
+    await h.say(FIRST);
+    const given = quantities(h);
+    const calls = h.calls.length;
+    h.session.setPortions("mon", "dinner", 6);
+    expect(quantities(h)).toEqual([900, 900, 450, 8]);
+    expect(snapshotOf(h).current?.menu.dishes[0]?.meals[0].portions).toBe(6);
+    expect(snapshotOf(h).current?.meals[0]?.portions).toBe(6);
+    expect(snapshotOf(h).current?.rescaled).toBe(true);
+    h.session.setPortions("mon", "dinner", 10);
+    expect(quantities(h)).toEqual([1500, 1500, 750, 13]);
+    h.session.setPortions("mon", "dinner", 4);
+    expect(quantities(h)).toEqual(given);
+    expect(snapshotOf(h).current?.rescaled).toBe(false);
+    expect(h.calls).toHaveLength(calls);
+  });
+
+  it("refait les contrôles sur les quantités recalculées : booster seul n'avertit pas", async () => {
+    const h = await harness([valid()]);
+    await h.say(FIRST);
+    const findings = snapshotOf(h).current?.check.findings;
+    h.session.setPortions("wed", "dinner", 12);
+    expect(snapshotOf(h).current?.check.findings).toEqual(findings);
+  });
+
+  it("un repas décoché puis recoché garde les portions du menu affiché", async () => {
+    const h = await harness([valid()]);
+    await h.say(FIRST);
+    h.session.setPortions("mon", "dinner", 8);
+    h.session.toggleMeal("mon", "dinner");
+    h.session.toggleMeal("mon", "dinner");
+    expect(snapshotOf(h).meals[0]?.portions).toBe(8);
+  });
+});

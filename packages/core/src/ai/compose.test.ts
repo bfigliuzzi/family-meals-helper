@@ -1027,7 +1027,7 @@ describe("la grille des repas", () => {
     const { model, prompts } = fakeModel([reply(asReply(balancedMenu()))]);
     await composeMenu({ ...fourDinners, sessionDay: "wed", maxAttempts: 1 }, deps(model));
     expect(prompts[0]?.user).toContain(
-      "Repas à couvrir (4), un plat chacun : dîner de jeudi (thu, dinner) ; dîner de vendredi (fri, dinner) ; dîner de samedi (sat, dinner) ; dîner de dimanche (sun, dinner).",
+      "Repas à couvrir (4), un plat chacun : dîner de jeudi (thu, dinner) : 4 portions ; dîner de vendredi (fri, dinner) : 4 portions ; dîner de samedi (sat, dinner) : 4 portions ; dîner de dimanche (sun, dinner) : 4 portions.",
     );
   });
 
