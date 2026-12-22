@@ -86,10 +86,10 @@ export const TEXTS = {
   dayChanged: "Premier jour changé : pris en compte au prochain message et à la validation.",
   gridLabel: "Repas à couvrir",
   gridHint:
-    "De 1 à 10 repas, chacun avec son plat : 5 au plus en batch cook, les autres en minute, cuisinés juste avant de manger. Le déjeuner du premier jour n'est possible qu'en minute. Seule cette grille fixe les repas : un nombre ou un jour écrit dans la demande ne compte pas.",
+    "De 1 à 10 repas, en batch cook ou en minute (cuisiné juste avant de manger). Au-delà de 5 repas en batch cook, Claude ressert certains plats : un plat sert à 2 repas au plus, jamais deux repas qui se suivent. Un repas minute a toujours son propre plat. Le déjeuner du premier jour n'est possible qu'en minute. Seule cette grille fixe les repas : un nombre ou un jour écrit dans la demande ne compte pas.",
   gridExpress: `Express : ${String(EXPRESS_MAX_ATTENDED_MINUTES)} min de préparation au plus, à table en ${String(EXPRESS_MAX_MINUTES)} min au plus.`,
   gridFull: "10 repas cochés : décochez-en un pour en choisir un autre.",
-  gridBatchFull: "5 repas en batch cook : un repas de plus sera en minute.",
+  gridShared: "Plus de 5 repas en batch cook : Claude ressert certains plats.",
   gridEmpty: "Cochez au moins un repas.",
   budgetLabel: "Budget max (€)",
   budgetHint: "Facultatif. Vide : pas de plafond.",

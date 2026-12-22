@@ -36,8 +36,12 @@
   background: #fff6e5;
 }
 
-.fmh-band {
+.fmh-bands {
   display: grid;
+  grid-auto-rows: 1fr;
+}
+
+.fmh-band {
   place-content: center;
   justify-items: center;
   line-height: 1.1;

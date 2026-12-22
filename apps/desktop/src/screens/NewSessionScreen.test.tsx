@@ -346,13 +346,14 @@ describe("grille des repas", () => {
     ]);
   });
 
-  it("au-delà de 5 en batch cook, un repas coché est en minute ; à zéro, l'envoi est refusé", async () => {
+  it("au-delà de 5 repas, en coche en batch cook et dit que des plats seront resservis ; à zéro, l'envoi est refusé", async () => {
     const { user, model } = setup([MENU]);
     await ready();
-    expect(screen.getByText(/5 repas en batch cook/)).toBeTruthy();
     await user.click(mealBox("Déjeuner de lundi"));
-    expect(modeOf("déjeuner de lundi").value).toBe("minute");
+    expect(modeOf("déjeuner de lundi").value).toBe("batch");
+    expect(screen.getByText(/^Plus de 5 repas en batch cook/)).toBeTruthy();
     await user.click(mealBox("Déjeuner de lundi"));
+    expect(screen.queryByText(/^Plus de 5 repas en batch cook/)).toBeNull();
     for (const day of ["lundi", "mardi", "mercredi", "jeudi", "vendredi"]) {
       await user.click(mealBox(`Dîner de ${day}`));
     }
@@ -360,6 +361,29 @@ describe("grille des repas", () => {
     await user.click(sendButton());
     expect(await screen.findAllByText("Cochez au moins un repas.")).not.toHaveLength(0);
     expect(model.calls).toHaveLength(0);
+  });
+
+  it("montre les deux repas d'un plat sur le menu, avec les portions de chacun", async () => {
+    const reply = {
+      ...menuReply,
+      dishes: menuReply.dishes.map((dish, index) =>
+        index === 0 ? { ...dish, meals: [...dish.meals, { day: "fri", time: "lunch" }] } : dish,
+      ),
+    };
+    const { user } = setup([JSON.stringify(reply)]);
+    await ready();
+    await user.click(mealBox("Déjeuner de vendredi"));
+    await say(user, "un menu");
+    expect(screen.getByText(/^Dîner de lundi et déjeuner de vendredi · /)).toBeTruthy();
+    expect(screen.getByLabelText("Portions du dîner de lundi, plat a")).toBeTruthy();
+    expect(screen.getByLabelText("Portions du déjeuner de vendredi, plat a")).toBeTruthy();
+    // Cabillaud et poireaux se gardent 2 j : seule la part du vendredi est à congeler.
+    expect(
+      screen.getByText(/À congeler : la part du déjeuner de vendredi/, {
+        selector: "summary span",
+      }),
+    ).toBeTruthy();
+    expect(screen.getAllByRole("heading", { name: FIRST_DISH })).toHaveLength(1);
   });
 
   it("sans batch cook, compose et modifie sans un mot sur une session", async () => {

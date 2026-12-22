@@ -1,7 +1,7 @@
 import { MantineProvider } from "@mantine/core";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { minuteMeal, serializeHistoryEntry } from "core";
+import { batchMeal, minuteMeal, serializeHistoryEntry } from "core";
 import type { HistoryEntry, HistoryRow, HistoryStore, Meal } from "core";
 import { describe, expect, it, vi } from "vitest";
 import { PDF_GONE, fakeHistoryStore } from "../test/fakes.ts";
@@ -492,5 +492,22 @@ describe("repas express", () => {
     setup([rowOf(1, { menu })]);
     expect(await screen.findByText(`${FIRST_DISH} · express`)).toBeTruthy();
     expect(screen.getAllByText(/· express/)).toHaveLength(1);
+  });
+});
+
+describe("un plat servi à deux repas", () => {
+  it("montre ses deux repas, dans l'ordre, sur une seule ligne, et compte les repas", async () => {
+    const [first, ...others] = MENU.dishes;
+    const menu = {
+      dishes: [
+        { ...first!, meals: [batchMeal("fri", "lunch"), batchMeal("mon")] as [Meal, Meal] },
+        ...others,
+      ],
+    };
+    setup([rowOf(1, { menu })]);
+    const row = (await screen.findByText(FIRST_DISH)).closest("li")!;
+    expect(row.textContent).toMatch(/lundi.*dîner.*vendredi.*déjeuner/);
+    expect(screen.getAllByText(FIRST_DISH)).toHaveLength(1);
+    expect(screen.getByText("Session le dimanche · 6 repas")).toBeTruthy();
   });
 });

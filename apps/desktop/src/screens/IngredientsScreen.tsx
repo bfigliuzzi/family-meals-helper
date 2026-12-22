@@ -15,6 +15,7 @@ import {
   buildIngredientIndex,
   checklistCost,
   dishLetter,
+  orderedMeals,
   isValidManualKey,
   printable,
   readChecked,
@@ -173,17 +174,21 @@ function ChecklistView({
             Demande : « {request} »
           </Text>
           <WeekGrid label={TEXTS.menuOfList} dense>
-            {entry.menu.dishes.map((dish, at) => (
-              <WeekRow
-                key={`${String(at)}-${dish.name}`}
-                day={dish.meals[0].day}
-                time={dish.meals[0].time}
-              >
-                <Text size="sm" fw={700}>
-                  {dishLetter(at)}. {printable(dish.name)}
-                </Text>
-              </WeekRow>
-            ))}
+            {entry.menu.dishes.map((dish, at) => {
+              const [first, ...also] = orderedMeals(dish, entry.sessionDay);
+              return (
+                <WeekRow
+                  key={`${String(at)}-${dish.name}`}
+                  day={first.day}
+                  time={first.time}
+                  also={also}
+                >
+                  <Text size="sm" fw={700}>
+                    {dishLetter(at)}. {printable(dish.name)}
+                  </Text>
+                </WeekRow>
+              );
+            })}
           </WeekGrid>
         </Stack>
       </Paper>

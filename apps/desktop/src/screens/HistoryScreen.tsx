@@ -1,5 +1,5 @@
 import { Alert, Badge, Button, Group, Loader, Paper, Stack, Text, Title } from "@mantine/core";
-import { dishLetter, expressNote, portionsNote, printable, readHistory } from "core";
+import { dishLetter, orderedMeals, expressNote, portionsNote, printable, readHistory } from "core";
 import type { HistoryItem, HistoryStore } from "core";
 import { PdfActions } from "./history/PdfActions.tsx";
 import { useLatestRead } from "../useLatestRead.ts";
@@ -60,19 +60,23 @@ function EntryCard({
           Demande : « {request} »
         </Text>
         <WeekGrid label={`Plats du ${fullDate(entry.date)}`} dense>
-          {entry.menu.dishes.map((dish, index) => (
-            <WeekRow
-              key={`${String(index)}-${dish.name}`}
-              day={dish.meals[0].day}
-              time={dish.meals[0].time}
-            >
-              <Text size="sm" fw={700}>
-                {dishLetter(index)}. {printable(dish.name)}
-                {expressNote(dish)}
-                {portionsNote(dish)}
-              </Text>
-            </WeekRow>
-          ))}
+          {entry.menu.dishes.map((dish, index) => {
+            const [first, ...also] = orderedMeals(dish, entry.sessionDay);
+            return (
+              <WeekRow
+                key={`${String(index)}-${dish.name}`}
+                day={first.day}
+                time={first.time}
+                also={also}
+              >
+                <Text size="sm" fw={700}>
+                  {dishLetter(index)}. {printable(dish.name)}
+                  {expressNote(dish)}
+                  {portionsNote(dish)}
+                </Text>
+              </WeekRow>
+            );
+          })}
         </WeekGrid>
         <PdfActions
           dateText={longDate(entry.date)}

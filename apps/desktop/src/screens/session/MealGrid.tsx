@@ -4,7 +4,7 @@ import {
   MAX_BATCH_MEALS,
   MAX_MEALS,
   MEAL_TIME_LABELS,
-  canBecomeBatch,
+  canBatchCook,
   mealKey,
   mealLabel,
   periodMeals,
@@ -46,8 +46,8 @@ export function MealGrid({
       ? TEXTS.gridEmpty
       : full
         ? TEXTS.gridFull
-        : batch >= MAX_BATCH_MEALS
-          ? TEXTS.gridBatchFull
+        : batch > MAX_BATCH_MEALS
+          ? TEXTS.gridShared
           : "";
   const days = new Map<Day, MealSlot[]>();
   for (const slot of periodMeals(firstDay)) {
@@ -87,7 +87,7 @@ export function MealGrid({
                       data={COOKING_MODES.map((mode) => ({
                         value: mode,
                         label: MODE_LABELS[mode],
-                        disabled: mode === "batch" && !canBecomeBatch(firstDay, meals, slot),
+                        disabled: mode === "batch" && !canBatchCook(firstDay, slot),
                       }))}
                       value={meal.mode}
                       disabled={disabled}

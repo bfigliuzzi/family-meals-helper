@@ -81,24 +81,36 @@ export function PinToggle({
   );
 }
 
-// Une ligne de la grille de la semaine : la bande du repas, puis le contenu. Les lignes s'empilent dans `WeekGrid`, qui
+// Une ligne de la grille de la semaine : la bande du repas (une par repas quand le plat en sert deux), puis le contenu. Les lignes s'empilent dans `WeekGrid`, qui
 // porte le cadre d'encre.
 export function WeekRow({
   day,
   time,
+  also = [],
   children,
   aside,
   highlighted = false,
 }: {
   day: Day;
   time?: MealTime;
+  // Les autres repas du même plat, après le premier.
+  also?: readonly { day: Day; time: MealTime }[];
   children: ReactNode;
   aside?: ReactNode;
   highlighted?: boolean;
 }) {
   return (
     <li className="fmh-row" data-highlighted={highlighted || undefined}>
-      <DayBand day={day} {...(time === undefined ? {} : { time })} />
+      {also.length === 0 ? (
+        <DayBand day={day} {...(time === undefined ? {} : { time })} />
+      ) : (
+        <div className="fmh-bands">
+          <DayBand day={day} {...(time === undefined ? {} : { time })} />
+          {also.map((meal) => (
+            <DayBand key={`${meal.day}-${meal.time}`} day={meal.day} time={meal.time} />
+          ))}
+        </div>
+      )}
       <div className="fmh-row-body">{children}</div>
       {aside !== undefined && <div className="fmh-row-aside">{aside}</div>}
     </li>

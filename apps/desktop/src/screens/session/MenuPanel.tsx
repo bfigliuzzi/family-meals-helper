@@ -12,6 +12,9 @@ import {
   checkBudget,
   dishKey,
   dishLetter,
+  dishMealsLabel,
+  frozenShare,
+  orderedMeals,
   mealKey,
   isExpressMeal,
   mealLabel,
@@ -25,6 +28,7 @@ import {
 } from "core";
 import type {
   CurrentMenu,
+  Day,
   Dish,
   DishKeeping,
   Finding,
@@ -90,6 +94,7 @@ function DishRow({
   dish,
   index,
   keeping,
+  sessionDay,
   pinned,
   locked,
   session,
@@ -99,6 +104,7 @@ function DishRow({
   dish: Dish;
   index: number;
   keeping: DishKeeping | undefined;
+  sessionDay: Day;
   pinned: boolean;
   locked: boolean;
   session: Session;
@@ -112,22 +118,26 @@ function DishRow({
   const renderIngredient = (item: MenuIngredient, position: number) => (
     <AvoidIngredient key={position} ingredient={item} settings={settings} onAvoided={onAvoided} />
   );
+  const meals = orderedMeals(dish, sessionDay);
+  const [first, ...also] = meals;
+  const share = frozenShare(dish, keeping);
   const keepingText = [
-    capitalized(mealLabel(dish.meals[0])),
+    capitalized(dishMealsLabel(dish, sessionDay)),
     dish.meals[0].mode !== "minute"
       ? null
       : isExpressMeal(dish.meals[0])
         ? "Repas minute express"
         : "Repas minute",
     keeping?.fridgeDays == null ? null : `Se garde ${String(keeping.fridgeDays)} j au frigo`,
-    keeping?.toFreeze === true ? "À congeler" : null,
+    keeping?.toFreeze !== true ? null : share === null ? "À congeler" : `À congeler : ${share}`,
   ]
     .filter((part) => part !== null)
     .join(" · ");
   return (
     <WeekRow
-      day={dish.meals[0].day}
-      time={dish.meals[0].time}
+      day={first.day}
+      time={first.time}
+      also={also}
       highlighted={pinned}
       aside={
         <PinToggle
@@ -141,12 +151,12 @@ function DishRow({
       }
     >
       <div className="fmh-dish-title">
-        <DishMark index={index} day={dish.meals[0].day} />
+        <DishMark index={index} day={first.day} />
         <Text component="h4" fw={800} fz={17} lh={1.25} style={{ overflowWrap: "anywhere" }}>
           <span className="fmh-visually-hidden">{dishLetter(index)}.</span> {printable(dish.name)}
         </Text>
       </div>
-      {dish.meals.map((meal) => (
+      {meals.map((meal) => (
         <PortionsSelect
           key={mealKey(meal)}
           label={`Portions du ${mealLabel(meal)}, plat ${dishLetter(index)}`}
@@ -399,6 +409,7 @@ function CurrentMenuView({
               dish={dish}
               index={index}
               keeping={check.keeping[index]}
+              sessionDay={current.sessionDay}
               pinned={snapshot.pinned.some((pin) => dishKey(pin) === dishKey(dish.name))}
               locked={isSessionBusy(snapshot)}
               session={session}

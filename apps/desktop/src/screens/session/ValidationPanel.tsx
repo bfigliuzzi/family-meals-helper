@@ -1,6 +1,14 @@
 import { Alert, Box, Button, Group, List, Loader, Paper, Stack, Text, Title } from "@mantine/core";
 import { WeekGrid, WeekRow } from "../../ui/week.tsx";
-import { dishLetter, durationText, monthName, portionsNote, printable, hasSession } from "core";
+import {
+  dishLetter,
+  orderedMeals,
+  durationText,
+  monthName,
+  portionsNote,
+  printable,
+  hasSession,
+} from "core";
 import type { HistoryStore, Session, Validation, ValidatedMenu } from "core";
 import { useEffect, useRef } from "react";
 import { PdfActions } from "../history/PdfActions.tsx";
@@ -36,18 +44,22 @@ function Recall({ validated }: { validated: ValidatedMenu }) {
         · validé le {longDate(validated.date)}
       </Text>
       <WeekGrid label="Menu validé" dense>
-        {validated.menu.dishes.map((dish, index) => (
-          <WeekRow
-            key={`${String(index)}-${dish.name}`}
-            day={dish.meals[0].day}
-            time={dish.meals[0].time}
-          >
-            <Text size="sm" fw={700}>
-              {dishLetter(index)}. {printable(dish.name)}
-              {portionsNote(dish)}
-            </Text>
-          </WeekRow>
-        ))}
+        {validated.menu.dishes.map((dish, index) => {
+          const [first, ...also] = orderedMeals(dish, validated.sessionDay);
+          return (
+            <WeekRow
+              key={`${String(index)}-${dish.name}`}
+              day={first.day}
+              time={first.time}
+              also={also}
+            >
+              <Text size="sm" fw={700}>
+                {dishLetter(index)}. {printable(dish.name)}
+                {portionsNote(dish)}
+              </Text>
+            </WeekRow>
+          );
+        })}
       </WeekGrid>
     </Stack>
   );
