@@ -99,6 +99,8 @@ describe("checkMenuShape", () => {
   it("signale un plat à un repas qui n'est pas coché", () => {
     const extra = { ...dish("sat"), meals: [batchMeal("sat", "lunch")] satisfies [Meal] };
     expect(checkMenuShape({ dishes: [...goodMenu.dishes, extra] }, ctx)).toEqual([
+      // Un sixième plat en batch cook dépasse aussi la borne des 5.
+      expect.objectContaining({ message: "Le menu a 6 plats en batch cook ; 5 au plus." }),
       expect.objectContaining({
         level: "error",
         rule: "menu-shape",

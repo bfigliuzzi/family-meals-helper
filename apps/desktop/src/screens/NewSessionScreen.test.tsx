@@ -320,8 +320,12 @@ describe("résultat", () => {
   });
 });
 
+function modeOf(meal: string): HTMLSelectElement {
+  return screen.getByRole("combobox", { name: `Mode du ${meal}` });
+}
+
 describe("grille des repas", () => {
-  it("va du premier jour au cinquième jour suivant, sans déjeuner le premier jour", async () => {
+  it("va du premier jour au cinquième jour suivant, à deux repas par jour", async () => {
     const { user } = setup([MENU]);
     await ready();
     await user.selectOptions(screen.getByRole("combobox", { name: "Premier jour" }), "Jeudi");
@@ -331,7 +335,6 @@ describe("grille des repas", () => {
     expect(names).toHaveLength(12);
     expect(names[0]).toBe("Déjeuner de jeudi");
     expect(names.at(-1)).toBe("Dîner de mardi");
-    expect(mealBox("Déjeuner de jeudi").disabled).toBe(true);
     // Jeudi est devenu le premier jour : vendredi à mardi restent cochés (dîners de vendredi, lundi et mardi).
     expect(checkedMeals()).toEqual([
       "Dîner de jeudi",
@@ -341,19 +344,46 @@ describe("grille des repas", () => {
     ]);
   });
 
-  it("à 5 repas cochés, les autres cases sont désactivées ; à zéro, l'envoi est refusé", async () => {
+  it("au-delà de 5 en batch cook, un repas coché est en minute ; à zéro, l'envoi est refusé", async () => {
     const { user, model } = setup([MENU]);
     await ready();
-    expect(mealBox("Déjeuner de lundi").disabled).toBe(true);
-    expect(screen.getByText(/5 repas cochés/)).toBeTruthy();
+    expect(screen.getByText(/5 repas en batch cook/)).toBeTruthy();
+    await user.click(mealBox("Déjeuner de lundi"));
+    expect(modeOf("déjeuner de lundi").value).toBe("minute");
+    await user.click(mealBox("Déjeuner de lundi"));
     for (const day of ["lundi", "mardi", "mercredi", "jeudi", "vendredi"]) {
       await user.click(mealBox(`Dîner de ${day}`));
     }
-    expect(mealBox("Déjeuner de lundi").disabled).toBe(false);
     await type(user, "un menu");
     await user.click(sendButton());
     expect(await screen.findAllByText("Cochez au moins un repas.")).not.toHaveLength(0);
     expect(model.calls).toHaveLength(0);
+  });
+
+  it("choisit le mode de chaque repas ; sans batch cook, l'envoi est refusé", async () => {
+    const { user, model } = setup([MENU]);
+    await ready();
+    await user.click(mealBox("Déjeuner de dimanche"));
+    expect(modeOf("déjeuner de dimanche").value).toBe("minute");
+    expect(modeOf("dîner de lundi").value).toBe("batch");
+    for (const day of ["lundi", "mardi", "mercredi", "jeudi", "vendredi"]) {
+      await user.selectOptions(modeOf(`dîner de ${day}`), "Minute");
+    }
+    await type(user, "un menu");
+    await user.click(sendButton());
+    expect(await screen.findAllByText("Gardez au moins un repas en batch cook.")).not.toHaveLength(
+      0,
+    );
+    expect(model.calls).toHaveLength(0);
+  });
+
+  it("signale qu'un mode changé compte au prochain message", async () => {
+    const { user } = setup([MENU]);
+    await ready();
+    await say(user, "un menu");
+    await screen.findByRole("heading", { name: "Constats" });
+    await user.selectOptions(modeOf("dîner de lundi"), "Minute");
+    expect(screen.getByText(/Grille changée/)).toBeTruthy();
   });
 });
 

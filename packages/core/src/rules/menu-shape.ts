@@ -1,10 +1,11 @@
 import { isBlankWhenPrinted } from "../ai/printable.ts";
 import type { Finding } from "../domain/finding.ts";
 import type { Category } from "../domain/ingredient.ts";
-import { mealKey, mealLabel, sortMeals } from "../domain/menu.ts";
+import { MAX_BATCH_MEALS, isMinuteDish, mealKey, mealLabel, sortMeals } from "../domain/menu.ts";
 import type { Menu } from "../domain/menu.ts";
 import { lightNormalize } from "../ingredients/normalize.ts";
 import type { CheckContext } from "./context.ts";
+import { MAX_SESSION_PHASES } from "../scheduling/plan-session.ts";
 import { categoryOf } from "./dish-profile.ts";
 
 const NUMBER_WORDS: Record<string, number> = { un: 1, deux: 2, trois: 3, quatre: 4, cinq: 5 };
@@ -41,6 +42,37 @@ function error(dish: number | null, ingredient: string | null, message: string):
   return { level: "error", rule: "menu-shape", dish, ingredient, message };
 }
 
+const MODE_TEXTS = { batch: "en batch cook", minute: "en repas minute" } as const;
+
+// Les bornes qui portent sur le menu entier. `checkSession` borne déjà les phases de la session ; ici, celles du menu
+// quand des repas minute s'y ajoutent.
+function sizeFindings(menu: Menu): Finding[] {
+  const findings: Finding[] = [];
+  const batch = menu.dishes.filter((dish) => !isMinuteDish(dish));
+  if (batch.length > MAX_BATCH_MEALS) {
+    findings.push(
+      error(
+        null,
+        null,
+        `Le menu a ${batch.length} plats en batch cook ; ${MAX_BATCH_MEALS} au plus.`,
+      ),
+    );
+  }
+  const count = (dishes: Menu["dishes"]): number =>
+    dishes.reduce((total, dish) => total + dish.phases.length, 0);
+  const all = count(menu.dishes);
+  if (all > MAX_SESSION_PHASES && count(batch) <= MAX_SESSION_PHASES) {
+    findings.push(
+      error(
+        null,
+        null,
+        `Le menu a ${all} phases ; ${MAX_SESSION_PHASES} au plus. Donne seulement les grandes phases de chaque plat.`,
+      ),
+    );
+  }
+  return findings;
+}
+
 export function checkMenuShape(menu: Menu, ctx: CheckContext): Finding[] {
   const findings: Finding[] = [];
   if (menu.dishes.length === 0) {
@@ -49,15 +81,26 @@ export function checkMenuShape(menu: Menu, ctx: CheckContext): Finding[] {
   }
   // Le menu couvre exactement la grille : chaque repas coché a un plat, et aucun autre repas n'en a.
   const wanted = sortMeals(ctx.meals, ctx.sessionDay);
-  const wantedKeys = new Set(wanted.map(mealKey));
+  const grid = new Map(wanted.map((meal) => [mealKey(meal), meal]));
+  findings.push(...sizeFindings(menu));
   const covered = new Set<string>();
   for (const [index, dish] of menu.dishes.entries()) {
     for (const meal of dish.meals) {
       const key = mealKey(meal);
-      if (!wantedKeys.has(key)) {
+      const asked = grid.get(key);
+      if (asked === undefined) {
         findings.push(error(index, null, `Le ${mealLabel(meal)} n'est pas un repas à couvrir.`));
       } else if (covered.has(key)) {
         findings.push(error(index, null, `Le ${mealLabel(meal)} est déjà pris par un autre plat.`));
+      } else if (asked.mode !== meal.mode) {
+        // La grille a changé depuis la composition : le plat n'a pas été écrit pour ce mode.
+        findings.push(
+          error(
+            index,
+            null,
+            `Le ${mealLabel(meal)} est à cuisiner ${MODE_TEXTS[asked.mode]}, pas ${MODE_TEXTS[meal.mode]}.`,
+          ),
+        );
       }
       covered.add(key);
     }

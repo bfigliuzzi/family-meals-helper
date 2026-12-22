@@ -737,7 +737,7 @@ describe("épinglage et révision", () => {
       });
       const fake = fakeModel([replyOf(() => {})]);
       await expect(reviseMenu({ ...revise, current: six }, deps(fake.model))).rejects.toThrow(
-        "de 1 à 5 repas",
+        "de 1 à 10 repas",
       );
       expect(fake.prompts).toHaveLength(0);
     });
@@ -746,7 +746,7 @@ describe("épinglage et révision", () => {
       const fake = fakeModel([replyOf(() => {})]);
       await expect(
         reviseMenu({ ...revise, current: { dishes: [] } }, deps(fake.model)),
-      ).rejects.toThrow("de 1 à 5 repas");
+      ).rejects.toThrow("de 1 à 10 repas");
       expect(fake.prompts).toHaveLength(0);
     });
 
@@ -1040,13 +1040,13 @@ describe("la grille des repas", () => {
 
   it.each([
     ["vide", []],
-    ["de 6 repas", [...dinnersAfter("sun", 5), batchMeal("sat", "lunch")]],
+    ["de 6 repas en batch cook", [...dinnersAfter("sun", 5), batchMeal("sat", "lunch")]],
     ["avec deux fois le même repas", [batchMeal("mon"), batchMeal("mon")]],
     ["avec le déjeuner du premier jour", [batchMeal("sun", "lunch")]],
     ["avec un repas hors de la période", [batchMeal("sat")]],
   ])("refuse avant tout appel une grille %s", async (_, meals) => {
     const { model, prompts } = fakeModel([reply(asReply(balancedMenu()))]);
-    await expect(composeMenu({ ...input, meals }, deps(model))).rejects.toThrow("de 1 à 5 repas");
+    await expect(composeMenu({ ...input, meals }, deps(model))).rejects.toThrow("de 1 à 10 repas");
     expect(prompts).toHaveLength(0);
   });
 });

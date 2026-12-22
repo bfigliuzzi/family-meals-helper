@@ -1,7 +1,13 @@
 import { CATEGORY_LABELS, FORM_LABELS } from "../domain/ingredient.ts";
 import type { Category } from "../domain/ingredient.ts";
 import type { Finding } from "../domain/finding.ts";
-import { daysAfterSession, followingMeals, mealLabel, sortMeals } from "../domain/menu.ts";
+import {
+  daysAfterSession,
+  followingMeals,
+  isMinuteDish,
+  mealLabel,
+  sortMeals,
+} from "../domain/menu.ts";
 import type { Day, Dish, Meal, Menu, MenuIngredient } from "../domain/menu.ts";
 import { containsWords } from "../ingredients/index-lookup.ts";
 import type { IngredientIndex } from "../ingredients/index-lookup.ts";
@@ -224,9 +230,13 @@ function orderFinding(
   ctx: CheckContext,
   traits: readonly DishTraits[],
 ): Finding | null {
-  const order = menu.dishes.map((_, i) => i);
+  // Seuls les plats batch cook se déplacent, entre repas batch cook.
+  const order = menu.dishes.flatMap((dish, i) => (isMinuteDish(dish) ? [] : [i]));
   const currentMeals = menu.dishes.map((dish) => dish.meals[0]);
-  const meals = sortMeals(currentMeals, ctx.sessionDay);
+  const meals = sortMeals(
+    order.map((i) => currentMeals[i]!),
+    ctx.sessionDay,
+  );
   order.sort((a, b) => {
     const left = traits[a]!;
     const right = traits[b]!;
@@ -239,7 +249,7 @@ function orderFinding(
   const servedOn = (meal: Meal): number => daysAfterSession(ctx.sessionDay, meal.day);
   const currentServed = currentMeals.map(servedOn);
   const current = scoreOf(traits, currentServed);
-  const candidateMeals = new Array<Meal>(menu.dishes.length);
+  const candidateMeals: Meal[] = [...currentMeals];
   for (const [position, dishIndex] of order.entries()) {
     candidateMeals[dishIndex] = meals[position]!;
   }

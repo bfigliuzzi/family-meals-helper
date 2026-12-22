@@ -43,6 +43,7 @@ export function buildSystemPrompt(
     "`note` : une ou deux phrases pour l'utilisateur, en français : ce que tu proposes ou ce que tu as changé. Si tu as dû changer un autre plat que celui visé, nomme-le et dis pourquoi.",
     `\`meals\` : le repas du plat, un seul par plat, pris dans les « Repas à couvrir » de la demande ; chaque repas de cette liste a exactement un plat. \`day\` : ${DAYS.join(", ")}. \`time\` : ${MEAL_TIMES.map((time) => `${time} (${MEAL_TIME_LABELS[time]})`).join(", ")}. Un déjeuner suit les mêmes règles qu'un dîner.`,
     `Les « Repas à couvrir » de la demande l'emportent sur les consignes ci-dessus : ce sont les seuls jours et repas du menu. Les quantités d'un plat sont pour ${DEFAULT_PORTIONS} portions adultes pleines.`,
+    "Un repas est en batch cook, sauf s'il est marqué « repas minute ». Un repas minute est cuisiné juste avant de manger, hors de la session de cuisine : son plat n'a que ce repas, tous ses ingrédients ont `sameDay` à true, et les consignes sur la session, la conservation et le réchauffage ne le concernent pas. Ses `phases` sont les étapes de sa cuisson ce jour-là, au moins une, avec leur durée ; leurs `after` restent dans ce plat ; elles ne comptent pas dans les 3 h. Il peut utiliser au plus un appareil d'appoint par repas minute, en plus de celui de la session.",
     "`unit` : g, ml, piece.",
     "`form` : fresh, canned, frozen, dry.",
     `Emploie exactement un nom de la liste ci-dessous et mets \`category\` à null ; sinon donne \`category\` parmi : ${CATEGORIES.join(", ")}.`,
@@ -54,7 +55,7 @@ export function buildSystemPrompt(
     `\`after\` : les \`id\` des phases qui doivent être finies avant, de ce plat ou d'un autre. Une préparation commune à deux plats est une seule phase, dont l'autre plat dépend. Au plus ${MAX_SESSION_PHASES} id.`,
     "Une phase occupe une seule place d'un seul appareil pendant toute sa durée : deux plats au four font deux phases, trois casseroles sur la plaque font trois phases.",
     equipment.some((spec) => spec.id === "oven")
-      ? "Si un plat passe au four, ajoute une seule phase « Préchauffer le four » (oven, attended false, 15 minutes) dans le premier plat qui l'utilise, et mets son id dans le after de toutes les cuissons au four, de tous les plats. Ne compte ni le refroidissement, ni la vaisselle."
+      ? "Si un plat passe au four, ajoute une seule phase « Préchauffer le four » (oven, attended false, 15 minutes) dans le premier plat qui l'utilise, et mets son id dans le after de toutes les cuissons au four, de tous les plats en batch cook. Ne compte ni le refroidissement, ni la vaisselle."
       : "Ne compte ni le refroidissement, ni la vaisselle.",
     "Liste aussi la matière grasse, le bouillon et les épices qui servent pendant la session, avec leur quantité (par exemple huile d'olive 30 ml) : les étapes les citeront.",
     "Aucun ingrédient exclu dans le menu, y compris dans les accompagnements. Ni le nom d'un plat ni la description d'une phase ne cite un ingrédient exclu, même précédé de « sans ».",
@@ -82,6 +83,14 @@ function replyMenuJson(menu: Menu): string {
       meals: dish.meals.map(({ day, time }) => ({ day, time })),
     })),
   });
+}
+
+// Un repas du menu courant dont la grille a changé le mode.
+function modeChanged(menu: Menu, meals: readonly Meal[]): boolean {
+  const modes = new Map(meals.map((meal) => [mealKey(meal), meal.mode]));
+  return menu.dishes
+    .flatMap((dish) => dish.meals)
+    .some((meal) => (modes.get(mealKey(meal)) ?? meal.mode) !== meal.mode);
 }
 
 // Le menu couvre les repas de la grille, ni plus ni moins.
@@ -149,7 +158,7 @@ export function buildUserPrompt(input: {
         ];
   const meals = sortMeals(input.meals, input.sessionDay);
   lines.push(
-    `Repas à couvrir (${meals.length}), un plat chacun : ${meals.map((meal) => `${mealLabel(meal)} (${meal.day}, ${meal.time})`).join(" ; ")}.`,
+    `Repas à couvrir (${meals.length}), un plat chacun : ${meals.map((meal) => `${mealLabel(meal)} (${meal.day}, ${meal.time}${meal.mode === "minute" ? ", repas minute" : ""})`).join(" ; ")}.`,
     "Cette liste l'emporte sur les consignes, la demande et les messages : un autre nombre de repas ou d'autres jours écrits ne comptent pas.",
   );
   if (revision !== undefined && !sameMeals(revision.current, meals)) {
@@ -157,10 +166,16 @@ export function buildUserPrompt(input: {
       "Le menu courant ne couvre pas ces repas-là : ajoute, retire ou déplace des plats pour suivre la liste, en gardant les épinglés.",
     );
   }
+  if (revision !== undefined && modeChanged(revision.current, meals)) {
+    lines.push("Le mode de certains repas a changé : réécris leur plat pour ce mode.");
+  }
   if (input.budget !== undefined) lines.push(budgetPromptLine(input.budget));
   lines.push(
     `Mois : ${monthName(input.month)}`,
-    `Session de cuisine : ${DAY_LABELS[input.sessionDay]}. Jours écoulés à chaque repas : ${meals.map((meal) => `${mealLabel(meal)} ${daysAfterSession(input.sessionDay, meal.day)}`).join(", ")}.`,
+    `Session de cuisine : ${DAY_LABELS[input.sessionDay]}. Jours écoulés à chaque repas : ${meals
+      .filter((meal) => meal.mode === "batch")
+      .map((meal) => `${mealLabel(meal)} ${daysAfterSession(input.sessionDay, meal.day)}`)
+      .join(", ")}.`,
     `De saison ce mois-ci (fruits et légumes frais) : ${input.inSeason.join(", ")}`,
     `Ingrédients exclus : ${input.exclusions.length === 0 ? "aucun" : input.exclusions.join(", ")}`,
   );

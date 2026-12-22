@@ -24,7 +24,7 @@ export const APPLIANCE_LABELS: Readonly<Record<ApplianceId, string>> = Object.fr
 });
 
 // Ce que fait une phase : à la main, attente, ou l'appareil (« tourne seul » quand il n'occupe pas la personne).
-export function phaseUseText(phase: Phase): string {
+export function phaseUseText(phase: Pick<Phase, "appliance" | "attended">): string {
   if (phase.appliance === "none") return phase.attended ? APPLIANCE_LABELS.none : "attente";
   return `${APPLIANCE_LABELS[phase.appliance]}${phase.attended ? "" : ", tourne seul"}`;
 }

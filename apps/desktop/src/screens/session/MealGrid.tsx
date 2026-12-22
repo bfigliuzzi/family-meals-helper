@@ -1,34 +1,51 @@
-import { Checkbox, Stack, Text } from "@mantine/core";
+import { Checkbox, NativeSelect, Stack, Text } from "@mantine/core";
 import {
+  COOKING_MODES,
   MAX_BATCH_MEALS,
+  MAX_MEALS,
   MEAL_TIME_LABELS,
-  canBatchCook,
+  canBecomeBatch,
   mealKey,
   mealLabel,
   periodMeals,
 } from "core";
-import type { Day, Meal, MealSlot, MealTime } from "core";
+import type { CookingMode, Day, Meal, MealSlot, MealTime } from "core";
 import { useId } from "react";
 import { DayBand } from "../../ui/week.tsx";
 import { capitalized, TEXTS } from "./texts.ts";
 
-// La grille des repas : une ligne par jour de la période, à partir du premier jour, et une case par repas. L'écran ne
-// garde rien : les repas cochés sont dans la session.
+const MODE_LABELS: Record<CookingMode, string> = { batch: "Batch cook", minute: "Minute" };
+
+// La grille des repas : une ligne par jour de la période, à partir du premier jour, une case par repas et, sur un repas
+// coché, son mode. L'écran ne garde rien : les repas cochés sont dans la session.
 export function MealGrid({
   firstDay,
   meals,
   disabled,
   onToggle,
+  onMode,
 }: {
   firstDay: Day;
   meals: readonly Meal[];
   disabled: boolean;
   onToggle: (day: Day, time: MealTime) => void;
+  onMode: (day: Day, time: MealTime, mode: CookingMode) => void;
 }) {
   const labelId = useId();
   const hintId = useId();
-  const checked = new Set(meals.map(mealKey));
-  const full = meals.length >= MAX_BATCH_MEALS;
+  const checked = new Map(meals.map((meal) => [mealKey(meal), meal]));
+  const full = meals.length >= MAX_MEALS;
+  const batch = meals.filter((meal) => meal.mode === "batch").length;
+  const status =
+    meals.length === 0
+      ? TEXTS.gridEmpty
+      : batch === 0
+        ? TEXTS.gridNoBatch
+        : full
+          ? TEXTS.gridFull
+          : batch >= MAX_BATCH_MEALS
+            ? TEXTS.gridBatchFull
+            : "";
   const days = new Map<Day, MealSlot[]>();
   for (const slot of periodMeals(firstDay)) {
     days.set(slot.day, [...(days.get(slot.day) ?? []), slot]);
@@ -46,26 +63,45 @@ export function MealGrid({
           <li key={day} className="fmh-meal-row">
             <DayBand day={day} />
             {slots.map((slot) => {
-              const isChecked = checked.has(mealKey(slot));
+              const meal = checked.get(mealKey(slot));
               return (
-                <Checkbox
-                  key={slot.time}
-                  color="ink"
-                  label={capitalized(MEAL_TIME_LABELS[slot.time])}
-                  aria-label={capitalized(mealLabel(slot))}
-                  checked={isChecked}
-                  disabled={disabled || (!isChecked && (full || !canBatchCook(firstDay, slot)))}
-                  onChange={() => {
-                    onToggle(slot.day, slot.time);
-                  }}
-                />
+                <Stack key={slot.time} gap={4} py={4}>
+                  <Checkbox
+                    color="ink"
+                    label={capitalized(MEAL_TIME_LABELS[slot.time])}
+                    aria-label={capitalized(mealLabel(slot))}
+                    checked={meal !== undefined}
+                    disabled={disabled || (meal === undefined && full)}
+                    onChange={() => {
+                      onToggle(slot.day, slot.time);
+                    }}
+                  />
+                  {meal !== undefined && (
+                    <NativeSelect
+                      size="xs"
+                      aria-label={`Mode du ${mealLabel(slot)}`}
+                      data={COOKING_MODES.map((mode) => ({
+                        value: mode,
+                        label: MODE_LABELS[mode],
+                        disabled: mode === "batch" && !canBecomeBatch(firstDay, meals, slot),
+                      }))}
+                      value={meal.mode}
+                      disabled={disabled}
+                      onChange={(event) => {
+                        const value = event.currentTarget.value;
+                        const mode = COOKING_MODES.find((candidate) => candidate === value);
+                        if (mode !== undefined) onMode(slot.day, slot.time, mode);
+                      }}
+                    />
+                  )}
+                </Stack>
               );
             })}
           </li>
         ))}
       </ul>
       <Text size="sm" fw={700}>
-        {meals.length === 0 ? TEXTS.gridEmpty : full ? TEXTS.gridFull : ""}
+        {status}
       </Text>
     </Stack>
   );

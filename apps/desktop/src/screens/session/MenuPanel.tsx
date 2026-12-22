@@ -111,6 +111,7 @@ function DishRow({
   );
   const keepingText = [
     capitalized(mealLabel(dish.meals[0])),
+    dish.meals[0].mode === "minute" ? "Repas minute" : null,
     keeping?.fridgeDays == null ? null : `Se garde ${String(keeping.fridgeDays)} j au frigo`,
     keeping?.toFreeze === true ? "À congeler" : null,
   ]

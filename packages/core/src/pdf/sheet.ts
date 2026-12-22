@@ -8,7 +8,14 @@ import type {
 import { printable } from "../ai/printable.ts";
 import type { Detail } from "../domain/detail.ts";
 import type { Finding } from "../domain/finding.ts";
-import { APPLIANCES, DAY_LABELS, MEAL_TIME_LABELS, dishLetter, sortMeals } from "../domain/menu.ts";
+import {
+  APPLIANCES,
+  DAY_LABELS,
+  MEAL_TIME_LABELS,
+  dishLetter,
+  isMinuteDish,
+  sortMeals,
+} from "../domain/menu.ts";
 import type { ApplianceId, Day, Dish, Meal, Menu } from "../domain/menu.ts";
 import { APPLIANCE_LABELS, phaseUseText } from "../equipment/household.ts";
 import type { Equipment } from "../equipment/household.ts";
@@ -406,12 +413,68 @@ function usedAppliances(
   return [...known, ...others];
 }
 
-function appliancesOf(rows: readonly SheetStep[], letter: string, equipment: Equipment): string {
-  const used = new Set(
-    rows.filter((row) => row.letters.includes(letter)).map((row) => row.entry.phase.appliance),
-  );
+// Une étape d'une recette minute : hors planning, donc sans horaire.
+interface RecipeStep {
+  id: string;
+  appliance: ApplianceId;
+  attended: boolean;
+  minutes: number;
+  after: readonly string[];
+  body: TextRun[];
+}
+
+// Les recettes minute, par indice de plat : les étapes du détail, ou les grandes phases en repli. L'ordre reçu est
+// gardé, sauf pour faire passer une étape après celles dont elle dépend.
+function recipesOf(input: SheetInput): Map<number, RecipeStep[]> {
+  const { steps, menu, index } = input;
+  const recipes = new Map<number, RecipeStep[]>();
+  for (const [i, dish] of menu.dishes.entries()) {
+    if (!isMinuteDish(dish)) continue;
+    const list: RecipeStep[] =
+      steps.kind === "phases"
+        ? dish.phases.map((phase) => ({
+            ...phase,
+            body: [{ text: clean(phase.description), bold: false }],
+          }))
+        : steps.detail.steps
+            .filter((step) => step.dishes[0] === dishLetter(i))
+            .map((step) => ({
+              ...step,
+              body: renderStepText(step.text, menu, index).map((run) => ({
+                ...run,
+                text: clean(run.text),
+              })),
+            }));
+    recipes.set(i, dependenciesFirst(list));
+  }
+  return recipes;
+}
+
+function dependenciesFirst(steps: readonly RecipeStep[]): RecipeStep[] {
+  const waiting = [...steps];
+  const ordered: RecipeStep[] = [];
+  const done = new Set<string>();
+  while (waiting.length > 0) {
+    const ready = waiting.findIndex((step) => step.after.every((id) => done.has(id)));
+    // Sans étape prête (cycle, déjà refusé par le contrôle), l'ordre reçu.
+    const [next] = waiting.splice(Math.max(0, ready), 1);
+    ordered.push(next!);
+    done.add(next!.id);
+  }
+  return ordered;
+}
+
+function appliancesText(ids: readonly ApplianceId[], equipment: Equipment): string {
+  const used = new Set(ids);
   const labels = usedAppliances(used, equipment).map((appliance) => appliance.label);
   return labels.length === 0 ? "à la main" : labels.join(" + ");
+}
+
+function appliancesOf(rows: readonly SheetStep[], letter: string, equipment: Equipment): string {
+  return appliancesText(
+    rows.filter((row) => row.letters.includes(letter)).map((row) => row.entry.phase.appliance),
+    equipment,
+  );
 }
 
 // « lun. dîner », « sam. déj. » : la colonne « Repas » tient sur une ligne, la fiche sur deux pages.
@@ -419,7 +482,11 @@ function shortMealLabel(meal: Meal): string {
   return `${DAY_LABELS[meal.day].slice(0, 3)}. ${meal.time === "lunch" ? "déj." : "dîner"}`;
 }
 
-function menuPart(input: SheetInput, rows: readonly SheetStep[]): Content[] {
+function menuPart(
+  input: SheetInput,
+  rows: readonly SheetStep[],
+  recipes: ReadonlyMap<number, readonly RecipeStep[]>,
+): Content[] {
   const { menu, keeping, index } = input;
   const header = ["", "Plat", "Repas", "Cuisson", "Frigo", "Congél."].map((text) => ({
     text,
@@ -427,7 +494,18 @@ function menuPart(input: SheetInput, rows: readonly SheetStep[]): Content[] {
   }));
   const body: TableCell[][] = menu.dishes.map((dish, i): TableCell[] => {
     const keep = keeping.find((entry) => entry.dish === i);
-    const evening = isEveningDish(dish);
+    const recipe = recipes.get(i);
+    // Ni conservation ni congélation : le plat se prépare le jour même (ou juste avant de manger).
+    const evening = isEveningDish(dish) || recipe !== undefined;
+    const cooking =
+      recipe !== undefined
+        ? `minute : ${appliancesText(
+            recipe.map((step) => step.appliance),
+            input.equipment,
+          )}`
+        : evening
+          ? "jour même"
+          : appliancesOf(rows, dishLetter(i), input.equipment);
     const freeze: TableCell = evening
       ? "—"
       : keep?.toFreeze === true
@@ -439,7 +517,7 @@ function menuPart(input: SheetInput, rows: readonly SheetStep[]): Content[] {
       { text: dishLetter(i), bold: true },
       clean(`${dish.name}${isVegetarian(dish, index) ? " (V)" : ""}`),
       shortMealLabel(dish.meals[0]),
-      evening ? "jour même" : appliancesOf(rows, dishLetter(i), input.equipment),
+      cooking,
       evening ? "—" : keep?.fridgeDays == null ? "non calculé" : `${keep.fridgeDays} j`,
       freeze,
     ];
@@ -457,7 +535,10 @@ function menuPart(input: SheetInput, rows: readonly SheetStep[]): Content[] {
   ];
 }
 
-function ingredientsPart(input: SheetInput): Content[] {
+function ingredientsPart(
+  input: SheetInput,
+  recipes: ReadonlyMap<number, readonly RecipeStep[]>,
+): Content[] {
   const list = buildShoppingList(input.menu, input.index);
   const texts = list.lines.map((line) => clean(shoppingLineText(line)));
   const half = Math.ceil(texts.length / 2);
@@ -465,7 +546,10 @@ function ingredientsPart(input: SheetInput): Content[] {
     width: "*",
     stack: lines.map((text) => ({ text, margin: [0, 0, 0, 1] })),
   });
-  const used = new Set(input.steps.plan.phases.map((entry) => entry.phase.appliance));
+  const used = new Set([
+    ...input.steps.plan.phases.map((entry) => entry.phase.appliance),
+    ...[...recipes.values()].flat().map((step) => step.appliance),
+  ]);
   const appliances = usedAppliances(used, input.equipment).map(
     (appliance) => `${appliance.label}${appliance.extra ? " (appoint)" : ""}`,
   );
@@ -542,7 +626,9 @@ function weekCell(input: SheetInput, dish: Dish, i: number): Content[] {
 
 function weekPart(input: SheetInput): Content[] {
   const order = sortMeals(
-    input.menu.dishes.map((dish, i) => ({ ...dish.meals[0], dish, i })),
+    input.menu.dishes.flatMap((dish, i) =>
+      isMinuteDish(dish) ? [] : [{ ...dish.meals[0], dish, i }],
+    ),
     input.sessionDay,
   );
   const body: TableCell[][] = [
@@ -558,6 +644,48 @@ function weekPart(input: SheetInput): Content[] {
   return [
     heading("Dans la semaine"),
     { table: { headerRows: 1, widths: [9, "*"], body }, layout: gridLayout() },
+  ];
+}
+
+// La recette complète de chaque repas minute, rangée par jour.
+function minutePart(
+  input: SheetInput,
+  recipes: ReadonlyMap<number, readonly RecipeStep[]>,
+): Content[] {
+  if (recipes.size === 0) return [];
+  const { menu, index } = input;
+  const order = sortMeals(
+    [...recipes.keys()].map((i) => ({ ...menu.dishes[i]!.meals[0], i })),
+    input.sessionDay,
+  );
+  return [
+    heading("Repas minute"),
+    ...order.flatMap(({ day, time, i }): Content[] => {
+      const dish = menu.dishes[i]!;
+      const letter = dishLetter(i);
+      const ingredients = dish.ingredients.flatMap((_, position): Content[] => [
+        ...(position === 0 ? [] : [" · "]),
+        ...runsContent(
+          renderStepText(`{${letter}.${position + 1}}`, menu, index).map((run) => ({
+            text: clean(run.text),
+            bold: false,
+          })),
+        ),
+      ]);
+      const rows = recipes.get(i)!.map((step, position) => {
+        const timed = step.body.some((run) => DURATION.test(run.text));
+        const use = `${phaseUseText(step)}${timed ? "" : `, ≈ ${durationText(step.minutes)}`}`;
+        return stepRow(position + 1, [...runsContent(step.body), ` (${use})`]);
+      });
+      return [
+        heading(
+          `${capitalized(DAY_LABELS[day])}, ${MEAL_TIME_LABELS[time]} — (${letter}) ${dish.name}`,
+          "phase",
+        ),
+        { text: ["Ingrédients : ", ...ingredients], margin: [0, 0, 0, 1] },
+        stepsTable(rows),
+      ];
+    }),
   ];
 }
 
@@ -582,6 +710,7 @@ export function buildSheetDocument(input: SheetInput): TDocumentDefinitions {
   const dishes = menu.dishes.length;
   const box = warning(steps, menu);
   const rows = sheetSteps(input);
+  const recipes = recipesOf(input);
   const quantities =
     steps.kind === "detail"
       ? "quantités indiquées au moment où on s'en sert"
@@ -621,12 +750,13 @@ export function buildSheetDocument(input: SheetInput): TDocumentDefinitions {
         text: `Session du ${DAY_LABELS[sessionDay]} · ${dishes} ${dishes > 1 ? "plats" : "plat"} · ${dishes * ADULT_PORTIONS} portions (${ADULT_PORTIONS} pers.) · environ ${durationText(steps.plan.minutes)} (durée calculée) · ${quantities}`,
         style: "subtitle",
       },
-      ...menuPart(input, rows),
-      ...ingredientsPart(input),
+      ...menuPart(input, rows, recipes),
+      ...ingredientsPart(input, recipes),
       ...stepsPart(input),
       ...checksPart(steps),
       { text: SAFETY_NOTE_FR, style: "note" },
       ...weekPart(input),
+      ...minutePart(input, recipes),
     ],
   };
 }

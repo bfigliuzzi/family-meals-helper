@@ -1,7 +1,7 @@
 import type { Detail } from "../domain/detail.ts";
 import type { Finding } from "../domain/finding.ts";
 import { FORM_LABELS } from "../domain/ingredient.ts";
-import { DAY_LABELS, dishLetter, mealLabel } from "../domain/menu.ts";
+import { DAY_LABELS, dishLetter, isMinuteDish, mealLabel } from "../domain/menu.ts";
 import type { Day, Menu, MenuIngredient } from "../domain/menu.ts";
 import {
   availableApplianceIds,
@@ -14,7 +14,7 @@ import { durationText } from "../scheduling/plan-session.ts";
 import { quantityText } from "../shopping/quantity-text.ts";
 import { findingLine } from "./prompt.ts";
 
-// Bornes de la fiche : 3 à 6 phases, 20 étapes au plus, 45 mots au plus par étape (fiche de 1 à 2 feuilles).
+// Bornes du déroulé de la session : 3 à 6 phases, 20 étapes au plus (une recette minute n'a pas de borne), 45 mots au plus par étape (fiche de 1 à 2 feuilles).
 const MAX_DETAIL_STEPS = 20;
 const MAX_STEP_WORDS = 45;
 
@@ -24,7 +24,7 @@ export function buildDetailSystemPrompt(equipment: Equipment): string {
     "Tu rédiges la fiche de session d'un menu déjà validé, à suivre en cuisine sans revenir en arrière. Ne change ni les plats, ni les ingrédients, ni les quantités.",
     'Réponds uniquement par un objet JSON {"steps":[{"id","phase","dishes","text","minutes","appliance","attended","after"}],"evenings":[{"dish","text"}]}, sans texte autour.',
     "Étapes :",
-    `- 3 à 6 phases et ${MAX_DETAIL_STEPS} étapes au plus en tout. \`phase\` : titre court de la phase, dans l'ordre du temps (« Lancer les cuissons longues », « Découpes pendant la cuisson », « Plats en sauce », « Finitions et mixages »). Ne nomme pas les phases par type d'action (« Découpes », « Cuissons ») : les étapes d'une phase se suivent dans le temps. La fiche imprime les étapes dans l'ordre du planning calculé par le code : donne des \`after\` exacts.`,
+    `- Pour la session : 3 à 6 phases et ${MAX_DETAIL_STEPS} étapes au plus en tout. \`phase\` : titre court de la phase, dans l'ordre du temps (« Lancer les cuissons longues », « Découpes pendant la cuisson », « Plats en sauce », « Finitions et mixages »). Ne nomme pas les phases par type d'action (« Découpes », « Cuissons ») : les étapes d'une phase se suivent dans le temps. La fiche imprime les étapes dans l'ordre du planning calculé par le code : donne des \`after\` exacts.`,
     "- `id` : s1, s2…, uniques. `dishes` : les lettres des plats servis par l'étape ; la première est celle du plat principal. Chaque plat préparé pendant la session est la première lettre d'au moins une étape. Jamais un plat du jour même.",
     "- `text` : la consigne, à l'impératif, télégraphique, " +
       `${MAX_STEP_WORDS} mots au plus. Elle dit comment faire : la découpe et sa taille (rondelles de 5 mm, cubes de 2 cm, émincer, ciseler, râper) ; le récipient (cocotte, poêle, plat à four) ; la matière grasse ; le feu (vif, moyen, doux), remuer ou pas, le signe que c'est cuit (jusqu'à tendre, doré) ; la durée et la température du four.`,
@@ -36,7 +36,8 @@ export function buildDetailSystemPrompt(equipment: Equipment): string {
     "- Une étape est une seule occupation d'un seul appareil. Un seul préchauffage du four. Ni vaisselle, ni conservation, ni refroidissement final, ni consigne de sécurité : le code les ajoute.",
     ...equipmentCapacityLines(equipment),
     "Le code calcule la durée de la session à partir des étapes. Vise 2 h à 2 h 30, 3 h au plus, sans changer les plats : fais tourner les cuissons en même temps.",
-    "Le jour même : `evenings` a une ligne courte par plat, qui dit comment finir et réchauffer (four 160 °C 15 min, casserole à feu doux…). Le code ajoute lui-même la liste des ingrédients du jour même et la décongélation des plats congelés après la session : ne les répète pas. Pour un ingrédient du jour même surgelé, dis s'il se cuit sans décongeler ou s'il faut le sortir la veille.",
+    "Repas minute : pour chaque plat marqué « repas minute », écris aussi dans `steps` sa recette complète, cuisinée juste avant de manger, avec autant d'étapes qu'il en faut. `dishes` contient sa seule lettre ; `phase` vaut « Recette » ; `after` ne cite que des étapes de ce plat ; cite tous ses ingrédients par leurs repères, même marqués « le jour même » ; au plus un appareil d'appoint par recette. Ces étapes sont hors session : elles ne comptent ni dans les étapes au plus ni dans les 3 h.",
+    "Le jour même : `evenings` a une ligne courte par plat en batch cook (aucune pour un repas minute), qui dit comment finir et réchauffer (four 160 °C 15 min, casserole à feu doux…). Le code ajoute lui-même la liste des ingrédients du jour même et la décongélation des plats congelés après la session : ne les répète pas. Pour un ingrédient du jour même surgelé, dis s'il se cuit sans décongeler ou s'il faut le sortir la veille.",
     'Dans les constats, le mot "phase" désigne une de tes étapes.',
   ].join("\n");
 }
@@ -57,15 +58,19 @@ function describeDish(menu: Menu, index: number): string {
   const ingredients = dish.ingredients
     .map((ingredient, position) => describeIngredient(ingredient, letter, position))
     .join(" ; ");
-  const phases = isEveningDish(dish)
-    ? "plat du jour même, aucune étape"
-    : `phases : ${dish.phases
-        .map(
-          (phase) =>
-            `${phase.id} ${phase.description}, ${phase.minutes} min, ${phaseUseText(phase)}${phase.after.length === 0 ? "" : `, après ${phase.after.join(" ")}`}`,
-        )
-        .join(" ; ")}`;
-  return `${letter}. ${dish.name} (${mealLabel(dish.meals[0])}) — ${ingredients} — ${phases}`;
+  const listed = dish.phases
+    .map(
+      (phase) =>
+        `${phase.id} ${phase.description}, ${phase.minutes} min, ${phaseUseText(phase)}${phase.after.length === 0 ? "" : `, après ${phase.after.join(" ")}`}`,
+    )
+    .join(" ; ");
+  const minute = isMinuteDish(dish);
+  const phases = minute
+    ? `recette, étapes prévues : ${listed}`
+    : isEveningDish(dish)
+      ? "plat du jour même, aucune étape"
+      : `phases : ${listed}`;
+  return `${letter}. ${dish.name} (${mealLabel(dish.meals[0])}${minute ? ", repas minute" : ""}) — ${ingredients} — ${phases}`;
 }
 
 export function buildDetailUserPrompt(input: {

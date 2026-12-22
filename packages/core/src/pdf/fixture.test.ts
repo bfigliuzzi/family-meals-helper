@@ -10,7 +10,7 @@ describe("fixtureReplies", () => {
     if (!result.ok) return;
     expect(result.note).toBe("Menu d'exemple, sans appel à Claude.");
     expect(result.requested).toEqual([]);
-    expect(result.menu.dishes).toHaveLength(5);
+    expect(result.menu.dishes).toHaveLength(6);
   });
 
   it("le détail d'exemple est lisible par le schéma du détail", () => {

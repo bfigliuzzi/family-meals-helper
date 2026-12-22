@@ -55,6 +55,35 @@ export function balancedDetail(): Detail {
   };
 }
 
+// La recette de `omeletteDish()`, sixième plat (f) du menu d'exemple de la version d'essai : elle cite tous les
+// ingrédients du plat, du jour même.
+export function omeletteSteps(): DetailStep[] {
+  const recipe = "Recette";
+  return [
+    step("o1", recipe, ["f"], "Émincer {f.1}. Battre {f.2} avec du sel", 10, "none", true),
+    step(
+      "o2",
+      recipe,
+      ["f"],
+      "Faire fondre les poireaux dans {f.3}, à feu moyen",
+      10,
+      "induction",
+      true,
+      ["o1"],
+    ),
+    step(
+      "o3",
+      recipe,
+      ["f"],
+      "Verser les œufs, cuire à feu doux jusqu'à ce qu'ils soient pris",
+      8,
+      "induction",
+      true,
+      ["o2"],
+    ),
+  ];
+}
+
 // `balancedDetail()` avec une session de `total` minutes : la braise (étape s3) est sur le chemin le plus long,
 // et le détail de référence dure 135 minutes.
 export function balancedDetailLasting(total: number): Detail {

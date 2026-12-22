@@ -426,7 +426,7 @@ describe("publications", () => {
     const h = await harness([valid({ requested: [B] })]);
     const before = snapshotOf(h);
     h.session.setDraft("");
-    h.session.toggleMeal("mon", "lunch");
+    h.session.toggleMeal("sat", "dinner");
     h.session.setSessionDay("sun");
     expect(snapshotOf(h)).toBe(before);
     await h.say(FIRST);
@@ -783,12 +783,50 @@ describe("champs", () => {
     expect(h.calls[0]?.user).toContain("Repas à couvrir (5), un plat chacun : déjeuner de lundi");
   });
 
-  it("`toggleMeal` ignore un sixième repas, le déjeuner du premier jour et un repas hors de la période", async () => {
+  const modes = (h: Harness): string[] =>
+    snapshotOf(h)
+      .meals.filter((meal) => meal.mode === "minute")
+      .map((meal) => `${meal.day} ${meal.time}`);
+
+  it("un repas coché au-delà de 5 en batch cook, ou le déjeuner du premier jour, l'est en minute", async () => {
     const h = await harness([valid()]);
-    h.session.toggleMeal("mon", "lunch");
-    expect(grid(h)).toHaveLength(5);
-    h.session.toggleMeal("fri", "dinner");
     h.session.toggleMeal("sun", "lunch");
+    h.session.toggleMeal("mon", "lunch");
+    expect(modes(h)).toEqual(["sun lunch", "mon lunch"]);
+    h.session.toggleMeal("sun", "dinner");
+    h.session.toggleMeal("tue", "lunch");
+    h.session.toggleMeal("wed", "lunch");
+    expect(grid(h)).toHaveLength(10);
+    expect(modes(h)).toHaveLength(5);
+    h.session.toggleMeal("fri", "lunch");
+    expect(grid(h)).toHaveLength(10);
+  });
+
+  it("`setMealMode` change le mode d'un repas coché, dans les bornes", async () => {
+    const h = await harness([valid()]);
+    h.session.setMealMode("mon", "dinner", "minute");
+    expect(modes(h)).toEqual(["mon dinner"]);
+    h.session.toggleMeal("mon", "lunch");
+    // 5 repas batch cook à nouveau : le sixième ne peut pas le devenir.
+    h.session.setMealMode("mon", "dinner", "batch");
+    expect(modes(h)).toEqual(["mon dinner"]);
+    h.session.toggleMeal("sun", "lunch");
+    h.session.toggleMeal("tue", "dinner");
+    h.session.setMealMode("sun", "lunch", "batch");
+    expect(modes(h)).toEqual(["sun lunch", "mon dinner"]);
+  });
+
+  it("sans repas batch cook, rien ne part", async () => {
+    const h = await harness([valid()]);
+    for (const meal of snapshotOf(h).meals) h.session.setMealMode(meal.day, meal.time, "minute");
+    h.session.setDraft(FIRST);
+    expect(await h.session.send()).toEqual({ ok: false, reason: "no-batch" });
+    expect(h.calls).toHaveLength(0);
+  });
+
+  it("`toggleMeal` ignore le déjeuner du premier jour en batch cook et un repas hors de la période", async () => {
+    const h = await harness([valid()]);
+    h.session.toggleMeal("fri", "dinner");
     h.session.toggleMeal("sat", "dinner");
     expect(grid(h)).toEqual(["mon dinner", "tue dinner", "wed dinner", "thu dinner"]);
     h.session.toggleMeal("sun", "dinner");

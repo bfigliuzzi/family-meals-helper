@@ -72,13 +72,20 @@ export function parseMenuReply(
     ok: true,
     // Champs recopiés un à un : un champ ajouté à `Dish` fait échouer le typage ici, pas en silence.
     menu: {
-      dishes: dishes.map((dish) => ({
-        name: dish.name,
+      dishes: dishes.map((dish) => {
         // `refine` garantit le premier repas ; le typage ne le sait pas.
-        meals: [complete(dish.meals[0]!)],
-        ingredients: dish.ingredients,
-        phases: dish.phases,
-      })),
+        const meal = complete(dish.meals[0]!);
+        return {
+          name: dish.name,
+          meals: [meal],
+          // Un plat minute se cuisine juste avant de manger : tout y est du jour même, quoi qu'ait marqué l'IA.
+          ingredients:
+            meal.mode === "minute"
+              ? dish.ingredients.map((ingredient) => ({ ...ingredient, sameDay: true }))
+              : dish.ingredients,
+          phases: dish.phases,
+        };
+      }),
     },
     requested: dishes.filter((dish) => dish.requested).map((dish) => dish.name),
     note,

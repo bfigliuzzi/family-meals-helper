@@ -1,7 +1,7 @@
 import { isBlankWhenPrinted, printable } from "../ai/printable.ts";
 import type { Detail, DetailStep } from "../domain/detail.ts";
 import type { Finding } from "../domain/finding.ts";
-import { dishLetter } from "../domain/menu.ts";
+import { dishLetter, isMinuteDish } from "../domain/menu.ts";
 import type { Menu, Phase } from "../domain/menu.ts";
 import { MAX_SESSION_MINUTES, durationText } from "./plan-session.ts";
 import type { Equipment } from "../equipment/household.ts";
@@ -97,6 +97,16 @@ function stepFindings(menu: Menu, step: DetailStep, parsed: ParsedStepText): Fin
       findings.push(
         error(null, null, `L'étape « ${step.id} » cite le plat « ${letter} », qui n'existe pas.`),
       );
+    } else if (isMinuteDish(menu.dishes[dish]!)) {
+      if (letters.length > 1) {
+        findings.push(
+          error(
+            dish,
+            null,
+            `L'étape « ${step.id} » mêle le plat « ${letter} », un repas minute, à d'autres plats : sa recette a ses propres étapes, avec sa seule lettre dans \`dishes\`.`,
+          ),
+        );
+      }
     } else if (isEveningDish(menu.dishes[dish]!)) {
       findings.push(
         error(
@@ -125,7 +135,7 @@ function stepFindings(menu: Menu, step: DetailStep, parsed: ParsedStepText): Fin
           `L'étape « ${step.id} » cite {${reference}} (${found.ingredient.name}), mais le plat « ${dishLetter(found.dish)} » n'est pas dans ses \`dishes\`.`,
         ),
       );
-    } else if (found.ingredient.sameDay) {
+    } else if (found.ingredient.sameDay && !isMinuteDish(menu.dishes[found.dish]!)) {
       findings.push(
         error(
           found.dish,
@@ -153,6 +163,8 @@ function eveningFindings(menu: Menu, detail: Detail): Finding[] {
       );
       continue;
     }
+    // Un repas minute n'a pas de ligne « Dans la semaine » : une ligne en trop n'est pas imprimée.
+    if (isMinuteDish(menu.dishes[dish]!)) continue;
     if (seen.has(dish)) {
       findings.push(
         error(
@@ -169,8 +181,8 @@ function eveningFindings(menu: Menu, detail: Detail): Finding[] {
       );
     }
   }
-  for (const index of menu.dishes.keys()) {
-    if (!seen.has(index)) {
+  for (const [index, plate] of menu.dishes.entries()) {
+    if (!seen.has(index) && !isMinuteDish(plate)) {
       findings.push(
         error(
           index,
@@ -200,7 +212,9 @@ function uncitedFindings(
   const findings: Finding[] = [];
   for (const [dishIndex, dish] of menu.dishes.entries()) {
     for (const [position, ingredient] of dish.ingredients.entries()) {
-      if (ingredient.sameDay || index.find(ingredient.name)?.pantry === true) continue;
+      // Une recette minute cite tout, ses ingrédients étant tous du jour même.
+      const elsewhere = ingredient.sameDay && !isMinuteDish(dish);
+      if (elsewhere || index.find(ingredient.name)?.pantry === true) continue;
       if (cited.has(`${dishLetter(dishIndex)}.${position + 1}`)) continue;
       findings.push({
         level: "warning",

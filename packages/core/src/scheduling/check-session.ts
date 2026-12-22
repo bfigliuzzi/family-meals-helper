@@ -1,5 +1,6 @@
 import { isBlankWhenPrinted } from "../ai/printable.ts";
 import type { Finding } from "../domain/finding.ts";
+import { isMinuteDish } from "../domain/menu.ts";
 import type { Dish, Menu } from "../domain/menu.ts";
 import { APPLIANCE_LABELS } from "../equipment/household.ts";
 import type { Equipment } from "../equipment/household.ts";
@@ -12,7 +13,9 @@ import {
 } from "./plan-session.ts";
 import type { SessionPhase, SessionPlan } from "./plan-session.ts";
 
-// Plat « du jour même » : au moins un ingrédient, tous `sameDay`. Il ne se prépare pas pendant la session.
+// Plat batch cook « du jour même » : au moins un ingrédient, tous `sameDay`. Il ne se prépare pas pendant la session.
+// Un plat minute l'est aussi d'après ses ingrédients : c'est `isMinuteDish`, qui vient de la grille, qui le distingue,
+// et il se teste d'abord.
 export function isEveningDish(dish: Dish): boolean {
   return dish.ingredients.length > 0 && dish.ingredients.every((ingredient) => ingredient.sameDay);
 }
@@ -21,13 +24,29 @@ function error(rule: Finding["rule"], dish: number | null, message: string): Fin
   return { level: "error", rule, dish, ingredient: null, message };
 }
 
+// Les phases de la session (plats batch cook) sont planifiées ensemble. Celles d'un plat minute sont sa recette :
+// contrôlées à part, sans dépendance avec un autre plat, et hors du planning, donc de la durée.
 export function checkSession(
   menu: Menu,
   equipment: Equipment,
 ): { findings: Finding[]; plan: SessionPlan | null } {
   const findings: Finding[] = [];
   const sessionPhases: SessionPhase[] = [];
+  const recipes: SessionPhase[][] = [];
   for (const [dishIndex, dish] of menu.dishes.entries()) {
+    if (isMinuteDish(dish)) {
+      if (dish.phases.length === 0) {
+        findings.push(
+          error(
+            "phases",
+            dishIndex,
+            "Le plat se cuisine juste avant de manger : donne les étapes de sa recette (`phases`).",
+          ),
+        );
+      }
+      recipes.push(dish.phases.map((phase) => ({ dish: dishIndex, phase })));
+      continue;
+    }
     if (isEveningDish(dish)) {
       if (dish.phases.length > 0) {
         findings.push(
@@ -63,9 +82,11 @@ export function checkSession(
     );
     return { findings, plan: null };
   }
+  const groups = [sessionPhases, ...recipes];
+  const allPhases = groups.flat();
   // Même raison pour `after` : un constat par dépendance inconnue ne doit pas exploser. On compte les id
   // distincts, car les doublons sont tolérés (D10bis) ; le `Set` est un parcours linéaire, sans récursion.
-  for (const { dish, phase } of sessionPhases) {
+  for (const { dish, phase } of allPhases) {
     const distinct = new Set(phase.after).size;
     if (distinct > MAX_SESSION_PHASES) {
       findings.push(
@@ -80,8 +101,13 @@ export function checkSession(
   }
 
   const known = new Set<string>();
-  const existing = new Set(sessionPhases.map((entry) => entry.phase.id));
-  for (const { dish, phase } of sessionPhases) {
+  const existing = new Set(allPhases.map((entry) => entry.phase.id));
+  const idsOf = new Map<number, Set<string>>();
+  for (const group of groups) {
+    const ids = new Set(group.map((entry) => entry.phase.id));
+    for (const { dish } of group) idsOf.set(dish, ids);
+  }
+  for (const { dish, phase } of allPhases) {
     if (phase.id.trim() === "") {
       findings.push(error("phases", dish, "Une phase n'a pas d'`id`."));
     } else if (known.has(phase.id)) {
@@ -115,11 +141,19 @@ export function checkSession(
             `La phase « ${phase.id} » dépend de « ${dependency} », qui n'existe pas.`,
           ),
         );
+      } else if (!idsOf.get(dish)!.has(dependency)) {
+        findings.push(
+          error(
+            "phases",
+            dish,
+            `La phase « ${phase.id} » dépend de « ${dependency} » : un repas minute se cuisine seul, ses étapes ne dépendent que de lui et la session ne l'attend pas.`,
+          ),
+        );
       }
     }
   }
 
-  const stuck = phasesInCycles(sessionPhases);
+  const stuck = groups.flatMap(phasesInCycles);
   if (stuck.length > 0) {
     findings.push(
       error(
@@ -130,7 +164,7 @@ export function checkSession(
     );
   }
 
-  for (const { dish, phase } of sessionPhases) {
+  for (const { dish, phase } of allPhases) {
     if (phase.appliance !== "none" && !equipment.some((spec) => spec.id === phase.appliance)) {
       findings.push(
         error(
@@ -153,6 +187,20 @@ export function checkSession(
         `La session utilise ${plan.extras.length} appareils d'appoint (${plan.extras.map((id) => APPLIANCE_LABELS[id]).join(", ")}) ; un seul au plus par session. Garde celui qui fait gagner le plus de temps, ou aucun.`,
       ),
     );
+  }
+  for (const recipe of recipes) {
+    const extras = [...new Set(recipe.map((entry) => entry.phase.appliance))].filter((id) =>
+      equipment.some((spec) => spec.id === id && spec.extra),
+    );
+    if (extras.length > 1) {
+      findings.push(
+        error(
+          "extra-appliance",
+          recipe[0]!.dish,
+          `Ce repas minute utilise ${extras.length} appareils d'appoint (${extras.map((id) => APPLIANCE_LABELS[id]).join(", ")}) ; un seul au plus par repas minute.`,
+        ),
+      );
+    }
   }
   if (plan.minutes > MAX_SESSION_MINUTES) {
     const last = lastDish(plan, menu);

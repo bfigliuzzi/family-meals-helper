@@ -17,15 +17,18 @@ import type { Finding } from "../domain/finding.ts";
 import {
   DAYS,
   MAX_BATCH_MEALS,
+  MAX_MEALS,
   batchMeal,
   canBatchCook,
   dinnersAfter,
   dishLetter,
+  isInPeriod,
   keepMealsInPeriod,
   mealKey,
+  minuteMeal,
   sortMeals,
 } from "../domain/menu.ts";
-import type { Day, Meal, MealTime, Menu } from "../domain/menu.ts";
+import type { CookingMode, Day, Meal, MealTime, Menu } from "../domain/menu.ts";
 import type { Equipment } from "../equipment/household.ts";
 import {
   localDateText,
@@ -77,6 +80,9 @@ export interface SessionDeps {
   // arrive ensuite (reprises, minuit, mise à jour des prix).
   priceLookups: () => readonly PriceLookup[] | null;
   onListenerError?: (error: unknown) => void;
+  // La grille de départ, pour le dimanche ; absente : les 5 dîners du lundi au vendredi. La version d'essai la donne
+  // pour que son menu d'exemple, qui a un repas minute, couvre les repas cochés.
+  initialMeals?: readonly Meal[];
 }
 
 // Textes bruts, tels que l'utilisateur et l'IA les ont écrits.
@@ -195,7 +201,15 @@ export type SendOutcome =
   | {
       ok: false;
       reason:
-        "busy" | "empty" | "too-long" | "meals" | "settings" | "budget" | "instructions" | "failed";
+        | "busy"
+        | "empty"
+        | "too-long"
+        | "meals"
+        | "no-batch"
+        | "settings"
+        | "budget"
+        | "instructions"
+        | "failed";
     };
 
 export type KeepInstructionsOutcome =
@@ -226,9 +240,13 @@ export interface Session {
   // Change le premier jour : les repas cochés encore dans la période le restent, les autres sont retirés. Ignoré
   // pendant un appel.
   setSessionDay(day: Day): void;
-  // Coche ou décoche un repas. Ignoré pendant un appel ; on ne peut pas cocher un repas hors de la période, le déjeuner
-  // du premier jour, ni plus de `MAX_BATCH_MEALS` repas.
+  // Coche ou décoche un repas. Ignoré pendant un appel ; on ne peut pas cocher un repas hors de la période, ni plus de
+  // `MAX_MEALS` repas. Un repas coché est en batch cook, sauf le déjeuner du premier jour et au-delà de
+  // `MAX_BATCH_MEALS` repas en batch cook : il est alors en minute.
   toggleMeal(day: Day, time: MealTime): void;
+  // Change le mode d'un repas coché. Ignoré pendant un appel, et pour passer en batch cook le déjeuner du premier jour
+  // ou un repas de trop.
+  setMealMode(day: Day, time: MealTime, mode: CookingMode): void;
   // Ignoré pendant un appel. Garde le texte tel quel ; s'il est lisible (`readEuroInput` : vide ou de 0,01 à 10000 €)
   // il devient le budget (vide : aucun plafond), sinon `budget` garde sa dernière valeur et `budgetInvalid` passe à
   // vrai.
@@ -333,6 +351,16 @@ interface Done<T> {
   result: T;
 }
 
+// Vrai si ce repas, coché ou à cocher, peut être en batch cook avec les autres repas de la grille.
+export function canBecomeBatch(
+  firstDay: Day,
+  meals: readonly Meal[],
+  slot: { day: Day; time: MealTime },
+): boolean {
+  const others = meals.filter((meal) => mealKey(meal) !== mealKey(slot) && meal.mode === "batch");
+  return canBatchCook(firstDay, slot) && others.length < MAX_BATCH_MEALS;
+}
+
 // Propriétaire unique de la session de composition, créé une fois pour toute l'app. Il garde la conversation, le
 // menu courant, les épingles, l'opération en cours et la validation : l'écran peut être quitté pendant un appel, et
 // un seul appel payé part à la fois.
@@ -340,7 +368,7 @@ export function createSession(deps: SessionDeps): Session {
   let current: SessionSnapshot = deepFreeze({
     month: monthOf(deps.clock.now()),
     sessionDay: "sun",
-    meals: dinnersAfter("sun", MAX_BATCH_MEALS),
+    meals: sortMeals(deps.initialMeals ?? dinnersAfter("sun", MAX_BATCH_MEALS), "sun"),
     budget: null,
     budgetDraft: "",
     budgetInvalid: false,
@@ -424,6 +452,7 @@ export function createSession(deps: SessionDeps): Session {
     const month = monthOf(deps.clock.now());
     const { sessionDay, meals, budget, exchanges, pinned } = current;
     if (meals.length === 0) return { ok: false, reason: "meals" };
+    if (!meals.some((meal) => meal.mode === "batch")) return { ok: false, reason: "no-batch" };
     const common = {
       exclusions,
       month,
@@ -869,9 +898,21 @@ export function createSession(deps: SessionDeps): Session {
       const key = mealKey({ day, time });
       if (meals.some((meal) => mealKey(meal) === key)) {
         publish({ meals: meals.filter((meal) => mealKey(meal) !== key) });
-      } else if (meals.length < MAX_BATCH_MEALS && canBatchCook(sessionDay, { day, time })) {
-        publish({ meals: sortMeals([...meals, batchMeal(day, time)], sessionDay) });
+      } else if (meals.length < MAX_MEALS && isInPeriod(sessionDay, { day, time })) {
+        const meal = canBecomeBatch(sessionDay, meals, { day, time })
+          ? batchMeal(day, time)
+          : minuteMeal(day, time);
+        publish({ meals: sortMeals([...meals, meal], sessionDay) });
       }
+    },
+    setMealMode(day, time, mode) {
+      if (isSessionBusy(current) || current.validation !== null) return;
+      const { sessionDay, meals } = current;
+      const key = mealKey({ day, time });
+      const meal = meals.find((candidate) => mealKey(candidate) === key);
+      if (meal === undefined || meal.mode === mode) return;
+      if (mode === "batch" && !canBecomeBatch(sessionDay, meals, meal)) return;
+      publish({ meals: meals.map((other) => (other === meal ? { ...meal, mode } : other)) });
     },
     setBudgetDraft(value) {
       if (isSessionBusy(current)) return;

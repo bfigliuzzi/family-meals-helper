@@ -1,7 +1,14 @@
 import type { Finding, RuleId } from "../domain/finding.ts";
 import type { IngredientRef } from "../domain/ingredient.ts";
 import type { Equipment } from "../equipment/household.ts";
-import { MAX_BATCH_MEALS, canBatchCook, dinnersAfter, mealKey } from "../domain/menu.ts";
+import {
+  MAX_BATCH_MEALS,
+  MAX_MEALS,
+  canBatchCook,
+  dinnersAfter,
+  isInPeriod,
+  mealKey,
+} from "../domain/menu.ts";
 import type { Day, Meal, Menu } from "../domain/menu.ts";
 import { buildIngredientIndex } from "../ingredients/index-lookup.ts";
 import { checkMenu } from "../rules/check-menu.ts";
@@ -33,7 +40,7 @@ export interface ComposeInput {
   maxAttempts: 1 | 2 | 3;
   pinned: readonly string[];
   history: readonly PastMenu[];
-  // La grille : les repas à couvrir (1 à 5). Absente (CLI) : autant de dîners que la demande en écrit (5 par défaut), à
+  // La grille : les repas à couvrir (1 à 10, dont 1 à 5 en batch cook). Absente (CLI) : autant de dîners que la demande en écrit (5 par défaut), à
   // partir du lendemain de la session. Donnée, rien n'est lu dans la demande.
   meals?: readonly Meal[];
   // Plafond en euros pour toute la liste de courses (placard non compris), donné à l'IA dans le prompt ; absent : pas de
@@ -208,16 +215,21 @@ function pinnedOf(
   return result;
 }
 
+// Un menu garde au moins un repas batch cook, et un plat ne sert qu'un repas : de 1 à `MAX_BATCH_MEALS` repas en batch
+// cook.
 function checkMeals(meals: readonly Meal[], firstDay: Day): void {
   const distinct = new Set(meals.map(mealKey)).size === meals.length;
+  const batch = meals.filter((meal) => meal.mode === "batch");
   if (
-    meals.length < 1 ||
-    meals.length > MAX_BATCH_MEALS ||
+    meals.length > MAX_MEALS ||
+    batch.length < 1 ||
+    batch.length > MAX_BATCH_MEALS ||
     !distinct ||
-    !meals.every((meal) => canBatchCook(firstDay, meal))
+    !batch.every((meal) => canBatchCook(firstDay, meal)) ||
+    !meals.every((meal) => isInPeriod(firstDay, meal))
   ) {
     throw new Error(
-      `Il faut de 1 à ${MAX_BATCH_MEALS} repas différents, dans la période, sans le déjeuner du premier jour.`,
+      `Il faut de 1 à ${MAX_MEALS} repas différents, dans la période, dont 1 à ${MAX_BATCH_MEALS} en batch cook, jamais le déjeuner du premier jour.`,
     );
   }
 }

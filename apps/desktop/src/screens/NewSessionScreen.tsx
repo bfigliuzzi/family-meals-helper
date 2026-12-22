@@ -17,9 +17,14 @@ import "./session/session.css";
 
 const DAY_OPTIONS = DAYS.map((day) => ({ value: day, label: capitalized(DAY_LABELS[day]) }));
 
-// La grille est rangée dans l'ordre de la période : deux grilles des mêmes repas ont les mêmes clés.
+// Deux grilles sont les mêmes quand elles ont les mêmes repas, chacun dans le même mode.
 function sameMeals(a: SessionSnapshot["meals"], b: SessionSnapshot["meals"]): boolean {
-  return a.map(mealKey).sort().join() === b.map(mealKey).sort().join();
+  const keys = (meals: SessionSnapshot["meals"]): string =>
+    meals
+      .map((meal) => `${mealKey(meal)} ${meal.mode}`)
+      .sort()
+      .join();
+  return keys(a) === keys(b);
 }
 
 // L'écran ne garde rien d'important : la conversation, le menu, les épingles et l'appel en cours sont dans le
@@ -249,6 +254,9 @@ export function NewSessionScreen({
                   disabled={busy}
                   onToggle={(day, time) => {
                     session.toggleMeal(day, time);
+                  }}
+                  onMode={(day, time, mode) => {
+                    session.setMealMode(day, time, mode);
                   }}
                 />
               </div>

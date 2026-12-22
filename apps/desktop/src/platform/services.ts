@@ -1,5 +1,12 @@
 import { invoke } from "@tauri-apps/api/core";
-import { createCheckKeeper, createPriceKeeper, createSession, createSettingsKeeper } from "core";
+import {
+  createCheckKeeper,
+  createPriceKeeper,
+  createSession,
+  createSettingsKeeper,
+  dinnersAfter,
+  minuteMeal,
+} from "core";
 import type {
   CheckKeeper,
   HistoryStore,
@@ -74,6 +81,10 @@ export function createServices(): Services {
       settings,
       clock,
       history,
+      // Le menu d'exemple de la version d'essai a un repas minute le dimanche midi : la grille part sur ses repas.
+      ...(__FMH_FIXTURE_MODEL__
+        ? { initialMeals: [...dinnersAfter("sun", 5), minuteMeal("sun", "lunch")] }
+        : {}),
       // Chargé au premier appel : le SDK n'est pas dans le paquet principal.
       // Dans le build normal, `__FMH_FIXTURE_MODEL__` vaut `false` à la compilation : Vite retire la branche et
       // son `import()`, le modèle d'exemple n'est pas dans le build livré.

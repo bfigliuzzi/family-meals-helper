@@ -61,9 +61,14 @@ export const MealSchema = z.object({
 });
 export type Meal = z.infer<typeof MealSchema>;
 
-// Un repas en batch cook à 4 portions : le seul que l'app et la CLI composent aujourd'hui.
+// Un repas en batch cook à 4 portions : le mode par défaut, et le seul que la CLI compose.
 export function batchMeal(day: Day, time: MealTime = "dinner"): Meal {
   return { day, time, mode: "batch", portions: DEFAULT_PORTIONS };
+}
+
+// Un repas cuisiné juste avant de manger, à 4 portions.
+export function minuteMeal(day: Day, time: MealTime = "dinner"): Meal {
+  return { day, time, mode: "minute", portions: DEFAULT_PORTIONS };
 }
 
 export const DishSchema = z.object({
@@ -74,6 +79,11 @@ export const DishSchema = z.object({
   phases: z.array(PhaseSchema),
 });
 export type Dish = z.infer<typeof DishSchema>;
+
+// Vrai pour le plat d'un repas minute : il se cuisine juste avant de manger, hors de la session, et n'a que ce repas.
+export function isMinuteDish(dish: Dish): boolean {
+  return dish.meals[0].mode === "minute";
+}
 
 export const MenuSchema = z.object({ dishes: z.array(DishSchema) });
 export type Menu = z.infer<typeof MenuSchema>;
@@ -94,10 +104,11 @@ export function mealLabel(meal: { day: Day; time: MealTime }): string {
   return `${MEAL_TIME_LABELS[meal.time]} de ${DAY_LABELS[meal.day]}`;
 }
 
-// La période couvre le premier jour et les cinq suivants (J à J+5). Le premier jour est aussi le jour de session : tous
-// les repas sont en batch cook aujourd'hui.
+// La période couvre le premier jour et les cinq suivants (J à J+5). Le premier jour est aussi le jour de session.
 export const PERIOD_DAYS = 6;
-// Le plus de repas batch cook d'un menu : un plat par repas, 5 plats au plus.
+// Le plus de repas d'un menu.
+export const MAX_MEALS = 10;
+// Le plus de plats batch cook d'un menu. Un plat ne sert encore qu'un repas : c'est aussi le plus de repas batch cook.
 export const MAX_BATCH_MEALS = 5;
 
 // Un jour et un moment : ce qui désigne un repas.
@@ -124,13 +135,14 @@ export function periodMeals(firstDay: Day): MealSlot[] {
   ).flatMap((day) => MEAL_TIMES.map((time) => ({ day, time })));
 }
 
+export function isInPeriod(firstDay: Day, meal: MealSlot): boolean {
+  return daysAfterSession(firstDay, meal.day) < PERIOD_DAYS;
+}
+
 // Vrai si ce repas peut être demandé en batch cook : dans la période, et pas le déjeuner du premier jour (le plat ne
 // serait pas encore cuisiné).
 export function canBatchCook(firstDay: Day, meal: MealSlot): boolean {
-  return (
-    daysAfterSession(firstDay, meal.day) < PERIOD_DAYS &&
-    !(meal.day === firstDay && meal.time === "lunch")
-  );
+  return isInPeriod(firstDay, meal) && !(meal.day === firstDay && meal.time === "lunch");
 }
 
 // Dans l'ordre chronologique à partir du premier jour.
@@ -154,10 +166,13 @@ export function followingMeals(meals: readonly MealSlot[], firstDay: Day): [numb
   });
 }
 
-// Les repas qui restent cochés quand le premier jour change.
+// Les repas qui restent cochés quand le premier jour change. Un repas batch cook devenu le déjeuner du premier jour
+// est retiré : le code ne change pas son mode à la place de l'utilisateur.
 export function keepMealsInPeriod(meals: readonly Meal[], firstDay: Day): Meal[] {
   return sortMeals(
-    meals.filter((meal) => canBatchCook(firstDay, meal)),
+    meals.filter((meal) =>
+      meal.mode === "minute" ? isInPeriod(firstDay, meal) : canBatchCook(firstDay, meal),
+    ),
     firstDay,
   );
 }

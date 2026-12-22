@@ -1,5 +1,5 @@
 import type { Form } from "../../domain/ingredient.ts";
-import { batchMeal } from "../../domain/menu.ts";
+import { batchMeal, minuteMeal } from "../../domain/menu.ts";
 import type {
   ApplianceId,
   Day,
@@ -171,6 +171,26 @@ export function autumnMenu(): Menu {
           phase("e3", 2, "thermomix", true, ["e2"], "Mixer la soupe"),
         ],
       },
+    ],
+  };
+}
+
+// Un plat cuisiné juste avant de manger, le midi du premier jour : tous ses ingrédients sont du jour même, et ses
+// phases sont les étapes de sa recette. Ajouté au menu d'exemple de la version d'essai. Données seulement.
+export function omeletteDish(): Menu["dishes"][number] {
+  const today = { sameDay: true } as const;
+  return {
+    name: "Omelette aux poireaux",
+    meals: [minuteMeal("sun", "lunch")],
+    ingredients: [
+      item("poireau", 400, today),
+      item("œuf", 8, { ...today, unit: "piece" }),
+      item("huile d'olive", 20, { ...today, unit: "ml" }),
+    ],
+    phases: [
+      phase("f1", 10, "none", true, [], "Émincer les poireaux et battre les œufs"),
+      phase("f2", 10, "induction", true, ["f1"], "Faire fondre les poireaux"),
+      phase("f3", 8, "induction", true, ["f2"], "Cuire l'omelette"),
     ],
   };
 }

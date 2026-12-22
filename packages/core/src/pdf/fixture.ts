@@ -5,8 +5,8 @@ import { menuCost } from "../pricing/cost.ts";
 import { inseeLookup } from "../pricing/insee.ts";
 import { INSEE_TABLE } from "../pricing/insee-table.ts";
 import { checkMenu } from "../rules/check-menu.ts";
-import { autumnDetail } from "../rules/fixtures/detail.ts";
-import { asReply, autumnMenu } from "../rules/fixtures/menus.ts";
+import { autumnDetail, omeletteSteps } from "../rules/fixtures/detail.ts";
+import { asReply, autumnMenu, omeletteDish } from "../rules/fixtures/menus.ts";
 import { checkDetail } from "../scheduling/check-detail.ts";
 import { SEASON_TABLE } from "../season/season-table.ts";
 import type { SheetInput } from "./sheet.ts";
@@ -53,11 +53,13 @@ export function fixtureSheetInput(mode: "detail" | "phases"): SheetInput {
   return { ...base, steps: { kind: "detail", detail, plan: check.plan, findings: check.findings } };
 }
 
-// Réponses d'exemple du modèle d'essai de l'app (sans appel à Claude) : le menu d'automne, sous la forme que le
-// schéma de composition demande, et son détail.
+// Réponses d'exemple du modèle d'essai de l'app (sans appel à Claude) : le menu d'automne et un repas minute le midi
+// du premier jour, sous la forme que le schéma de composition demande, et leur détail.
 export function fixtureReplies(): { menu: string; detail: string } {
+  const menu = { dishes: [...autumnMenu().dishes, omeletteDish()] };
+  const detail = autumnDetail();
   return {
-    menu: asReply(autumnMenu(), { note: "Menu d'exemple, sans appel à Claude.", requested: [] }),
-    detail: JSON.stringify(autumnDetail()),
+    menu: asReply(menu, { note: "Menu d'exemple, sans appel à Claude.", requested: [] }),
+    detail: JSON.stringify({ ...detail, steps: [...detail.steps, ...omeletteSteps()] }),
   };
 }
