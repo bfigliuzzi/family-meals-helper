@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { batchMeal, dinnersAfter, minuteMeal } from "../domain/menu.ts";
+import { batchMeal, minuteMeal } from "../domain/menu.ts";
 import type { Meal, Menu } from "../domain/menu.ts";
 import { HOUSEHOLD_EQUIPMENT } from "../equipment/household.ts";
 import { REFERENTIAL } from "../ingredients/referential.ts";
