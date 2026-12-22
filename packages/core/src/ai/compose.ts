@@ -1,14 +1,7 @@
 import type { Finding, RuleId } from "../domain/finding.ts";
 import type { IngredientRef } from "../domain/ingredient.ts";
 import type { Equipment } from "../equipment/household.ts";
-import {
-  MAX_BATCH_MEALS,
-  MAX_MEALS,
-  canBatchCook,
-  dinnersAfter,
-  isInPeriod,
-  mealKey,
-} from "../domain/menu.ts";
+import { MAX_MEALS, canBatchCook, dinnersAfter, isInPeriod, mealKey } from "../domain/menu.ts";
 import type { Day, Meal, Menu } from "../domain/menu.ts";
 import { buildIngredientIndex } from "../ingredients/index-lookup.ts";
 import { checkMenu } from "../rules/check-menu.ts";
@@ -215,21 +208,19 @@ function pinnedOf(
   return result;
 }
 
-// Un menu garde au moins un repas batch cook, et un plat ne sert qu'un repas : de 1 à `MAX_BATCH_MEALS` repas en batch
-// cook.
+// Un menu garde au moins un repas batch cook.
 function checkMeals(meals: readonly Meal[], firstDay: Day): void {
   const distinct = new Set(meals.map(mealKey)).size === meals.length;
   const batch = meals.filter((meal) => meal.mode === "batch");
   if (
     meals.length > MAX_MEALS ||
     batch.length < 1 ||
-    batch.length > MAX_BATCH_MEALS ||
     !distinct ||
     !batch.every((meal) => canBatchCook(firstDay, meal)) ||
     !meals.every((meal) => isInPeriod(firstDay, meal))
   ) {
     throw new Error(
-      `Il faut de 1 à ${MAX_MEALS} repas différents, dans la période, dont 1 à ${MAX_BATCH_MEALS} en batch cook, jamais le déjeuner du premier jour.`,
+      `Il faut de 1 à ${MAX_MEALS} repas différents, dans la période, dont au moins un en batch cook, jamais le déjeuner du premier jour en batch cook.`,
     );
   }
 }

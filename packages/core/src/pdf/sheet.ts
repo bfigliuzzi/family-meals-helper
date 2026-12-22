@@ -643,10 +643,12 @@ function weekCell(input: SheetInput, dish: Dish, meal: Meal, i: number): Content
   );
   if (sameDay.length > 0) {
     // Le rendu des repères donne la quantité et la forme : « 600 g de cabillaud (surgelé) + 300 g de riz complet ».
-    const added = renderStepText(`{${sameDay.join("/")}}`, mealShare(menu, i, meal), index).map((run) => ({
-      ...run,
-      text: clean(run.text),
-    }));
+    const added = renderStepText(`{${sameDay.join("/")}}`, mealShare(menu, i, meal), index).map(
+      (run) => ({
+        ...run,
+        text: clean(run.text),
+      }),
+    );
     runs.push("À ajouter : ", ...runsContent(added), ". ");
   }
   if (steps.kind === "detail") {

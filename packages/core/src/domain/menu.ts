@@ -183,6 +183,16 @@ export function sortMeals<T extends MealSlot>(meals: readonly T[], firstDay: Day
   return [...meals].sort((a, b) => rank(a) - rank(b));
 }
 
+// Les repas d'un plat dans l'ordre, à partir du premier jour : l'ordre où le plat les porte est celui de l'IA.
+export function orderedMeals(dish: Dish, firstDay: Day): [Meal, ...Meal[]] {
+  return sortMeals(dish.meals, firstDay) as [Meal, ...Meal[]];
+}
+
+// « dîner de lundi et dîner de jeudi » : les repas d'un plat, dans l'ordre.
+export function dishMealsLabel(dish: Dish, firstDay: Day): string {
+  return orderedMeals(dish, firstDay).map(mealLabel).join(" et ");
+}
+
 // Les paires de repas qui se suivent dans le menu, à un jour d'écart au plus : les indices des deux repas dans
 // `meals`, le premier en date d'abord.
 export function followingMeals(meals: readonly MealSlot[], firstDay: Day): [number, number][] {

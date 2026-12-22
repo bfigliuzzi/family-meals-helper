@@ -1040,7 +1040,6 @@ describe("la grille des repas", () => {
 
   it.each([
     ["vide", []],
-    ["de 6 repas en batch cook", [...dinnersAfter("sun", 5), batchMeal("sat", "lunch")]],
     ["avec deux fois le même repas", [batchMeal("mon"), batchMeal("mon")]],
     ["avec le déjeuner du premier jour", [batchMeal("sun", "lunch")]],
     ["avec un repas hors de la période", [batchMeal("sat")]],

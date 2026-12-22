@@ -63,7 +63,6 @@ describe("composition avec des repas minute", () => {
         ...(["mon", "tue", "wed", "thu", "fri"] as const).map((day) => minuteMeal(day, "lunch")),
       ],
     ],
-    ["de 6 repas batch cook", [...dinnersAfter("sun", 5), batchMeal("mon", "lunch")]],
     ["sans repas batch cook", [minuteMeal("mon")]],
     ["avec un repas minute hors de la période", [batchMeal("mon"), minuteMeal("sat")]],
   ])("refuse avant tout appel une grille %s", async (_, grid) => {

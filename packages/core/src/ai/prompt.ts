@@ -4,12 +4,15 @@ import type { Finding } from "../domain/finding.ts";
 import {
   DAYS,
   DAY_LABELS,
+  MAX_BATCH_MEALS,
+  MAX_MEALS_PER_DISH,
   EXPRESS_MAX_ATTENDED_MINUTES,
   EXPRESS_MAX_MINUTES,
   MEAL_TIMES,
   MEAL_TIME_LABELS,
   daysAfterSession,
   dishLetter,
+  dishMealsLabel,
   isExpressMeal,
   mealKey,
   mealLabel,
@@ -43,7 +46,7 @@ export function buildSystemPrompt(
     'Réponds uniquement par un objet JSON {"note","dishes":[{"name","meals":[{"day","time"}],"requested","ingredients":[{"name","qty","unit","form","category","sameDay"}],"phases":[{"id","description","minutes","appliance","attended","after"}]}]}, sans texte autour.',
     "`requested` : true seulement pour un plat que la demande ou le nouveau message nomme (« un bœuf bourguignon »), false sinon.",
     "`note` : une ou deux phrases pour l'utilisateur, en français : ce que tu proposes ou ce que tu as changé. Si tu as dû changer un autre plat que celui visé, nomme-le et dis pourquoi.",
-    `\`meals\` : le repas du plat, un seul par plat, pris dans les « Repas à couvrir » de la demande ; chaque repas de cette liste a exactement un plat. \`day\` : ${DAYS.join(", ")}. \`time\` : ${MEAL_TIMES.map((time) => `${time} (${MEAL_TIME_LABELS[time]})`).join(", ")}. Un déjeuner suit les mêmes règles qu'un dîner.`,
+    `\`meals\` : les repas du plat, pris dans les « Repas à couvrir » de la demande ; chaque repas de cette liste a exactement un plat. Un plat en batch cook sert à ${MAX_MEALS_PER_DISH} repas au plus, jamais deux repas qui se suivent dans cette liste à un jour d'écart au plus ; un repas minute a toujours son propre plat. Donne un plat à chaque repas : un plat n'en sert deux que s'il y a plus de ${MAX_BATCH_MEALS} repas en batch cook, ou si la demande le veut. Un menu a ${MAX_BATCH_MEALS} plats en batch cook au plus. \`day\` : ${DAYS.join(", ")}. \`time\` : ${MEAL_TIMES.map((time) => `${time} (${MEAL_TIME_LABELS[time]})`).join(", ")}. Un déjeuner suit les mêmes règles qu'un dîner.`,
     `Les « Repas à couvrir » de la demande l'emportent sur les consignes ci-dessus : ce sont les seuls jours et repas du menu. Chaque repas y est suivi de son nombre de portions adultes pleines : les quantités d'un plat sont pour toutes ses portions (la somme de ses repas).`,
     "Un repas est en batch cook, sauf s'il est marqué « repas minute ». Un repas minute est cuisiné juste avant de manger, hors de la session de cuisine : son plat n'a que ce repas, tous ses ingrédients ont `sameDay` à true, et les consignes sur la session, la conservation et le réchauffage ne le concernent pas. Ses `phases` sont les étapes de sa cuisson ce jour-là, au moins une, avec leur durée ; leurs `after` restent dans ce plat ; elles ne comptent pas dans les 3 h. Il peut utiliser au plus un appareil d'appoint par repas minute, en plus de celui de la session.",
     "`unit` : g, ml, piece.",
@@ -150,7 +153,7 @@ export function buildUserPrompt(input: {
       : [
           `Demande d'origine : ${revision.initialRequest}`,
           `Menu courant : ${replyMenuJson(revision.current)}`,
-          `Plats du menu courant, avec la lettre que voit l'utilisateur : ${revision.current.dishes.map((dish, index) => `${dishLetter(index)}. ${printable(dish.name)} (${mealLabel(dish.meals[0])})`).join(" ; ")}.`,
+          `Plats du menu courant, avec la lettre que voit l'utilisateur : ${revision.current.dishes.map((dish, index) => `${dishLetter(index)}. ${printable(dish.name)} (${dishMealsLabel(dish, input.sessionDay)})`).join(" ; ")}.`,
           "Une lettre dans le nouveau message désigne le plat qui porte cette lettre dans cette liste. Une lettre dans un message plus ancien visait le menu affiché à ce moment-là, qui a pu changer depuis.",
           ...(revision.conversation.length === 0
             ? []
@@ -162,10 +165,17 @@ export function buildUserPrompt(input: {
           "Modifie le menu courant selon le nouveau message : ne change que ce qu'il vise, sauf si une règle l'exige (dis-le dans `note`). Renvoie le menu complet.",
         ];
   const meals = sortMeals(input.meals, input.sessionDay);
+  const batch = meals.filter((meal) => meal.mode === "batch").length;
+  const resold = batch - MAX_BATCH_MEALS;
   lines.push(
-    `Repas à couvrir (${meals.length}), un plat chacun : ${meals.map((meal) => `${mealLabel(meal)} (${meal.day}, ${meal.time}${meal.mode === "minute" ? `, repas minute${isExpressMeal(meal) ? " express" : ""}` : ""}) : ${meal.portions} portions`).join(" ; ")}.`,
+    `Repas à couvrir (${meals.length}), ${resold > 0 ? "certains servis par le même plat" : "un plat chacun"} : ${meals.map((meal) => `${mealLabel(meal)} (${meal.day}, ${meal.time}${meal.mode === "minute" ? `, repas minute${isExpressMeal(meal) ? " express" : ""}` : ""}) : ${meal.portions} portions`).join(" ; ")}.`,
     "Cette liste l'emporte sur les consignes, la demande et les messages : un autre nombre de repas ou d'autres jours écrits ne comptent pas.",
   );
+  if (resold > 0) {
+    lines.push(
+      `${batch} repas en batch cook pour ${MAX_BATCH_MEALS} plats au plus : sers au moins ${resold} ${resold > 1 ? "plats" : "plat"} à deux repas.`,
+    );
+  }
   if (meals.some(isExpressMeal)) lines.push(EXPRESS_PROMPT_LINE);
   if (revision !== undefined && !sameMeals(revision.current, meals)) {
     lines.push(

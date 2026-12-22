@@ -788,32 +788,29 @@ describe("champs", () => {
       .meals.filter((meal) => meal.mode === "minute")
       .map((meal) => `${meal.day} ${meal.time}`);
 
-  it("un repas coché au-delà de 5 en batch cook, ou le déjeuner du premier jour, l'est en minute", async () => {
+  it("un repas coché est en batch cook, jusqu'à 10 ; le déjeuner du premier jour l'est en minute", async () => {
     const h = await harness([valid()]);
     h.session.toggleMeal("sun", "lunch");
     h.session.toggleMeal("mon", "lunch");
-    expect(modes(h)).toEqual(["sun lunch", "mon lunch"]);
     h.session.toggleMeal("sun", "dinner");
     h.session.toggleMeal("tue", "lunch");
     h.session.toggleMeal("wed", "lunch");
     expect(grid(h)).toHaveLength(10);
-    expect(modes(h)).toHaveLength(5);
+    expect(modes(h)).toEqual(["sun lunch"]);
     h.session.toggleMeal("fri", "lunch");
     expect(grid(h)).toHaveLength(10);
   });
 
-  it("`setMealMode` change le mode d'un repas coché, dans les bornes", async () => {
+  it("`setMealMode` change le mode d'un repas coché, au-delà de 5 en batch cook aussi", async () => {
     const h = await harness([valid()]);
     h.session.setMealMode("mon", "dinner", "minute");
     expect(modes(h)).toEqual(["mon dinner"]);
     h.session.toggleMeal("mon", "lunch");
-    // 5 repas batch cook à nouveau : le sixième ne peut pas le devenir.
     h.session.setMealMode("mon", "dinner", "batch");
-    expect(modes(h)).toEqual(["mon dinner"]);
+    expect(modes(h)).toEqual([]);
     h.session.toggleMeal("sun", "lunch");
-    h.session.toggleMeal("tue", "dinner");
     h.session.setMealMode("sun", "lunch", "batch");
-    expect(modes(h)).toEqual(["sun lunch", "mon dinner"]);
+    expect(modes(h)).toEqual(["sun lunch"]);
   });
 
   it("un repas minute se booste, avant la composition ou sur le menu affiché, et reste en minute", async () => {

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { parseMenuReply } from "../ai/menu-reply.ts";
+import { buildDetailUserPrompt } from "../ai/detail-prompt.ts";
+import { buildSystemPrompt, buildUserPrompt } from "../ai/prompt.ts";
+import { composeMenu } from "../ai/compose.ts";
 import { batchMeal, dinnersAfter, minuteMeal, withPortions } from "../domain/menu.ts";
 import type { Day, Dish, Meal, Menu, MenuIngredient } from "../domain/menu.ts";
 import { HOUSEHOLD_EQUIPMENT } from "../equipment/household.ts";
@@ -148,9 +151,7 @@ describe("équilibre : un plat servi deux fois compte pour deux repas", () => {
 
   it("compte 2 plats de charcuterie pour un seul plat servi deux fois", () => {
     const menu: Menu = {
-      dishes: [
-        dish("Gratin", [batchMeal("mon"), batchMeal("thu")], item("lardons", { qty: 100 })),
-      ],
+      dishes: [dish("Gratin", [batchMeal("mon"), batchMeal("thu")], item("lardons", { qty: 100 }))],
     };
     expect(balance(menu, "cured-meat")[0]).toMatch(/^Charcuterie : 2 plats ; au plus 1\./);
   });
@@ -253,5 +254,71 @@ describe("portions : un plat à deux repas", () => {
     };
     const menu = withPortions(composed, [{ ...batchMeal("thu"), portions: 8 }]);
     expect(menu.dishes[0]!.ingredients[0]!.qty).toBe(1200);
+  });
+});
+
+describe("prompts : un plat à deux repas", () => {
+  const input = {
+    request: "des plats de saison",
+    exclusions: [],
+    month: 11 as const,
+    sessionDay: "sun" as const,
+    inSeason: [],
+  };
+
+  it("dit à l'IA la règle des deux repas", () => {
+    expect(buildSystemPrompt(REFERENTIAL, HOUSEHOLD_EQUIPMENT)).toContain(
+      "Un plat en batch cook sert à 2 repas au plus, jamais deux repas qui se suivent dans cette liste",
+    );
+  });
+
+  it("demande de resservir au-delà de 5 repas en batch cook, et pas avant", () => {
+    expect(buildUserPrompt({ ...input, meals: six })).toContain(
+      "6 repas en batch cook pour 5 plats au plus : sers au moins 1 plat à deux repas.",
+    );
+    expect(buildUserPrompt({ ...input, meals: dinnersAfter("sun", 5) })).not.toContain(
+      "deux repas",
+    );
+  });
+
+  it("donne les deux repas d'un plat à la modification et à la rédaction du détail", () => {
+    const menu = sixMealMenu();
+    const revision = { initialRequest: "x", current: menu, conversation: [] };
+    expect(buildUserPrompt({ ...input, meals: six, revision })).toContain(
+      "a. A (dîner de lundi et dîner de jeudi)",
+    );
+    const detail = buildDetailUserPrompt({
+      menu,
+      sessionDay: "sun",
+      composedMinutes: 30,
+      exclusions: [],
+    });
+    expect(detail).toContain("a. A (dîner de lundi et dîner de jeudi)");
+  });
+});
+
+describe("composition : plus de 5 repas en batch cook", () => {
+  it("part, avec une grille de 6 repas en batch cook", async () => {
+    let calls = 0;
+    const model = {
+      complete: () => {
+        calls++;
+        return Promise.reject(new Error("arrêt"));
+      },
+    };
+    await composeMenu(
+      {
+        request: "des plats",
+        exclusions: [],
+        month: 11,
+        sessionDay: "sun",
+        meals: six,
+        pinned: [],
+        history: [],
+        maxAttempts: 1,
+      },
+      { model, refs: REFERENTIAL, seasonTable: SEASON_TABLE, equipment: HOUSEHOLD_EQUIPMENT },
+    );
+    expect(calls).toBe(1);
   });
 });

@@ -249,11 +249,9 @@ export interface Session {
   // pendant un appel.
   setSessionDay(day: Day): void;
   // Coche ou décoche un repas. Ignoré pendant un appel ; on ne peut pas cocher un repas hors de la période, ni plus de
-  // `MAX_MEALS` repas. Un repas coché est en batch cook, sauf le déjeuner du premier jour et au-delà de
-  // `MAX_BATCH_MEALS` repas en batch cook : il est alors en minute.
+  // `MAX_MEALS` repas. Un repas coché est en batch cook, sauf le déjeuner du premier jour : il est alors en minute.
   toggleMeal(day: Day, time: MealTime): void;
-  // Change le mode d'un repas coché. Ignoré pendant un appel, et pour passer en batch cook le déjeuner du premier jour
-  // ou un repas de trop.
+  // Change le mode d'un repas coché. Ignoré pendant un appel, et pour passer en batch cook le déjeuner du premier jour.
   setMealMode(day: Day, time: MealTime, mode: CookingMode): void;
   // Donne à un repas (de la grille, du menu affiché ou des deux) 4, 6, 8, 10 ou 12 portions. Le menu affiché est
   // recalculé et recontrôlé tout de suite, sans appel. Ignoré pendant un appel ou une validation.
@@ -363,16 +361,6 @@ interface Held {
 interface Done<T> {
   patch: Partial<SessionSnapshot>;
   result: T;
-}
-
-// Vrai si ce repas, coché ou à cocher, peut être en batch cook avec les autres repas de la grille.
-export function canBecomeBatch(
-  firstDay: Day,
-  meals: readonly Meal[],
-  slot: { day: Day; time: MealTime },
-): boolean {
-  const others = meals.filter((meal) => mealKey(meal) !== mealKey(slot) && meal.mode === "batch");
-  return canBatchCook(firstDay, slot) && others.length < MAX_BATCH_MEALS;
 }
 
 // Propriétaire unique de la session de composition, créé une fois pour toute l'app. Il garde la conversation, le
@@ -1027,7 +1015,7 @@ export function createSession(deps: SessionDeps): Session {
         const served = current.current?.menu.dishes
           .flatMap((dish) => dish.meals)
           .find((meal) => mealKey(meal) === key);
-        const batch = served?.mode !== "minute" && canBecomeBatch(sessionDay, meals, { day, time });
+        const batch = served?.mode !== "minute" && canBatchCook(sessionDay, { day, time });
         const added = withExpress(
           {
             ...(batch ? batchMeal(day, time) : minuteMeal(day, time)),
@@ -1044,7 +1032,7 @@ export function createSession(deps: SessionDeps): Session {
       const key = mealKey({ day, time });
       const meal = meals.find((candidate) => mealKey(candidate) === key);
       if (meal === undefined || meal.mode === mode) return;
-      if (mode === "batch" && !canBecomeBatch(sessionDay, meals, meal)) return;
+      if (mode === "batch" && !canBatchCook(sessionDay, meal)) return;
       // Le repas repart sans l'option express : elle disparaît en batch cook et ne revient pas seule.
       publishGrid(
         meals.map((other) => (other === meal ? withExpress({ ...meal, mode }, false) : other)),

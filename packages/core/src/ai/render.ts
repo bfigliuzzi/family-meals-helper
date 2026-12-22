@@ -1,12 +1,12 @@
 import { CATEGORY_LABELS } from "../domain/ingredient.ts";
 import type { Finding, RuleId } from "../domain/finding.ts";
-import { DAY_LABELS, dishLetter, mealLabel } from "../domain/menu.ts";
-import type { Menu, MenuIngredient } from "../domain/menu.ts";
+import { DAY_LABELS, dishLetter, dishMealsLabel } from "../domain/menu.ts";
+import type { Day, Menu, MenuIngredient } from "../domain/menu.ts";
 import { FORM_LABELS } from "../domain/ingredient.ts";
 import { APPLIANCE_LABELS, phaseUseText } from "../equipment/household.ts";
 import { buildIngredientIndex } from "../ingredients/index-lookup.ts";
 import { REFERENTIAL } from "../ingredients/referential.ts";
-import { THAW_INSTRUCTION_FR } from "../rules/check-conservation.ts";
+import { THAW_INSTRUCTION_FR, frozenShare } from "../rules/check-conservation.ts";
 import type { DishKeeping } from "../rules/check-conservation.ts";
 import { FRESH_FISH_CATEGORIES } from "../rules/conservation-table.ts";
 import { categoryOf } from "../rules/dish-profile.ts";
@@ -73,19 +73,22 @@ export function describeIngredient(ingredient: MenuIngredient): string {
   return `${ingredient.name} ${String(ingredient.qty)} ${unit}${form}`;
 }
 
-function describeMenu(menu: Menu, keeping: readonly DishKeeping[]): string[] {
+function describeMenu(menu: Menu, keeping: readonly DishKeeping[], sessionDay: Day): string[] {
   const lines: string[] = [];
   for (const [i, dish] of menu.dishes.entries()) {
     const days = keeping[i]?.fridgeDays ?? null;
     const detail = days === null ? "" : ` · se garde ${days} j au frigo`;
-    lines.push(`${dishLetter(i)}. ${dish.name} (${mealLabel(dish.meals[0])}${detail})`);
+    lines.push(`${dishLetter(i)}. ${dish.name} (${dishMealsLabel(dish, sessionDay)}${detail})`);
     const main = dish.ingredients.filter((ingredient) => !ingredient.sameDay);
     const sameDay = dish.ingredients.filter((ingredient) => ingredient.sameDay);
     if (main.length > 0) lines.push(`   ${main.map(describeIngredient).join(" · ")}`);
     if (sameDay.length > 0) {
       lines.push(`   Le jour même : ${sameDay.map(describeIngredient).join(" · ")}`);
     }
-    if (keeping[i]?.toFreeze === true) lines.push(`   À congeler : ${THAW_INSTRUCTION_FR}`);
+    if (keeping[i]?.toFreeze === true) {
+      const share = frozenShare(dish, keeping[i]);
+      lines.push(`   À congeler${share === null ? "" : ` (${share})`} : ${THAW_INSTRUCTION_FR}`);
+    }
   }
   return lines;
 }
@@ -189,7 +192,7 @@ function renderComposeBody(result: ComposeResult, input: ComposeInput): string {
     lines.push(
       `Menu pour ${monthName(input.month)}, session le ${DAY_LABELS[input.sessionDay]} (essai ${best.number} sur ${input.maxAttempts})`,
       "",
-      ...describeMenu(menu, best.check.keeping),
+      ...describeMenu(menu, best.check.keeping, input.sessionDay),
       "",
       ...describeSession(best.check.session),
       "",
