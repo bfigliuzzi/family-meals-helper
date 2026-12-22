@@ -1,4 +1,4 @@
-import { batchMeal, dinnersAfter } from "../domain/menu.ts";
+import { batchMeal, dinnersAfter, withPortions } from "../domain/menu.ts";
 import { describe, expect, it } from "vitest";
 import type { TDocumentDefinitions } from "pdfmake/interfaces.js";
 import { fixtureSheetInput } from "../pdf/fixture.ts";
@@ -29,6 +29,25 @@ describe("renderPdf", () => {
     expect(pageCount(bytes)).toBeGreaterThanOrEqual(1);
     expect(pageCount(bytes)).toBeLessThanOrEqual(2);
     expect(text).toMatch(/\/BaseFont \/[A-Z]{6}\+Roboto/);
+  });
+
+  it("garde la fiche d'exemple sur 2 pages avec ses 5 repas boostés", async () => {
+    const input = fixtureSheetInput("detail");
+    const meals = input.menu.dishes.map((dish) => ({ ...dish.meals[0], portions: 12 }));
+    const menu = withPortions(input.menu, meals);
+    const { keeping } = checkMenu(menu, {
+      request: "5 dîners",
+      exclusions: [],
+      month: 11,
+      sessionDay: "sun",
+      meals,
+      index: input.index,
+      seasonTable: SEASON_TABLE,
+      equipment: HOUSEHOLD_EQUIPMENT,
+    });
+    const doc = buildSheetDocument({ ...input, menu, keeping });
+    expect(JSON.stringify(doc.content)).toContain('"Restes"');
+    expect(pageCount(await renderPdf(doc, await loadPdfFonts(), at))).toBeLessThanOrEqual(2);
   });
 
   it("rend la fiche de repli", async () => {
@@ -153,11 +172,11 @@ const LONGEST_COST: MenuCost = {
   sources: ["manual", "open-prices", "insee"],
 };
 
-function nominalInput(phases: (index: number) => string): SheetInput {
+function nominalInput(phases: (index: number) => string, portions = 4): SheetInput {
   const index = fixtureSheetInput("detail").index;
   const dishes = NAMES.map((names, i): Dish => ({
     name: `Plat nominal ${i + 1} au nom de longueur ordinaire`,
-    meals: [batchMeal((["mon", "tue", "wed", "thu", "fri"] as const)[i]!)],
+    meals: [{ ...batchMeal((["mon", "tue", "wed", "thu", "fri"] as const)[i]!), portions }],
     ingredients: names.map((name, j): MenuIngredient => ({
       name,
       qty: 150 + 10 * j,
@@ -219,6 +238,11 @@ describe("renderPdf : compacité (1 à 2 feuilles)", () => {
     const doc = buildSheetDocument(input);
     expect(JSON.stringify(doc.content)).toContain("au-delà de 3 h");
     expect(pageCount(await renderPdf(doc, await loadPdfFonts(), at))).toBeLessThanOrEqual(2);
+  });
+  // La fiche nominale la plus chargée n'a aucune marge : les consignes de restes la font passer sur une 3e page.
+  it("déborde d'une page au plus quand cette fiche a en plus 5 repas boostés", async () => {
+    const doc = buildSheetDocument(nominalInput((i) => PHASES[Math.floor(i / 5)]!, 12));
+    expect(pageCount(await renderPdf(doc, await loadPdfFonts(), at))).toBeLessThanOrEqual(3);
   });
   // Cas limite signalé : 20 titres de phase (une phase différente à chaque étape) prennent environ une demi-page de
   // plus. La fiche déborde alors sur une 3e page, même à 8,5 pt et 8 mm de marge ; la police reste à 9 pt.
