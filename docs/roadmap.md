@@ -1,6 +1,6 @@
 # Roadmap : journal des lots
 
-Tous les lots sont livrés ; le dernier, le lot 7, l'a été le 2026-11-21 et démontré le 2026-11-23. Ce fichier est un journal : ce que chaque lot a livré, ce qui a été décidé en route et pourquoi, ce qui reste volontairement non fait. Pour l'état actuel, lire la conception (`docs/superpowers/specs/2026-11-12-family-meals-helper-design.md`), source de vérité, et le code.
+Tous les lots sont livrés ; le dernier, le lot 8, l'a été le 2026-12-23 et n'est pas encore démontré avec l'IA réelle. Ce fichier est un journal : ce que chaque lot a livré, ce qui a été décidé en route et pourquoi, ce qui reste volontairement non fait. Pour l'état actuel, lire la conception (`docs/superpowers/specs/2026-11-12-family-meals-helper-design.md`), source de vérité, et le code.
 
 Comment le lire :
 
@@ -20,7 +20,7 @@ Comment le lire :
 | 5 bis | Signature stable de l'app                     | 5                          | `livré` (2026-11-16, `8bcf097`)                                                                                                                                                |
 | 6     | App desktop : session, ingrédients, historique | 5 bis                     | `livré` (2026-11-17, `2319dc9`) ; démonstration payée le 2026-11-20, correctifs `e1c7e9e` et `6ac1331`                                                                         |
 | 7     | Prix                                          | 4 (affichage dans l'app : 6) | `livré` (2026-11-21, `823029b`, `03d37d2`, `f3e68db`, `0e2ee43` et `4a210d4`) ; démonstration faite le 2026-11-23, avec les deux preuves du vrai `.app` (« Démonstration (faite le 2026-11-23) », lot 7) |
-| 8     | Grille des repas | 7 | écrit sur `feat/grille-repas` (tickets #5 à #12, 2026-12-22 et 2026-12-23), corrections de revue comprises ; pas encore fusionné dans `main`, pas démontré avec l'IA réelle |
+| 8     | Grille des repas | 7 | livré le 2026-12-23 (tickets #5 à #12), corrections de revue comprises ; pas démontré avec l'IA réelle |
 
 ## Dettes ouvertes
 
@@ -632,7 +632,7 @@ _Choix du décideur, l'utilisateur étant absent_ :
 
 ## Lot 8 : grille des repas
 
-**Statut** : écrit sur la branche `feat/grille-repas` (tickets #5 à #12, 2026-12-22 et 2026-12-23), pas encore fusionné dans `main`. Pas de démonstration avec l'IA réelle.
+**Statut** : livré le 2026-12-23 (tickets #5 à #12). Pas de démonstration avec l'IA réelle.
 
 **Objectif** : choisir les repas à couvrir au lieu d'un nombre de dîners.
 
